@@ -1,4 +1,5 @@
 /* KUREKAM · Evaluasi dan kawal mutu: pemeriksa, Taksonomi Bloom, revisi dan pengesahan, laporan */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, can, save, rerender, esc, icon, uid, toast, openDrawer, closeDrawer } from '../app.js';
 import { daftarTemuan, namaMenu } from '../temuan.js';
 import { pilihMk } from './ajar.js';
@@ -91,7 +92,7 @@ export function revisiView(el) {
   el.innerHTML = `
   <div class="card">${head('Pengesahan kurikulum program studi', 'Prodi mengajukan setelah pemeriksa bersih; Wadir 1 mengesahkan', 'medal', '#8b5cf6')}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prodi</th><th>Kemajuan</th><th>Aturan sesuai</th><th>Keterlacakan</th><th>Status</th><th></th></tr></thead><tbody>
-    ${S.prodi.map(p => { const g = progres(S, p.id), ck = cekStruktur(S, p.id), t = trace(S, p.id); const ok = ck.filter(c => c.k === 'ok').length;
+    ${prodiBerjalan(S).map(p => { const g = progres(S, p.id), ck = cekStruktur(S, p.id), t = trace(S, p.id); const ok = ck.filter(c => c.k === 'ok').length;
       return `<tr><td>${prodiTag(p.id)} <b>${esc(p.nama)}</b></td><td>${g.total}%</td><td>${ok}/${ck.length}</td><td>${fmt(t.skor)}%</td><td>${statusTag(p.status)}${p.sahTgl ? `<div class="small muted">${esc(p.sahTgl)}</div>` : ''}</td><td>
         ${ctx.role === 'prodi' && ctx.prodi === p.id && p.status === 'draf' ? `<button class="btn vio sm" data-aju="${p.id}">${icon('upload')} Ajukan</button>` : ''}
         ${can('sahkanKurikulum') && p.status === 'diajukan' ? `<button class="btn pri sm" data-sah="${p.id}">${icon('check')} Sahkan</button> <button class="btn sm danger" data-kem="${p.id}">Kembalikan</button>` : ''}
@@ -138,6 +139,6 @@ export function laporanView(el) {
 
 /** Indikator kurikulum per prodi untuk dibaca SIMANTAP (koleksi indikator). */
 export function umpanSimantap() {
-  return S.prodi.map(p => { const R = struktur(S, p.id), g = progres(S, p.id), t = trace(S, p.id), b = bloomAudit(S, p.id);
+  return prodiBerjalan(S).map(p => { const R = struktur(S, p.id), g = progres(S, p.id), t = trace(S, p.id), b = bloomAudit(S, p.id);
     return { unit: p.id, sumber: 'KUREKAM', waktu: new Date().toISOString(), indikator: { sks_total: R.total, sks_matematika_sains: R.matSains, persen_muatan_spesifik: +R.spesifik.toFixed(1), persen_pendidikan_umum: +R.umum.toFixed(1), persen_jam_praktik: +R.praktikJam.toFixed(1), persen_rps_disahkan: g.nMk ? +(g.rpsSah / g.nMk * 100).toFixed(1) : 0, persen_keterlacakan: +t.skor.toFixed(1), temuan_bloom: b.issues.length, status_kurikulum: p.status } }; });
 }

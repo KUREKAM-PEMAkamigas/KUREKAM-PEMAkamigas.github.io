@@ -1,6 +1,7 @@
 /* KUREKAM · Grafik kerja dosen dan prodi.
    Yang dinilai hasil kerja di aplikasi, dibandingkan beban mata kuliah yang ditugaskan, bukan banyaknya klik.
    Skor = Hasil x bobot + Tepat waktu x bobot + Mutu x bobot (bobot diatur Wakil Direktur I). Komponen tanpa data tidak dihitung dan bobotnya dibagi ke komponen lain. */
+import { prodiBerjalan } from './rules.js';
 import { jadwalTanggal, hariIni } from './jadwal.js';
 
 export const BOBOT_BAWAAN = { hasil: 50, tepat: 30, mutu: 20 };
@@ -62,7 +63,7 @@ export function kinerjaSemua(S, per) {
 
 /** Rangkuman per prodi dari kinerja dosen (dosen dihitung pada homebase-nya). */
 export function kinerjaProdi(S, semua) {
-  return S.prodi.map(p => {
+  return prodiBerjalan(S).map(p => {
     const ds = semua.filter(x => x.prodi === p.id && x.nMk);
     const ada = ds.filter(x => x.skor != null);
     const mk = S.mk.filter(m => m.prodi === p.id && !/magang|tugas akhir/i.test(m.kel || ''));

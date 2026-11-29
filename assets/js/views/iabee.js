@@ -1,4 +1,5 @@
 /* KUREKAM · Kesiapan IABEE: indikator kinerja (PI), matriks CPL ke butir IABEE, dan sepuluh indikator kesiapan. */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, can, save, remove, rerender, esc, icon, uid, saveSettings, addLog, toast, saveCtx } from '../app.js';
 import { APP, BUTIR_IABEE, INDIKATOR_IABEE } from '../config.js';
 import { chart, AX } from '../charts.js';
@@ -110,7 +111,7 @@ function kompetensiTabel(pid) {
 /* ================= Ekspor triwulan untuk SIMANTAP (angka agregat saja) ================= */
 const triwulanIni = () => { const d = new Date(); return { tahun: d.getFullYear(), tw: Math.floor(d.getMonth() / 3) + 1 }; };
 export function umpanIabee(periode) {
-  return S.prodi.map(p => { const ind = kesiapan(S, p.id);
+  return prodiBerjalan(S).map(p => { const ind = kesiapan(S, p.id);
     return { unit: p.id, sumber: 'KUREKAM', jenis: 'kesiapan_iabee', periode, waktu: new Date().toISOString(),
       indikator: Object.fromEntries(ind.map(i => ['iabee_' + String(i.no).padStart(2, '0'), i.no === 6 ? (i.k === 'na' ? null : lulusanRekap(S, p.id).obe) : i.nilai == null ? null : +i.nilai.toFixed(1)])),
       status: Object.fromEntries(ind.map(i => ['iabee_' + String(i.no).padStart(2, '0'), i.k === 'na' ? 'belum_diukur' : i.k === 'ok' ? 'sesuai' : i.k === 'near' ? 'sebagian' : 'jauh'])),
@@ -118,14 +119,14 @@ export function umpanIabee(periode) {
 }
 async function eksporExcel(periode) {
   const X = await loadXLSX(), wb = X.utils.book_new(), baris = [['Periode', 'Prodi', 'No', 'Indikator', 'Nilai (%)', 'Status', 'Hasil', 'Target', 'Keterangan']];
-  S.prodi.forEach(p => kesiapan(S, p.id).forEach(i => baris.push([periode, p.id, i.no, i.nama, i.nilai == null ? '' : +i.nilai.toFixed(1), i.k === 'na' ? 'Belum diukur' : i.k === 'ok' ? 'Sesuai target' : i.k === 'near' ? 'Sebagian' : 'Jauh dari target', i.teks || '', i.target, i.ket || ''])));
+  prodiBerjalan(S).forEach(p => kesiapan(S, p.id).forEach(i => baris.push([periode, p.id, i.no, i.nama, i.nilai == null ? '' : +i.nilai.toFixed(1), i.k === 'na' ? 'Belum diukur' : i.k === 'ok' ? 'Sesuai target' : i.k === 'near' ? 'Sebagian' : 'Jauh dari target', i.teks || '', i.target, i.ket || ''])));
   const ws = X.utils.aoa_to_sheet(baris); ws['!cols'] = [10, 8, 5, 52, 10, 16, 30, 40, 70].map(w => ({ wch: w })); X.utils.book_append_sheet(wb, ws, 'KESIAPAN IABEE');
   unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })]), `kurekam-iabee-${periode}.xlsx`);
 }
 
 /* ================= Menu Kesiapan IABEE ================= */
 export function kesiapanView(el) {
-  const semua = S.prodi.map(p => ({ p, ind: kesiapan(S, p.id) }));
+  const semua = prodiBerjalan(S).map(p => ({ p, ind: kesiapan(S, p.id) }));
   const cur = semua.find(x => x.p.id === ctx.prodi) || semua[0]; if (!cur) { el.innerHTML = '<div class="card empty">Data prodi belum ada.</div>'; return; }
   const adm = ['admin', 'developer'].includes(ctx.role);
   const terukur = cur.ind.filter(i => i.k !== 'na').length, sesuai = cur.ind.filter(i => i.k === 'ok').length;

@@ -7,6 +7,8 @@ import { turunanReal } from './realisasilogic.js';
 export const KMAP = Object.fromEntries(KELOMPOK.map(k => [k.id, k]));
 export const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? '–' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+/** Prodi berjalan (tanpa prodi usulan): dipakai tampilan lintas prodi agar prodi usulan tidak mengacaukan perbandingan. */
+export const prodiBerjalan = (S) => (S.prodi || []).filter(p => !p.usulan);
 let aktifPid = null;
 /** Prodi yang sedang dibuka; param(S) tanpa pid memakainya sehingga menu prodi otomatis memakai parameter prodinya. */
 export const setProdiAktif = (id) => { aktifPid = id || null; };

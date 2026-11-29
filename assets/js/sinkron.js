@@ -2,6 +2,7 @@
    - Tulis: ringkasan 10 indikator kesiapan IABEE per prodi -> koleksi kur_umpan (satu dokumen per prodi).
    - Baca : temuan AMI pada indikator prodi di SIMANTAP (koleksi indikator, hanya dibaca).
    Hanya angka agregat dan keterangan; tidak ada NIP, nama, NIM, atau nilai per mahasiswa. */
+import { prodiBerjalan } from './rules.js';
 import { S } from './app.js';
 import { DB } from './db.js';
 import { UNIT_SIMANTAP } from './config.js';
@@ -42,7 +43,7 @@ let tunda = null, terakhir = '';
 export async function kirimUmpan() {
   if (DB.mode !== 'firebase' || !DB.user) return { ok: false, alasan: 'Basis data bersama belum aktif.' };
   try {
-    const docs = S.prodi.map(p => susunUmpanProdi(p.id));
+    const docs = prodiBerjalan(S).map(p => susunUmpanProdi(p.id));
     const kunci = JSON.stringify(docs.map(d => [d.id, d.indikator, d.status, d.simantap, d.led, d.obe, d.tracer, d.ab, d.real]));
     if (kunci === terakhir) return { ok: true, tanpaPerubahan: true };
     for (const d of docs) await DB.tulisLuar('kur_umpan', d);

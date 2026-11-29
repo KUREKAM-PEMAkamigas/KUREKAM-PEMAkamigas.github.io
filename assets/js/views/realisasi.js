@@ -1,5 +1,6 @@
 /* KUREKAM · Realisasi Pembelajaran: dosen mengisi hasil pembelajaran per mata kuliah mengikuti RPS.
    Bukti untuk IABEE 2.1.3 / 3.1.3 dan LAM Teknik butir 15 dan 16. Hanya agregat dan tautan Drive. */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, can, save, saveMany, rerender, esc, icon, toast, uid } from '../app.js';
 import { DB } from '../db.js';
 import { fmt, byProdi, capaianCpl } from '../rules.js';
@@ -169,7 +170,7 @@ async function hitungExcel(file, R, cp, K) {
 /* ---------- contoh ilustratif (hanya mode demo) ---------- */
 function contoh() {
   const out = [], K = kriteria(S), pr = '2025-2';
-  S.prodi.forEach((p, pi) => {
+  prodiBerjalan(S).forEach((p, pi) => {
     S.mk.filter(m => m.prodi === p.id && akad(m) && m.smt % 2 === 0 && m.smt <= 6 && S.cpmk.some(c => c.mk === m.id)).slice(0, 4).forEach((m, i) => {
       const cp = S.cpmk.filter(c => c.mk === m.id), n = 28 + (i * 3 + pi) % 9, sedikit = (pi + i) % 5 === 4, rps = S.rps.find(r => r.mk === m.id);
       const d = { id: idReal(m.id, pr), mk: m.id, prodi: p.id, periode: pr, angkatan: angkatanLazim(pr, m.smt), dosen: '', batas: K.nilai, tgl: today(), ilustratif: true, tl: '',

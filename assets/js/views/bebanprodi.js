@@ -2,6 +2,7 @@
    Migrasi gagasan "Dashboard Evaluasi Beban Perkuliahan": simulasi durasi 1 SKS, kapasitas JP mingguan,
    insight otomatis, peringkat, profil relatif, tren, lanskap beban, komposisi kelompok, dan rincian MK.
    Dua sumber data: Rancangan 2027 (koleksi mk) dan kurikulum berjalan (koleksi lama). */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, saveCtx, can, save, remove, rerender, esc, icon, toast, uid, saveSettings, addLog } from '../app.js';
 import { labelGrup } from '../kode.js';
 import { chart, AX } from '../charts.js';
@@ -119,7 +120,7 @@ export default function bebanProdiView(el) {
 /* ================= satu sumber ================= */
 function tunggal(el, sumber, c, J, ed) {
   const list = daftar(sumber), cap = J.perDay * J.days, toJP = (mnt) => mnt / J.dur;
-  const PR = S.prodi, A = Object.fromEntries(PR.map(p => [p.id, hitung(list, p.id, c, scope)]));
+  const PR = prodiBerjalan(S), A = Object.fromEntries(PR.map(p => [p.id, hitung(list, p.id, c, scope)]));
   if (!list.length) { el.innerHTML = `<div class="card empty">Belum ada data ${namaSrc(sumber).toLowerCase()}. Impor lewat Data Induk & Pengaturan.</div>`; return; }
   const sems = Array.from({ length: scope }, (_, i) => i + 1);
   const tot = (f) => PR.reduce((a, p) => a + f(A[p.id]), 0);
@@ -227,7 +228,7 @@ function tunggal(el, sumber, c, J, ed) {
 
 function formLama(x) {
   formDrawer({ title: x.id ? 'Ubah MK kurikulum berjalan' : 'Tambah MK kurikulum berjalan', sub: 'Data pembanding, tidak memengaruhi rancangan baru', obj: { ...x, kelasTxt: (x.kelas || []).join(', ') },
-    fields: [{ k: 'prodi', label: 'Prodi', type: 'select', opts: S.prodi.map(p => ({ v: p.id, t: p.id })) }, { k: 'smt', label: 'Semester', type: 'number' }, { k: 'kode', label: 'Kode MK' }, { k: 'g', label: 'Kelompok', type: 'select', opts: GK.map(g => ({ v: g, t: GRUP[g].nama })) },
+    fields: [{ k: 'prodi', label: 'Prodi', type: 'select', opts: prodiBerjalan(S).map(p => ({ v: p.id, t: p.id })) }, { k: 'smt', label: 'Semester', type: 'number' }, { k: 'kode', label: 'Kode MK' }, { k: 'g', label: 'Kelompok', type: 'select', opts: GK.map(g => ({ v: g, t: GRUP[g].nama })) },
       { k: 'nama', label: 'Nama mata kuliah', full: true }, { k: 'T', label: 'SKS teori', type: 'number' }, { k: 'P', label: 'SKS praktik', type: 'number' }, { k: 'kelasTxt', label: 'Kelas paralel (pisahkan dengan koma)', full: true }],
     onSave: async (o) => {
       if (!o.nama) return 'Nama mata kuliah wajib diisi.'; if (!(o.smt >= 1 && o.smt <= 8)) return 'Semester harus 1 sampai 8.';
@@ -239,7 +240,7 @@ function formLama(x) {
 
 /* ================= perbandingan ================= */
 function banding(el, c, J) {
-  const L = daftar('lama'), B = daftar('baru'), cap = J.perDay * J.days, PR = S.prodi;
+  const L = daftar('lama'), B = daftar('baru'), cap = J.perDay * J.days, PR = prodiBerjalan(S);
   if (!L.length || !B.length) { el.innerHTML = '<div class="card empty">Perbandingan memerlukan data kurikulum berjalan dan rancangan baru.</div>'; return; }
   const a = Object.fromEntries(PR.map(p => [p.id, { l: hitung(L, p.id, c, scope), b: hitung(B, p.id, c, scope) }]));
   const sum = (k, f) => PR.reduce((x, p) => x + f(a[p.id][k]), 0);
@@ -290,7 +291,7 @@ async function ekspor(c, J) {
     const list = daftar(k); if (!list.length) return;
     const rek = [[`Rekap beban perkuliahan · ${namaSrc(k)}`], [`Teori ${c.t} menit · praktik ${GK.map(g => labelGrup(g) + ' ' + c.p[g]).join(', ')} menit · 1 JP ${J.dur} menit · kapasitas ${cap} JP per minggu`], [],
       ['Prodi', 'Jumlah MK', 'SKS teori', 'SKS praktik', 'Total SKS', 'Jam per minggu (akumulasi)', 'Porsi jam praktik %', ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => `JP smt ${s}`), 'Jam mengajar × kelas']];
-    S.prodi.forEach(p => { const a = hitung(list, p.id, c, 8); rek.push([p.id, a.n, a.T, a.P, a.sks, +a.jam.toFixed(1), +a.rasioJam.toFixed(1), ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => +(a.smt[s].menit / J.dur).toFixed(1)), +(a.ajar / 60).toFixed(1)]); });
+    prodiBerjalan(S).forEach(p => { const a = hitung(list, p.id, c, 8); rek.push([p.id, a.n, a.T, a.P, a.sks, +a.jam.toFixed(1), +a.rasioJam.toFixed(1), ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => +(a.smt[s].menit / J.dur).toFixed(1)), +(a.ajar / 60).toFixed(1)]); });
     add(k === 'baru' ? 'Rekap Rancangan' : 'Rekap Berjalan', rek, [10, 10, 10, 10, 10, 24, 18, 9, 9, 9, 9, 9, 9, 9, 9, 20]);
     add(k === 'baru' ? 'DATA Rancangan' : 'DATA', [DATA_HEAD].concat(list.slice().sort((x, y) => x.prodi.localeCompare(y.prodi) || x.smt - y.smt).map(m => [m.prodi, m.smt, m.kode, m.nama, m.g, m.T, m.P, k === 'lama' ? m.kls : m.nk])), [14, 10, 12, 48, 12, 10, 12, 16]);
   });

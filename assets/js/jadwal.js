@@ -2,6 +2,7 @@
    Wakil Direktur I menetapkan tanggal mulai; tanggal tiap tahap dihitung dari hari ke-n sejak tanggal mulai (dapat diatur).
    Progres dihitung otomatis dari isi aplikasi, kecuali tahap verifikasi yang ditandai pemiliknya (koleksi `jadwal`).
    Fungsi di sini murni (menerima S) agar dapat diuji dan dipakai pengingat. */
+import { prodiBerjalan } from './rules.js';
 import { cekStruktur, rpsOf, rpsLengkap, byProdi } from './rules.js';
 
 export const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -124,7 +125,7 @@ export function statusTahap(t, prog, hari = hariIni()) {
 /** Papan: untuk tiap prodi, status tiap tahap. */
 export function papan(S, hari = hariIni()) {
   const T = jadwalTanggal(S);
-  return S.prodi.map(p => ({ prodi: p, sel: T.map(t => { if (t.global || t.mode === 'tonggak') return null; const pr = progresTahap(S, t.id, p.id); return { t, pr, st: statusTahap(t, pr, hari) }; }) }));
+  return prodiBerjalan(S).map(p => ({ prodi: p, sel: T.map(t => { if (t.global || t.mode === 'tonggak') return null; const pr = progresTahap(S, t.id, p.id); return { t, pr, st: statusTahap(t, pr, hari) }; }) }));
 }
 
 /** Pengingat untuk peran yang sedang masuk. Mengembalikan daftar { k: 'info'|'near'|'bad', teks, rute }. */
@@ -142,8 +143,8 @@ export function pengingat(S, ctx, hari = hariIni()) {
   if (role === 'prodi' && ctx.prodi) {
     ['t1', 't2', 't3'].forEach(id => { const t = tt(id); if (!t) return; const pr = progresTahap(S, id, ctx.prodi); const rute = id === 't3' ? 'jadwal' : id === 't1' ? 'matriks' : 'periksa'; pakai(t, pr, `${t.nama}: ${pr.teks}.`, rute); });
   }
-  if (role === 'spm') { const belum = S.prodi.filter(p => !progresTahap(S, 't4', p.id).done); if (belum.length && tt('t4')) pakai(tt('t4'), { done: false }, `${belum.length} prodi belum diverifikasi (${belum.map(p => p.id).join(', ')}).`, 'jadwal'); }
-  if (role === 'akademik') { const belum = S.prodi.filter(p => !progresTahap(S, 't5', p.id).done); if (belum.length && tt('t5')) pakai(tt('t5'), { done: false }, `${belum.length} prodi belum dicek beban dan kelasnya (${belum.map(p => p.id).join(', ')}).`, 'jadwal'); }
+  if (role === 'spm') { const belum = prodiBerjalan(S).filter(p => !progresTahap(S, 't4', p.id).done); if (belum.length && tt('t4')) pakai(tt('t4'), { done: false }, `${belum.length} prodi belum diverifikasi (${belum.map(p => p.id).join(', ')}).`, 'jadwal'); }
+  if (role === 'akademik') { const belum = prodiBerjalan(S).filter(p => !progresTahap(S, 't5', p.id).done); if (belum.length && tt('t5')) pakai(tt('t5'), { done: false }, `${belum.length} prodi belum dicek beban dan kelasnya (${belum.map(p => p.id).join(', ')}).`, 'jadwal'); }
   if (role === 'wadir' || role === 'admin' || role === 'developer') {
     const merah = papan(S, hari).reduce((a, r) => a + r.sel.filter(x => x && x.st.s === 'terlambat').length, 0);
     if (merah) out.push({ k: 'bad', teks: `${merah} tahap prodi sudah melewati tenggat. Lihat papan pemantauan.`, rute: 'jadwal' });

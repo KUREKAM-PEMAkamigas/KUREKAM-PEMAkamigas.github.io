@@ -1,4 +1,5 @@
 /* KUREKAM · Beranda */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, icon, esc, bolehMenu } from '../app.js';
 import { RUMAH_PERAN, PERAN } from '../config.js';
 import { rpsOf } from '../rules.js';
@@ -28,7 +29,7 @@ function panelPeran() {
       <div class="grid g4 mini" style="margin-top:8px">${g.tahap.map(x => `<div><small>${x.n}</small><b>${x.v}%</b>${bar(x.v, x.v >= 85 ? '#10b981' : x.v >= 60 ? '#f5a524' : '#f0616d')}</div>`).join('')}</div>
       ${langkah(['Buka <a href="#asisten"><b>Asisten Kurikulum</b></a> dan kerjakan tujuh langkahnya, dengan mengisi sendiri atau memakai usulan otomatis.', 'Tugaskan dosen pengampu di menu Penugasan dan Beban Dosen.', 'Tinjau dan sahkan RPS yang diajukan dosen di menu RPS & SAP.', 'Periksa di Pemeriksa Kurikulum, lalu ajukan lewat Revisi dan Pengesahan.'])}</div>`;
   }
-  const info = { pimpinan: ['Ruang pemantauan Pimpinan', 'Hanya memantau, tidak mengubah data', ['Lihat kemajuan lima prodi di <a href="#pimpinan"><b>Dasbor Pimpinan</b></a>.', 'Pantau kesiapan IABEE, capaian, dan jadwal tahapan.', 'Akun ini juga terbaca di SIMANTAP sebagai Pimpinan.']], wadir: ['Ruang kerja Wakil Direktur I', `${S.revisi.filter(x => x.status === 'menunggu').length} usulan revisi menunggu putusan · ${S.prodi.filter(p => p.status === 'diajukan').length} kurikulum prodi diajukan`, ['Pantau kemajuan lima prodi di <a href="#pimpinan"><b>Dasbor Pimpinan</b></a>.', 'Putuskan usulan revisi dan sahkan kurikulum di <a href="#revisi"><b>Revisi & Pengesahan</b></a>.', 'Lihat kecukupan dosen di Beban Dosen dan Beban Prodi.']],
+  const info = { pimpinan: ['Ruang pemantauan Pimpinan', 'Hanya memantau, tidak mengubah data', ['Lihat kemajuan lima prodi di <a href="#pimpinan"><b>Dasbor Pimpinan</b></a>.', 'Pantau kesiapan IABEE, capaian, dan jadwal tahapan.', 'Akun ini juga terbaca di SIMANTAP sebagai Pimpinan.']], wadir: ['Ruang kerja Wakil Direktur I', `${S.revisi.filter(x => x.status === 'menunggu').length} usulan revisi menunggu putusan · ${prodiBerjalan(S).filter(p => p.status === 'diajukan').length} kurikulum prodi diajukan`, ['Pantau kemajuan lima prodi di <a href="#pimpinan"><b>Dasbor Pimpinan</b></a>.', 'Putuskan usulan revisi dan sahkan kurikulum di <a href="#revisi"><b>Revisi & Pengesahan</b></a>.', 'Lihat kecukupan dosen di Beban Dosen dan Beban Prodi.']],
     spm: ['Ruang kerja SPM', 'Pemeriksaan kesesuaian terhadap LAM Teknik dan IABEE', ['Lihat kesesuaian tiap prodi di <a href="#mutu"><b>Dasbor Mutu</b></a>.', 'Telusuri temuan di Pemeriksa Kurikulum dan Taksonomi Bloom.', 'Tulis catatan mutu untuk prodi di Revisi & Pengesahan.']],
     akademik: ['Ruang kerja Kasubbag AK', 'Data induk, kelas, dosen, dan beban mengajar', ['Mutakhirkan prodi, kelas, dan dosen di <a href="#induk"><b>Data Induk</b></a>.', 'Impor data dosen, pengampu, dan matriks kurikulum dari Excel.', 'Pantau jadwal dan kapasitas di <a href="#akademik"><b>Dasbor Akademik</b></a>.']],
     admin: ['Ruang kerja Admin', 'Semua menu terbuka', ['Daftarkan akun dan perannya di <a href="#induk"><b>Data Induk</b></a>, tab Pengguna & peran.', 'Atur parameter kurikulum dan basis data.', 'Unduh cadangan secara berkala.']] }[r === 'developer' ? 'admin' : r];
@@ -37,11 +38,11 @@ function panelPeran() {
 
 export default function beranda(el) {
   const nMk = S.mk.length, nCpl = S.cpl.length, nRps = S.rps.filter(r => r.status === 'disahkan').length;
-  const pr = S.prodi.map(p => ({ p, g: progres(S, p.id) }));
+  const pr = prodiBerjalan(S).map(p => ({ p, g: progres(S, p.id) }));
   const avg = pr.reduce((a, x) => a + x.g.total, 0) / Math.max(1, pr.length);
   const layers = [];
   for (let s = 1; s <= 8; s++) layers.push({ smt: s, mk: S.mk.filter(m => m.smt === s).map(m => ({ sks: sksOf(m), c: warnaGrup(grupOf(m)) })) });
-  const chain = [['Visi', S.prodi.length, '#10b981', 'visi'], ['Profil lulusan', S.pl.length, '#14b8a6', 'visi'], ['CPL', nCpl, '#0ea5e9', 'cpl'], ['BoK', S.bok.length, '#6366f1', 'bk'], ['Bahan kajian', S.bk.length, '#8b5cf6', 'bk'], ['Mata kuliah', nMk, '#a855f7', 'mk'], ['Peta kurikulum', 8, '#f472b6', 'peta'], ['CPMK', S.cpmk.length, '#f0616d', 'cpmk'], ['Sub-CPMK', S.sub.length, '#f97316', 'cpmk'], ['RPS', S.rps.length, '#f5a524', 'rps'], ['SAP', S.rps.filter(r => (r.pertemuan || []).some(p => p.sap && p.sap.inti)).length, '#84cc16', 'rps']];
+  const chain = [['Visi', prodiBerjalan(S).length, '#10b981', 'visi'], ['Profil lulusan', S.pl.length, '#14b8a6', 'visi'], ['CPL', nCpl, '#0ea5e9', 'cpl'], ['BoK', S.bok.length, '#6366f1', 'bk'], ['Bahan kajian', S.bk.length, '#8b5cf6', 'bk'], ['Mata kuliah', nMk, '#a855f7', 'mk'], ['Peta kurikulum', 8, '#f472b6', 'peta'], ['CPMK', S.cpmk.length, '#f0616d', 'cpmk'], ['Sub-CPMK', S.sub.length, '#f97316', 'cpmk'], ['RPS', S.rps.length, '#f5a524', 'rps'], ['SAP', S.rps.filter(r => (r.pertemuan || []).some(p => p.sap && p.sap.inti)).length, '#84cc16', 'rps']];
 
   el.innerHTML = `
   <section class="hero">
@@ -52,7 +53,7 @@ export default function beranda(el) {
       <h2>KUREKAM<br><span style="opacity:.85;font-weight:700;font-size:.62em">${APP.panjang}</span></h2>
       <p>Satu tempat untuk merancang kurikulum lima prodi D4, dari visi keilmuan sampai satuan acara perkuliahan. Setiap butir tertelusur ke CPL, diperiksa otomatis terhadap Buku Pedoman, Taksonomi Bloom, LAM Teknik, dan IABEE, lalu dipantau pimpinan secara langsung.</p>
       <div class="hstats">
-        <div class="glass"><b data-count="${S.prodi.length}">${S.prodi.length}</b><span class="gl">Program studi D4</span></div>
+        <div class="glass"><b data-count="${prodiBerjalan(S).length}">${prodiBerjalan(S).length}</b><span class="gl">Program studi D4</span></div>
         <div class="glass"><b data-count="${nMk}">${nMk}</b><span class="gl">Mata kuliah terpetakan</span></div>
         <div class="glass"><b data-count="${nCpl}">${nCpl}</b><span class="gl">Rumusan CPL</span></div>
         <div class="glass"><b data-count="${avg}" data-dec="0">${fmt(avg)}</b><span class="gl">% kemajuan rata-rata</span></div>
@@ -71,7 +72,7 @@ export default function beranda(el) {
     ${kpi('RPS disahkan', nRps, `dari ${S.mk.filter(m => !/magang|tugas akhir/i.test(m.kel)).length} MK akademik`, '#10b981', 'audit')}
     ${kpi('Dosen terdata', S.dosen.length, `${S.tugas.length} penugasan mengajar`, '#f5a524', 'user')}
     ${kpi('Usulan revisi menunggu', S.revisi.filter(r => r.status === 'menunggu').length, 'perlu keputusan Wadir 1', '#8b5cf6', 'loop')}
-    ${kpi('Kurikulum disahkan', S.prodi.filter(p => p.status === 'disahkan').length, `${S.prodi.filter(p => p.status === 'diajukan').length} prodi sudah mengajukan`, '#0ea5e9', 'medal')}
+    ${kpi('Kurikulum disahkan', prodiBerjalan(S).filter(p => p.status === 'disahkan').length, `${prodiBerjalan(S).filter(p => p.status === 'diajukan').length} prodi sudah mengajukan`, '#0ea5e9', 'medal')}
   </div>
 
   <div class="grid g-21" style="margin-top:18px">
@@ -99,7 +100,7 @@ export default function beranda(el) {
   animateCounts(el);
   mountHero(el.querySelector('#h3d'), layers);
 
-  const prodiIds = S.prodi.map(p => p.id);
+  const prodiIds = prodiBerjalan(S).map(p => p.id);
   chart(el.querySelector('#c-prog'), {
     tooltip: { trigger: 'axis' }, legend: { top: 0, textStyle: { fontSize: 11 } },
     grid: { left: 8, right: 16, top: 34, bottom: 8, containLabel: true },
@@ -107,7 +108,7 @@ export default function beranda(el) {
     series: pr.map(({ p, g }) => ({ name: p.id, type: 'line', smooth: true, symbolSize: 7, data: g.tahap.map(t => t.v), lineStyle: { width: 3, color: p.c }, itemStyle: { color: p.c }, areaStyle: { opacity: 0.06, color: p.c } }))
   });
   const data3 = [];
-  S.prodi.forEach((p, i) => { const st = struktur(S, p.id); for (let s = 1; s <= 8; s++) data3.push([s - 1, i, st.smt[s].sks]); });
+  prodiBerjalan(S).forEach((p, i) => { const st = struktur(S, p.id); for (let s = 1; s <= 8; s++) data3.push([s - 1, i, st.smt[s].sks]); });
   if (window.echarts && window.echarts.graphicGL !== undefined || true) {
     chart(el.querySelector('#c-3d'), {
       tooltip: { formatter: (q) => `${prodiIds[q.value[1]]} · Semester ${q.value[0] + 1}: <b>${q.value[2]} SKS</b>` },
@@ -121,7 +122,7 @@ export default function beranda(el) {
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } }, legend: { top: 0 },
     grid: { left: 8, right: 16, top: 34, bottom: 8, containLabel: true },
     xAxis: { type: 'category', data: prodiIds, ...AX }, yAxis: { type: 'value', ...AX },
-    series: ['MKU', 'MBS', 'MBE', 'MKK'].map(g => ({ name: g, type: 'bar', stack: 'a', barWidth: 34, data: S.prodi.map(p => struktur(S, p.id).g[g]), itemStyle: { color: grad(warnaGrup(g), warnaGrup(g) + 'aa'), borderRadius: g === 'MKK' ? [8, 8, 0, 0] : 0 } }))
+    series: ['MKU', 'MBS', 'MBE', 'MKK'].map(g => ({ name: g, type: 'bar', stack: 'a', barWidth: 34, data: prodiBerjalan(S).map(p => struktur(S, p.id).g[g]), itemStyle: { color: grad(warnaGrup(g), warnaGrup(g) + 'aa'), borderRadius: g === 'MKK' ? [8, 8, 0, 0] : 0 } }))
   });
   el.querySelectorAll('[data-pilih]').forEach(a => a.addEventListener('click', () => pilihMk(a.dataset.pilih)));
   el.querySelectorAll('.prow').forEach(a => a.addEventListener('click', () => { ctx.prodi = a.dataset.p; try { localStorage.setItem('kurekam_ctx', JSON.stringify(ctx)); } catch (e) { /* abaikan */ } }));

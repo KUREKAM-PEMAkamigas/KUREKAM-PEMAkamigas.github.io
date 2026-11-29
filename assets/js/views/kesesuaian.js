@@ -1,6 +1,7 @@
 /* KUREKAM · Kesesuaian Pedoman: satu halaman yang menyandingkan target Pedoman dengan desain kurikulum tiap prodi.
    Semua angka memakai mesin yang sama dengan Pemeriksa (struktur, param). Baris dapat diklik menuju menu yang dituju.
    Target dapat diubah oleh peran yang berwenang (Wadir I, SPM, admin, developer) dengan alasan tercatat, dan dikembalikan ke Pedoman 2027. */
+import { prodiBerjalan } from '../rules.js';
 import { S, ctx, saveCtx, bolehMenu, esc, icon, toast, saveSettings, addLog, can, userName } from '../app.js';
 import { DB } from '../db.js';
 import { PARAM_DEFAULT } from '../config.js';
@@ -52,7 +53,7 @@ const SEL = { ok: 'Sesuai', near: 'Perlu perhatian', bad: 'Tidak sesuai' };
 const bs = (st, teks) => `<span class="st ${st}">${esc(teks)}</span>`;
 
 export default function kesesuaianView(el) {
-  const P = param(S), pid = ctx.prodi, prodi = S.prodi, boleh = can('parameter');
+  const P = param(S), pid = ctx.prodi, prodi = prodiBerjalan(S), boleh = can('parameter');
   const semua = prodi.map(p => ({ p, m: metrik(p.id) }));
   const semuaUrut = semua; const aktif = prodi.find(p => p.id === pid) || prodi[0], B = barisSemester(aktif.id);
   const M0 = semua[0].m;

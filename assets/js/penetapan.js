@@ -21,7 +21,7 @@ const waktu = (t) => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'mediu
 
 /** Syarat penetapan. k: 'bad' menahan penetapan, 'near' hanya peringatan, 'ok' terpenuhi. */
 export function syaratPenetapan(pid) {
-  const P = param(S), mk = byProdi(S.mk, pid).filter(akad), R = struktur(S, pid), o = [];
+  const P = param(S, pid), mk = byProdi(S.mk, pid).filter(akad), R = struktur(S, pid), o = [];
   const tanpaCpl = mk.filter(mkTanpaCpl), tanpaCpmk = mk.filter(m => !S.cpmk.some(c => c.mk === m.id)), tanpaSub = mk.filter(m => !S.sub.some(s => s.mk === m.id));
   const daftar = (a) => a.slice(0, 5).map(m => m.kode).join(', ') + (a.length > 5 ? ', …' : '');
   o.push({ k: tanpaCpl.length ? 'bad' : 'ok', teks: tanpaCpl.length ? `${tanpaCpl.length} mata kuliah belum dibebani CPL: ${daftar(tanpaCpl)}` : 'Semua mata kuliah akademik sudah dibebani CPL' });

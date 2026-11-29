@@ -95,6 +95,7 @@ export const PARAM_DEFAULT = {
     7: [21, null, null, null, null, null, null],
     8: [10, null, null, null, null, null, null]
   },
+  jumlahSemester: 8,
   mkProdiMin: 60, mkProdiMax: 72,
   muatanSpesifikMin: 65, pendidikanUmumMax: 25, matSainsMin: 4,
   praktikMin: 50, praktikMax: 70,
@@ -128,6 +129,13 @@ export const PARAM_DEFAULT = {
   dok: { sap: { no: 'FM-BPPAK.01-07', terbit: '22 November 2026', rev: '00' }, acp: { no: 'FM-BPPAK.01-08', terbit: '22 November 2026', rev: '00' } },
   /* Beban dosen: JP total = SKS teori + SKS praktik x (durasi / 60), dikali kelas dan porsi. */
   bebanRiilMin: 9, bebanRiilMax: 16, jpMingguMax: 24
+};
+
+/* Profil D3 (6 semester). Dasar: Permendiktisaintek 39/2025 Pasal 17 (minimal 108 SKS, semester 1-2 maks 20 SKS, magang wajib). Angka lain usulan awal, dapat diubah per prodi di Data Induk > Parameter. */
+const kosong = [null, null, null, null, null, null];
+export const PARAM_D3 = {
+  jumlahSemester: 6, totalSksMin: 108, totalSksMax: 120, mkProdiMin: 40, mkProdiMax: 55, capstoneSks: 0, masaStudiNormal: 6, masaStudiMaks: 12, kkni: 5,
+  kerangka: { 1: [20, 12, 14, 6, 8, 9, 12], 2: [20, 12, 14, 6, 8, 9, 12], 3: [20, 11, 13, 7, 9, 9, 12], 4: [22, 10, 12, 8, 10, 9, 12], 5: [20, ...kosong], 6: [6, ...kosong], 7: [0, ...kosong], 8: [0, ...kosong] }
 };
 
 export const PERAN = {

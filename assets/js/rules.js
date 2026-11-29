@@ -1,16 +1,23 @@
 /* KUREKAM · Aturan Buku Pedoman, keterlacakan OBE, progres, dan beban dosen riil. */
 import { formatKode, awalanKode, kodeBaku, awalPraktik } from './kode.js';
-import { PARAM_DEFAULT, KELOMPOK, GRUP, BUTIR_IABEE, INDIKATOR_IABEE } from './config.js';
+import { PARAM_DEFAULT, PARAM_D3, KELOMPOK, GRUP, BUTIR_IABEE, INDIKATOR_IABEE } from './config.js';
 import { detect, lvNum, MIN_CPL, ANJURAN_SMT, batasCpl, selisihRentang, alasanOk } from './bloom.js';
 import { turunanReal } from './realisasilogic.js';
 
 export const KMAP = Object.fromEntries(KELOMPOK.map(k => [k.id, k]));
 export const fmt = (v, d = 0) => v == null || Number.isNaN(v) ? '–' : Number(v).toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-export function param(S) {
+let aktifPid = null;
+/** Prodi yang sedang dibuka; param(S) tanpa pid memakainya sehingga menu prodi otomatis memakai parameter prodinya. */
+export const setProdiAktif = (id) => { aktifPid = id || null; };
+const gabungParam = (p, u) => { Object.keys(u || {}).forEach(k => { if (u[k] != null) p[k] = (typeof u[k] === 'object' && !Array.isArray(u[k])) ? { ...p[k], ...u[k] } : u[k]; }); };
+/** Parameter berlaku: bawaan, lalu penimpaan global, lalu profil jenjang prodi (D3), lalu penimpaan per prodi di S.settings.paramProdi[pid]. */
+export function param(S, pid) {
   const p = JSON.parse(JSON.stringify(PARAM_DEFAULT));
-  const u = (S.settings && S.settings.param) || {};
-  Object.keys(u).forEach(k => { if (u[k] != null) p[k] = (typeof u[k] === 'object' && !Array.isArray(u[k])) ? { ...p[k], ...u[k] } : u[k]; });
+  gabungParam(p, (S.settings && S.settings.param) || {});
+  const id = pid || aktifPid, pr = id && S.prodi ? S.prodi.find(x => x.id === id) : null;
+  if (pr && pr.jenjang === 'D3') gabungParam(p, JSON.parse(JSON.stringify(PARAM_D3)));
+  if (pr) gabungParam(p, ((S.settings && S.settings.paramProdi) || {})[id]);
   return p;
 }
 export const grupOf = (mk) => (KMAP[mk.kel] || {}).g || 'MKK';
@@ -26,7 +33,7 @@ export const byProdi = (arr, pid) => { const r = arr.filter(x => x.prodi === pid
 
 /* ---------- Struktur kurikulum per semester ---------- */
 export function struktur(S, pid) {
-  const P = param(S);
+  const P = param(S, pid);
   const mks = byProdi(S.mk, pid);
   const smt = {};
   for (let s = 1; s <= 8; s++) smt[s] = { T: 0, P: 0, sks: 0, jp: 0, n: 0, mk: [] };
@@ -60,8 +67,8 @@ export function jpRange(P, s) {
 const st = (ok, near) => ok ? 'ok' : near ? 'near' : 'bad';
 /* ---------- Pemeriksa otomatis ---------- */
 export function cekStruktur(S, pid) {
-  const P = param(S), R = struktur(S, pid), out = [];
-  for (let s = 1; s <= 8; s++) {
+  const P = param(S, pid), R = struktur(S, pid), out = [], N = P.jumlahSemester || 8;
+  for (let s = 1; s <= N; s++) {
     const k = P.kerangka[s], x = R.smt[s];
     out.push({ grp: 'Semester ' + s, label: `SKS semester ${s}`, val: fmt(x.sks), target: `= ${k[0]}`, k: st(x.sks === k[0], Math.abs(x.sks - k[0]) <= 1), acuan: 'Pedoman Bab IV' });
     if (k[1] != null) {
@@ -85,7 +92,7 @@ export function cekStruktur(S, pid) {
 /* ---------- Kode dan penamaan MK (Pedoman Kode MK, keputusan 21 Nov 2026) ---------- */
 const khusus = (m) => /magang|tugas akhir/i.test(m.kel || '') || /^(tugas akhir|magang|praktik kerja lapangan|pkl)\b/i.test(m.nama || '');
 export function cekKode(S, pid) {
-  const mk = byProdi(S.mk, pid), out = [], G = 'Kode dan penamaan', A = 'Pedoman Kode MK', P = param(S);
+  const mk = byProdi(S.mk, pid), out = [], G = 'Kode dan penamaan', A = 'Pedoman Kode MK', P = param(S, pid);
   if (!mk.length) return out;
   const salahFormat = mk.filter(m => !formatKode(m.kode));
   const salahAwalan = mk.filter(m => formatKode(m.kode) && m.kode.slice(0, 3) !== awalanKode(m));
@@ -165,7 +172,7 @@ export function cekTrace(S, pid) {
 
 /* ---------- Batas CPMK dan keselarasan konstruktif (RPS) ---------- */
 export function telaahKeselarasan(S, pid) {
-  const P = param(S), mk = byProdi(S.mk, pid).filter(m => !/magang|tugas akhir/i.test(m.kel || '')), cpmk = byProdi(S.cpmk, pid), sub = byProdi(S.sub, pid);
+  const P = param(S, pid), mk = byProdi(S.mk, pid).filter(m => !/magang|tugas akhir/i.test(m.kel || '')), cpmk = byProdi(S.cpmk, pid), sub = byProdi(S.sub, pid);
   const cm = P.cpmkPerMk || { min: 2, max: 4 }, sc = P.subPerCpmk || { min: 2, max: 3 }, ip = P.indikatorPerSub || { min: 3, max: 3 };
   const o = { subTanpaAcuan: [], indikatorLuar: [], cpmkLuar: [], subLuar: [], subTakTerjadwal: [], materiTanpaSub: [], tanpaUkur: [], cpmkTanpaBobot: [], bobotTotal: [] };
   mk.forEach(m => {
@@ -193,7 +200,7 @@ export function telaahKeselarasan(S, pid) {
 }
 const cs0 = (cpmk, m) => cpmk.filter(c => c.mk === m.id);
 export function cekKeselarasan(S, pid) {
-  const t = telaahKeselarasan(S, pid), P = param(S), cm = P.cpmkPerMk || { min: 2, max: 4 }, sc = P.subPerCpmk || { min: 2, max: 3 }, ip = P.indikatorPerSub || { min: 3, max: 3 };
+  const t = telaahKeselarasan(S, pid), P = param(S, pid), cm = P.cpmkPerMk || { min: 2, max: 4 }, sc = P.subPerCpmk || { min: 2, max: 3 }, ip = P.indikatorPerSub || { min: 3, max: 3 };
   const L = (a) => a.map(x => x.kode).slice(0, 6).join(', ') + (a.length > 6 ? ', …' : '');
   const row = (label, arr, acuan, k = 'near') => ({ grp: 'Keselarasan konstruktif', label, val: arr.length ? `${arr.length}: ${L(arr)}` : 'Tidak ada', target: '0', k: arr.length ? k : 'ok', acuan });
   return [
@@ -339,7 +346,7 @@ export function sapLengkap(r) {
 /* ---------- Progres tahap penyusunan ---------- */
 export const TAHAP = ['Visi', 'Profil lulusan', 'CPL', 'BoK & BK', 'Mata kuliah', 'Peta kurikulum', 'Matriks', 'CPMK', 'Sub-CPMK', 'RPS', 'SAP'];
 export function progres(S, pid) {
-  const p = S.prodi.find(x => x.id === pid) || {}, P = param(S);
+  const p = S.prodi.find(x => x.id === pid) || {}, P = param(S, pid);
   const t = trace(S, pid), R = struktur(S, pid);
   const mkAkad = t.mk.filter(m => !/magang|tugas akhir/i.test(m.kel));
   const rps = mkAkad.map(m => rpsOf(S, m.id));
@@ -642,7 +649,7 @@ export function rencanaSelaras(S, pid) {
 export const iabeeAnjuran = (S, ranah) => (param(S).cplIabee || {})[ranah] || [];
 /** Kelengkapan CPL prodi: jumlah total dan per ranah terhadap minimal, butir IABEE a sampai k yang belum tercakup, dan profil lulusan yang belum didukung. */
 export function kelengkapanCpl(S, pid) {
-  const P = param(S), mn = P.cplMin, cpl = byProdi(S.cpl, pid), pl = byProdi(S.pl, pid);
+  const P = param(S, pid), mn = P.cplMin, cpl = byProdi(S.cpl, pid), pl = byProdi(S.pl, pid);
   const ranah = Object.keys(RANAH_CPL).map(r => { const n = cpl.filter(c => c.ranah === r).length; return { r, nama: RANAH_CPL[r], n, min: +mn[r] || 0, kurang: Math.max(0, (+mn[r] || 0) - n) }; });
   const tercakup = new Set(); cpl.forEach(c => iabeeOf(c).forEach(k => tercakup.add(k)));
   return { total: cpl.length, min: +mn.total || 0, kurang: Math.max(0, (+mn.total || 0) - cpl.length), ranah,

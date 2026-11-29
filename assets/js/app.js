@@ -4,7 +4,7 @@ import { DB } from './db.js';
 import { kolomSandi, pasangMata } from './auth-ui.js';
 import { buildSeed } from './seed.js';
 import { migrasiLG, setKodeBaku } from './kode.js';
-import { param, gerbangTerbuka } from './rules.js';
+import { param, gerbangTerbuka, setProdiAktif } from './rules.js';
 import { jadwalkanUmpan } from './sinkron.js';
 import { icon } from './icons.js';
 import { disposeAll, tilt } from './charts.js';
@@ -403,6 +403,7 @@ function renderTop(route) {
 }
 
 export function route_() {
+  setProdiAktif(ctx.prodi);
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'beranda';
   let r = ROUTES.find(x => x.id === id) || ROUTES[0];
   if (!bolehMenu(r.id)) { r = ROUTES[0]; try { history.replaceState(null, '', location.pathname + location.search + '#beranda'); } catch (e) { /* abaikan */ } }

@@ -36,7 +36,7 @@ export function periksaTahap(S, pid) {
   const h = hitungTahap(S, pid); memo = { pid, S, t: Date.now(), h }; return h;
 }
 function hitungTahap(S, pid) {
-  const P = param(S), tr = trace(S, pid), te = telaahKeselarasan(S, pid), kl = kelengkapanCpl(S, pid), pt = piTrace(S, pid), ba = bloomAudit(S, pid);
+  const P = param(S, pid), tr = trace(S, pid), te = telaahKeselarasan(S, pid), kl = kelengkapanCpl(S, pid), pt = piTrace(S, pid), ba = bloomAudit(S, pid);
   const pr = S.prodi.find(x => x.id === pid) || {}, px = pengecualian(S, pid);
   const T = { 1: [], 2: [], 3: [], 4: [], 5: [] };
   const add = (n, key, k, teks, h) => { const ex = px[key]; T[n].push({ key, k: ex && k === 'bad' ? 'near' : k, teks: ex && k === 'bad' ? `${teks} (dikecualikan: ${ex.alasan})` : teks, h: h || MENU_TAHAP[n], dikecualikan: !!(ex && k === 'bad'), asli: k }); };

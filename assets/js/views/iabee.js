@@ -158,7 +158,7 @@ export function kesiapanView(el) {
   <div class="card" style="margin-top:18px">${head('Matriks CPL ke butir IABEE · ' + cur.p.id, 'Diisi di menu CPL (formulir) atau Matriks Keterlacakan, tab CPL × butir IABEE', 'link', '#6366f1', `<button class="btn pri sm no-print" id="cetak">${icon('download')} Cetak / simpan PDF</button>`)}
     ${matriksIabee(cur.p.id)}</div>`;
   animateCounts(el);
-  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (ctx.kunci && ctx.role === 'prodi' && ctx.akun && ctx.akun.prodi) { toast('Akun prodi hanya dapat melihat rincian prodinya sendiri. Ringkasan lima prodi tetap tampil di tabel.'); return; } ctx.prodi = b.dataset.p; saveCtx(); rerender(); });
+  el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (ctx.kunci && ctx.role === 'prodi' && !ctx.penyusun && ctx.akun && ctx.akun.prodi) { toast('Akun prodi hanya dapat melihat rincian prodinya sendiri. Ringkasan lima prodi tetap tampil di tabel.'); return; } ctx.prodi = b.dataset.p; saveCtx(); rerender(); });
   el.querySelector('#cetak').onclick = cetak;
   el.querySelector('#sk-kirim').onclick = async () => { const r = await kirimUmpan(); el.querySelector('#sk-st').textContent = r.ok ? (r.tanpaPerubahan ? 'Sudah terkirim, tidak ada perubahan baru.' : `Terkirim untuk ${r.n} prodi pada ${new Date().toLocaleTimeString('id-ID')}.`) : 'Belum terkirim: ' + r.alasan; toast(r.ok ? 'Umpan SIMANTAP terkirim' : 'Umpan belum terkirim'); };
   (async () => { const box = el.querySelector('#sk-ami'); const rows = await temuanAmi(cur.p.id); const ada = new Set(S.tl.map(t => t.amiId).filter(Boolean));

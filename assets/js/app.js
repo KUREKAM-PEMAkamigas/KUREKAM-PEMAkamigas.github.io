@@ -50,7 +50,7 @@ export const ctx = (() => {
   const d = { role: 'wadir', prodi: 'TP', dosen: 'D-TP-01' };
   try { return Object.assign(d, JSON.parse(localStorage.getItem(CTX_KEY) || '{}')); } catch (e) { return d; }
 })();
-export function saveCtx() { try { localStorage.setItem(CTX_KEY, JSON.stringify({ role: ctx.role, prodi: ctx.prodi, dosen: ctx.dosen })); } catch (e) { /* abaikan */ } }
+export function saveCtx() { try { localStorage.setItem(CTX_KEY, JSON.stringify({ role: ctx.penyusun ? 'penyusun' : ctx.role, prodi: ctx.prodi, dosen: ctx.dosen })); } catch (e) { /* abaikan */ } }
 
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const $ = (sel, root = document) => root.querySelector(sel);
@@ -66,7 +66,7 @@ export function userName() {
 
 /** Menu yang boleh dibuka peran aktif. */
 /* Data Induk & Pengaturan tidak tampil pada mode simulasi/demo (bukan sambungan Firestore) agar tidak terlihat saat peragaan. */
-export function bolehMenu(id) { if (id === 'induk' && (dalamSimulasi() || DB.mode !== 'firebase')) return false; const m = MENU_PERAN[ctx.role]; return !m || m.includes(id); }
+export function bolehMenu(id) { if (id === 'induk' && (dalamSimulasi() || DB.mode !== 'firebase')) return false; const m = MENU_PERAN[ctx.penyusun ? 'penyusun' : ctx.role]; return !m || m.includes(id); }
 /** Peran yang boleh dipilih akun ini. Tanpa daftar pengguna (masa penyiapan atau mode demo) semua peran bisa dicoba. */
 export function peranAkun() { return ctx.kunci ? (ctx.izin || []) : Object.keys(PERAN).filter(k => k !== 'developer'); }
 let sidikDev = false;
@@ -77,6 +77,13 @@ async function cekDeveloper() {
   sidikDev = false; const em = DB.user && DB.user.email ? DB.user.email.toLowerCase() : ''; if (!em || !window.crypto || !crypto.subtle) return;
   try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('kurekam:' + em)); sidikDev = DEVELOPER_SHA.includes(Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('')); } catch (e) { /* abaikan */ }
 }
+/** Prodi usulan yang boleh dibuka peran Penyusun: daftar di akun; tanpa penguncian akun (demo) semua prodi usulan. */
+export const prodiPenyusun = () => ctx.kunci ? ((ctx.akun && ctx.akun.prodiUsulan) || []).filter(id => S.prodi.some(p => p.id === id)) : S.prodi.filter(p => p.usulan).map(p => p.id);
+/** Peran Penyusun bekerja sebagai peran Prodi yang dibatasi pada prodi usulannya dan tanpa wewenang pengesahan dan penetapan. */
+function setPeran(v) {
+  if (v === 'penyusun') { ctx.role = 'prodi'; ctx.penyusun = true; const ok = prodiPenyusun(); if (ok.length && !ok.includes(ctx.prodi)) ctx.prodi = ok[0]; }
+  else { ctx.role = v; ctx.penyusun = false; }
+}
 function terapkanAkun() {
   ctx.kunci = false; ctx.tanpaPeran = false; ctx.izin = null; ctx.akun = null;
   const em = DB.user && DB.user.email ? DB.user.email.toLowerCase() : '';
@@ -84,7 +91,7 @@ function terapkanAkun() {
   const u = S.pengguna.find(x => (x.email || '').toLowerCase() === em);
   if (sidikDev || (u && (u.peran || []).includes('developer'))) {
     ctx.kunci = true; ctx.akun = u || null; ctx.izin = Object.keys(PERAN).sort((a, b) => (b === 'developer') - (a === 'developer'));
-    if (!ctx.izin.includes(ctx.role) || !ctx.pilihDev) ctx.role = ctx.pilihDev || 'developer';
+    if (!ctx.izin.includes(ctx.penyusun ? 'penyusun' : ctx.role) || !ctx.pilihDev) setPeran(ctx.pilihDev || 'developer');
     if (u && u.dosen && !ctx.dosen) ctx.dosen = u.dosen;
     return;
   }
@@ -93,8 +100,8 @@ function terapkanAkun() {
   ctx.kunci = true;
   if (!u || !(u.peran || []).length) { ctx.tanpaPeran = true; ctx.izin = ['dosen']; ctx.role = 'dosen'; ctx.dosen = ''; return; }
   ctx.akun = u; ctx.izin = u.peran.filter(p => PERAN[p]);
-  if (!ctx.izin.includes(ctx.role)) ctx.role = ctx.izin[0];
-  if (u.prodi) ctx.prodi = u.prodi;
+  { const pilih = ctx.role === 'penyusun' || ctx.penyusun ? 'penyusun' : ctx.role; setPeran(ctx.izin.includes(pilih) ? pilih : ctx.izin[0]); }
+  if (u.prodi && !ctx.penyusun) ctx.prodi = u.prodi;
   ctx.dosen = u.dosen || '';
 }
 export function muatUlangAkun() { terapkanAkun(); }
@@ -121,7 +128,7 @@ export function can(action, obj = {}) {
       if (r === 'prodi') { const d = S.dosen.find(x => x.id === obj.dosen); return !!d && (d.homebase === ctx.prodi || (d.prodiAjar || []).includes(ctx.prodi) || S.tugas.some(t => t.dosen === d.id && (S.mk.find(m => m.id === t.mk) || {}).prodi === ctx.prodi)); }
       return false;
     }
-    case 'sahkanRps': return r === 'prodi' && obj.prodi === ctx.prodi;
+    case 'sahkanRps': return r === 'prodi' && !ctx.penyusun && obj.prodi === ctx.prodi;
     case 'sahkanKurikulum': return r === 'wadir';
     case 'revisi': return r === 'wadir';
     case 'catatanSpm': return r === 'spm';
@@ -378,17 +385,17 @@ function renderSide(cur) {
 }
 
 function renderTop(route) {
-  const prodiOpts = S.prodi.map(p => `<option value="${p.id}" ${p.id === ctx.prodi ? 'selected' : ''}>${p.id}</option>`).join('');
+  const prodiOpts = (ctx.penyusun ? S.prodi.filter(p => prodiPenyusun().includes(p.id)) : S.prodi).map(p => `<option value="${p.id}" ${p.id === ctx.prodi ? 'selected' : ''}>${p.id}</option>`).join('');
   const dosenOpts = S.dosen.map(d => `<option value="${d.id}" ${d.id === ctx.dosen ? 'selected' : ''}>${esc(d.nama)}</option>`).join('');
   $('#top').innerHTML = `
     <button class="btn ghost menu-btn" id="menuBtn" aria-label="Menu">${icon('menu')}</button>
     <div><div class="crumb">${(navKe(route.id) || route).grup || route.sec}</div><h1>${(navKe(route.id) || route).t}${DB.kurikulum === '2023' ? ' <span class="tag" style="--c:#f59e0b;vertical-align:middle">Kurikulum 2023</span>' : ''}</h1></div>
     <div class="sp"></div>
-    ${ctx.kunci && ctx.role === 'prodi' && ctx.akun && ctx.akun.prodi ? `<span class="tag" style="--c:#10b981">Prodi ${esc(ctx.prodi)}</span>` : route.prodi || ctx.role === 'prodi' ? `<div class="role-box"><span class="rl muted small">Prodi</span><select class="inp" id="prodiSel" aria-label="Program studi">${prodiOpts}</select></div>` : ''}
+    ${ctx.kunci && ctx.role === 'prodi' && !ctx.penyusun && ctx.akun && ctx.akun.prodi ? `<span class="tag" style="--c:#10b981">Prodi ${esc(ctx.prodi)}</span>` : route.prodi || ctx.role === 'prodi' ? `<div class="role-box"><span class="rl muted small">Prodi</span><select class="inp" id="prodiSel" aria-label="Program studi">${prodiOpts}</select></div>` : ''}
     ${ctx.role !== 'dosen' ? `<div class="role-box"><span class="rl muted small">Kurikulum</span><select class="inp" id="kurSel" aria-label="Kurikulum" title="Data Kurikulum 2023 dan 2027 terpisah; menu sama">${['2027', '2023'].map(k => `<option value="${k}" ${k === DB.kurikulum ? 'selected' : ''}>${k}${k === '2023' ? ' (pendukung PA)' : ''}</option>`).join('')}</select></div>` : ''}
     <div class="role-box">
-      <span class="ico-badge" style="--c:${PERAN[ctx.role].c};width:32px;height:32px">${icon('user')}</span>
-      <select class="inp" id="roleSel" aria-label="Peran">${peranAkun().map(k => `<option value="${k}" ${k === ctx.role ? 'selected' : ''}>${PERAN[k].nama}</option>`).join('')}</select>
+      <span class="ico-badge" style="--c:${PERAN[ctx.penyusun ? 'penyusun' : ctx.role].c};width:32px;height:32px">${icon('user')}</span>
+      <select class="inp" id="roleSel" aria-label="Peran">${peranAkun().map(k => `<option value="${k}" ${k === (ctx.penyusun ? 'penyusun' : ctx.role) ? 'selected' : ''}>${PERAN[k].nama}</option>`).join('')}</select>
       ${ctx.role === 'dosen' && (!ctx.kunci || sidikDev) ? `<select class="inp rl" id="dosenSel" aria-label="Dosen">${dosenOpts}</select>` : ''}
     </div>
     ${bisaSimulasi() ? `<button class="btn ${dalamSimulasi() ? 'vio' : ''}" id="simBtn" title="Uji coba fitur dengan data contoh tanpa menyentuh Firebase">${icon('play')} ${dalamSimulasi() ? 'Keluar simulasi' : 'Simulasi'}</button>` : ''}
@@ -396,7 +403,7 @@ function renderTop(route) {
     ${DB.user ? `<button class="btn" id="logoutBtn">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => { if (lebar()) { const min = document.querySelector('.app').classList.contains('min'); try { localStorage.setItem(PREF_SIDE, min ? 'open' : 'min'); } catch (e) { /* abaikan */ } terapkanSide(route.id); tutupSide(); } else { const o = $('#side').classList.toggle('open'); document.body.classList.toggle('side-open', o); } };
   const ks = $('#kurSel'); if (ks) ks.onchange = e => { DB.setKurikulum(e.target.value); location.reload(); };
-  $('#roleSel').onchange = e => { ctx.role = e.target.value; ctx.pilihDev = ctx.role; saveCtx(); route_(); };
+  $('#roleSel').onchange = e => { setPeran(e.target.value); ctx.pilihDev = e.target.value; saveCtx(); route_(); };
   const gs = $('#sandiBtn'); if (gs) gs.onclick = formSandi;
   const sm = $('#simBtn'); if (sm) sm.onclick = () => ubahSimulasi(!dalamSimulasi());
   const ps = $('#prodiSel'); if (ps) ps.onchange = e => { ctx.prodi = e.target.value; saveCtx(); route_(); };

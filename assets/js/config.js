@@ -140,6 +140,7 @@ export const PARAM_D3 = {
 
 export const PERAN = {
   prodi: { nama: 'Prodi', c: '#10b981' },
+  penyusun: { nama: 'Penyusun prodi baru', c: '#8b5cf6' },
   dosen: { nama: 'Dosen', c: '#0ea5e9' },
   pimpinan: { nama: 'Pimpinan', c: '#06b6d4' },
   wadir: { nama: 'Wakil Direktur I', c: '#8b5cf6' },
@@ -156,6 +157,7 @@ export const DEVELOPER_SHA = ['f512cb3abb950d4c65241a0fda6c394decc7b29da869d6f51
 export const MENU_PERAN = {
   dosen: ['beranda', 'kinerja', 'jadwal', 'rambu', 'peta', 'cpmkprodi', 'deskmk', 'cpmk', 'rps', 'riset', 'nilai', 'realisasi', 'beban', 'bloom'],
   prodi: ['beranda', 'kesesuaian', 'kinerja', 'jadwal', 'rambu', 'asisten', 'impor', 'visi', 'cpl', 'pi', 'bk', 'mk', 'cpmkprodi', 'peta', 'matriks', 'obe', 'deskmk', 'cpmk', 'rps', 'riset', 'realisasi', 'beban', 'bebanprodi', 'periksa', 'iabee', 'bahanled', 'generator', 'panduan', 'nilai', 'capaian', 'lulusan', 'skpi', 'advisory', 'bloom', 'revisi', 'laporan'],
+  penyusun: null,
   pimpinan: ['beranda', 'kesesuaian', 'usulan', 'jadwal', 'pimpinan', 'mutu', 'akademik', 'iabee', 'capaian', 'lulusan', 'laporan'],
   wadir: ['beranda', 'kesesuaian', 'usulan', 'mk', 'pantau', 'jadwal', 'rambu', 'impor', 'pimpinan', 'mutu', 'akademik', 'pi', 'cpmkprodi', 'peta', 'matriks', 'obe', 'rps', 'riset', 'realisasi', 'beban', 'bebanprodi', 'periksa', 'iabee', 'bahanled', 'generator', 'panduan', 'nilai', 'capaian', 'lulusan', 'skpi', 'advisory', 'revisi', 'laporan', 'induk', 'cadangan'],
   spm: ['beranda', 'kesesuaian', 'usulan', 'mk', 'jadwal', 'rambu', 'mutu', 'visi', 'cpl', 'pi', 'cpmkprodi', 'peta', 'matriks', 'obe', 'deskmk', 'cpmk', 'rps', 'riset', 'realisasi', 'periksa', 'iabee', 'bahanled', 'generator', 'panduan', 'nilai', 'capaian', 'lulusan', 'skpi', 'advisory', 'bloom', 'revisi', 'laporan', 'induk', 'cadangan'],
@@ -164,7 +166,8 @@ export const MENU_PERAN = {
   developer: null
 };
 /* Halaman kerja utama tiap peran (tombol utama di Beranda). */
-export const RUMAH_PERAN = { pimpinan: ['pimpinan', 'Dasbor pimpinan'], dosen: ['rps', 'RPS mata kuliah saya'], prodi: ['asisten', 'Asisten kurikulum'], wadir: ['pimpinan', 'Dasbor pimpinan'], spm: ['mutu', 'Dasbor mutu'], akademik: ['akademik', 'Dasbor akademik'], admin: ['induk', 'Data induk dan pengguna'], developer: ['induk', 'Data induk dan pengguna'] };
+MENU_PERAN.penyusun = MENU_PERAN.prodi.filter(m => !['kesesuaian', 'kinerja', 'usulan'].includes(m));
+export const RUMAH_PERAN = { pimpinan: ['pimpinan', 'Dasbor pimpinan'], dosen: ['rps', 'RPS mata kuliah saya'], prodi: ['asisten', 'Asisten kurikulum'], penyusun: ['asisten', 'Asisten kurikulum'], wadir: ['pimpinan', 'Dasbor pimpinan'], spm: ['mutu', 'Dasbor mutu'], akademik: ['akademik', 'Dasbor akademik'], admin: ['induk', 'Data induk dan pengguna'], developer: ['induk', 'Data induk dan pengguna'] };
 
 export const ACUAN = [
   'Permendiktisaintek Nomor 39 Tahun 2025 tentang Penjaminan Mutu Pendidikan Tinggi (beserta perubahannya)',

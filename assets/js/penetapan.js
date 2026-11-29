@@ -15,7 +15,7 @@ import { head, tanya, unduh, loadXLSX } from './views/ui.js';
 export const KOLEKSI_PRODI = ['pl', 'bok', 'bk', 'cpl', 'pi', 'mk', 'cpmk', 'sub'];
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel || '');
 const tgl = () => new Date().toISOString().slice(0, 10);
-const bolehTetapkan = (pid) => can('susun', { prodi: pid });
+const bolehTetapkan = (pid) => !ctx.penyusun && (can('susun', { prodi: pid }) || (!!(S.prodi.find(x => x.id === pid) || {}).usulan && ['wadir', 'spm'].includes(ctx.role)));
 const bolehSetuju = () => ['wadir', 'spm', 'admin', 'developer'].includes(ctx.role);
 const waktu = (t) => t ? new Date(t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
 

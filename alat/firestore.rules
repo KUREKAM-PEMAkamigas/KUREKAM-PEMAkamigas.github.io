@@ -27,8 +27,8 @@ match /kur_pulihdata/{id} { allow read, write: if pengelola(); }
 match /kur23_pulih/{id}     { allow read, write: if pengelola(); }
 match /kur23_pulihdata/{id} { allow read, write: if pengelola(); }
 // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, dan admin
-match /kur_nilai/{id}     { allow read, write: if superadmin() || kAny(['admin','developer','prodi','dosen']); }
-match /kur23_nilai/{id}   { allow read, write: if superadmin() || kAny(['admin','developer','prodi','dosen']); }
+match /kur_nilai/{id}     { allow read, write: if superadmin() || kAny(['admin','developer','prodi','penyusun','dosen']); }
+match /kur23_nilai/{id}   { allow read, write: if superadmin() || kAny(['admin','developer','prodi','penyusun','dosen']); }
 match /kur_status/{id}    { allow read: if pengelola(); allow write: if punyaPeran(['admin', 'developer']); }
 
 // jejak dan sesi: setiap akun boleh menulis catatannya sendiri; membaca hanya pengelola dan pemantau
@@ -39,6 +39,6 @@ match /kur_sesi/{id}  { allow create, update: if sudahMasuk(); allow read: if pe
 // Pembatasan per prodi dan per mata kuliah tetap ditegakkan aplikasi; aturan ini adalah lapis pertama agar akun tak terdaftar tidak bisa menulis.
 match /{koleksi}/{id} {
   allow read: if koleksi.matches('kur(23)?_.*') && terdaftar();
-  allow write: if koleksi.matches('kur(23)?_.*') && punyaPeran(['admin', 'developer', 'wadir', 'prodi', 'dosen', 'spm', 'akademik']);
+  allow write: if koleksi.matches('kur(23)?_.*') && punyaPeran(['admin', 'developer', 'wadir', 'prodi', 'penyusun', 'dosen', 'spm', 'akademik']);
 }
 // ---------- AKHIR BLOK KUREKAM ----------

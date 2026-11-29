@@ -237,6 +237,36 @@ function tParam(el, ed, adm) {
   };
   if (kb) el.querySelector('#kp-save').onclick = async () => { if (!(await simpanKp())) return; await saveSettings(); await addLog('Ubah awalan kode baku CPL, CPMK, dan lainnya'); rerender(); };
   /* penanda perubahan belum disimpan */
+  /* Parameter per prodi: jenjang, jumlah semester, total SKS, jumlah MK, Capstone, magang, target SKS per semester. */
+  { let pp = ctx.prodi && S.prodi.find(x => x.id === ctx.prodi) ? ctx.prodi : (S.prodi[0] || {}).id;
+    const gambar = () => { const pr = S.prodi.find(x => x.id === pp) || {}, Q = param(S, pp), n = Q.jumlahSemester || 8, lock = adm ? '' : 'disabled';
+      const nn = (id, v) => `<input class="inp pnum" type="number" id="${id}" value="${v == null ? '' : v}" ${lock}>`;
+      const bx = el.querySelector('#pp-box'); if (!bx) return;
+      bx.innerHTML = `<div class="pform">
+        <div class="pfrow"><span>Prodi</span><select class="inp" id="pp-pid">${S.prodi.map(x => `<option value="${x.id}" ${x.id === pp ? 'selected' : ''}>${x.id} · ${esc(x.nama)}</option>`).join('')}</select><small>${pr.status === 'usulan' ? 'prodi usulan' : 'prodi berjalan'}</small></div>
+        <div class="pfrow"><span>Jenjang</span><select class="inp" id="pp-jenjang" ${lock}><option value="D4" ${pr.jenjang !== 'D3' ? 'selected' : ''}>D4 Sarjana Terapan (8 semester)</option><option value="D3" ${pr.jenjang === 'D3' ? 'selected' : ''}>D3 Diploma Tiga (6 semester)</option></select><small>mengubah jenjang memuat profil bawaannya, setelah itu nilai di bawah dapat disesuaikan</small></div>
+        <div class="pfrow"><span>Jumlah semester</span>${nn('pp-sem', Q.jumlahSemester || 8)}<small>semester</small></div>
+        <div class="pfrow"><span>Total SKS minimal dan maksimal</span><span class="duo">${nn('pp-smin', Q.totalSksMin)}${nn('pp-smax', Q.totalSksMax)}</span><small>D3 minimal 108 (Permendiktisaintek 39/2025)</small></div>
+        <div class="pfrow"><span>Jumlah MK per prodi</span><span class="duo">${nn('pp-mmin', Q.mkProdiMin)}${nn('pp-mmax', Q.mkProdiMax)}</span><small>minimal dan maksimal</small></div>
+        <div class="pfrow"><span>SKS Capstone Design</span>${nn('pp-caps', Q.capstoneSks)}<small>0 bila tidak ada MK capstone terpisah (proyek akhir D3 berfungsi sebagai capstone)</small></div>
+        <div class="pfrow"><span>Magang: PKL inti dan MK konversi</span><span class="duo">${nn('pp-mgi', Q.magangInti)}${nn('pp-mgk', Q.magangKonversi)}</span><small>SKS</small></div>
+        ${Array.from({ length: n }, (_, i) => i + 1).map(sm => `<div class="pfrow"><span>Target SKS semester ${sm}</span>${nn('pp-k' + sm, (Q.kerangka[sm] || [])[0])}<small>${sm === n ? 'semester terakhir' : ''}</small></div>`).join('')}
+        ${adm ? '<div class="pfrow"><span></span><button class="btn pri" id="pp-simpan">Simpan parameter prodi ini</button><button class="btn ghost" id="pp-reset">Kembalikan ke bawaan jenjang</button></div>' : ''}</div>`;
+      bx.querySelector('#pp-pid').onchange = (e) => { pp = e.target.value; gambar(); };
+      if (!adm) return;
+      const val = (id) => { const x = bx.querySelector('#' + id).value; return x === '' ? null : +x; };
+      bx.querySelector('#pp-jenjang').onchange = async (e) => { const doc = { ...pr, jenjang: e.target.value }; await save('prodi', doc, `Ubah jenjang prodi ${pp}: ${e.target.value}`); if (S.settings.paramProdi) delete S.settings.paramProdi[pp]; await saveSettings(); rerender(); };
+      bx.querySelector('#pp-reset').onclick = async () => { if (!(await tanya(`Parameter khusus prodi ${pp} dikembalikan ke bawaan jenjangnya?`))) return; if (S.settings.paramProdi) delete S.settings.paramProdi[pp]; await saveSettings(); await addLog(`Parameter prodi ${pp} dikembalikan ke bawaan`); rerender(); };
+      bx.querySelector('#pp-simpan').onclick = async () => {
+        const sem = val('pp-sem') || 8, ker = {}; for (let sm = 1; sm <= 8; sm++) { const lama = (Q.kerangka[sm] || [0, null, null, null, null, null, null]).slice(); lama[0] = sm <= sem ? (val('pp-k' + sm) ?? lama[0]) : 0; if (sm > sem) { for (let i = 1; i < 7; i++) lama[i] = null; } ker[sm] = lama; }
+        const o = { jumlahSemester: sem, totalSksMin: val('pp-smin'), totalSksMax: val('pp-smax'), mkProdiMin: val('pp-mmin'), mkProdiMax: val('pp-mmax'), capstoneSks: val('pp-caps') ?? 0, magangInti: val('pp-mgi'), magangKonversi: val('pp-mgk'), masaStudiNormal: Math.ceil(sem / 2) * 2 === sem ? sem : sem, kerangka: ker };
+        if (!(o.totalSksMin > 0) || o.totalSksMax < o.totalSksMin) { toast('Total SKS minimal dan maksimal tidak sah.'); return; }
+        S.settings.paramProdi = { ...(S.settings.paramProdi || {}), [pp]: o };
+        await saveSettings(); await addLog(`Ubah parameter prodi ${pp}: ${sem} semester, SKS ${o.totalSksMin}-${o.totalSksMax}`); toast('Parameter prodi ' + pp + ' disimpan.'); rerender();
+      };
+    };
+    el.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:18px">${head('Parameter per prodi', 'Dipakai pemeriksa, gerbang tahap, dan kesesuaian untuk prodi yang dipilih. Prodi usulan D3 memakai profil 6 semester.', 'gear', '#8b5cf6')}<div id="pp-box"></div></div>`);
+    gambar(); }
   const kotor = el.querySelector('#p-dirty');
   if (kotor) el.querySelectorAll('input').forEach(i => i.addEventListener('input', () => { kotor.textContent = 'Ada perubahan yang belum disimpan. Tekan Simpan parameter.'; kotor.style.color = '#d97706'; kotor.style.fontWeight = '700'; }));
   if (!adm) return;

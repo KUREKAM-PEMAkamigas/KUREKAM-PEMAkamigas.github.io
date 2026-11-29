@@ -115,10 +115,12 @@ export const kunciMenu = (S, pid, menuId) => kunciTahap(S, pid, TAHAP_MENU[menuI
 let lewatiSampai = 0;
 /** Dipanggil saat pengguna memilih berkas Excel: impor boleh menulis banyak tahap sekaligus selama 5 menit; hasilnya tetap dinilai gerbang. */
 export function tandaiImpor() { lewatiSampai = Date.now() + 5 * 60 * 1000; }
-export const tanpaGerbang = async (fn) => { tandaiImpor(); return fn(); };
+let kedalamanLewat = 0;
+/** Jalankan fn tanpa penjaga gerbang hanya selama fn berjalan (penyiapan awal, mis. menyalin MK bersama). */
+export const tanpaGerbang = async (fn) => { kedalamanLewat++; try { return await fn(); } finally { kedalamanLewat--; } };
 export class GerbangError extends Error { constructor(m) { super(m); this.name = 'GerbangError'; } }
 export function jagaSimpan(S, col, docs) {
-  if (Date.now() < lewatiSampai) return;
+  if (kedalamanLewat > 0 || Date.now() < lewatiSampai) return;
   const n = TAHAP_KOLEKSI[col]; if (!n || n <= 1) return;
   const d = (docs || []).find(x => x && x.prodi); if (!d) return;
   /* dokumen baru atau berubah pada tahap n, sementara tahap sebelumnya merah */

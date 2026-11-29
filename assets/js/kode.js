@@ -25,7 +25,7 @@ setKodeBaku(PARAM_DEFAULT.kodeBaku);
 export const KODE_USULAN = new Set(['AK1010', 'AK1011', 'AK1012', 'AK1013', 'AK1014']);
 
 export const kodeBaku = (nama) => { const n = String(nama || '').trim(); const h = KODE_BAKU.find(([rx]) => rx.test(n)); return h ? h[1] : null; };
-export const formatKode = (k) => /^(AK|TP|TO|TM|TI|LG)[1-4]\d{3}$/.test(String(k || ''));
+export const formatKode = (k) => /^[A-Z]{2}[1-4]\d{3}$/.test(String(k || ''));
 export const grupKel = (kel) => { const s = String(kel || ''); return /^MKU/.test(s) ? 'MKU' : /^MBS/.test(s) ? 'MBS' : /^MBE/.test(s) ? 'MBE' : 'MKK'; };
 
 /** Awalan 6 karakter tanpa nomor urut: 'AK1', 'TP4', dst. */

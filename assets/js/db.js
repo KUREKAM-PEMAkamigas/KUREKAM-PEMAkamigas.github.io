@@ -65,7 +65,7 @@ async function initFirebase(cfg) {
   user = await new Promise(res => {
     let selesai = false; const akhir = u => { if (selesai) return; selesai = true; try { off(); } catch (e) { /* abaikan */ } clearTimeout(t); res(u); };
     const off = auth.onAuthStateChanged(u => { if (u) akhir(u); });
-    const t = setTimeout(() => akhir(auth.currentUser || null), 2500);
+    const t = setTimeout(() => akhir(auth.currentUser || null), 700);
     if (auth.currentUser) akhir(auth.currentUser);
   });
 }
@@ -129,7 +129,11 @@ export const DB = {
   async loadAll() {
     const out = {};
     await Promise.all(COLLECTIONS.map(async (c) => {
-      if (mode === 'firebase') { const snap = await fs.collection(nm(c)).get(); out[c] = snap.docs.map(d => d.data()); }
+      if (mode === 'firebase') {
+        /* Log aktivitas terus bertambah: cukup 400 terbaru (yang dipakai aplikasi), supaya masuk tidak makin lambat. */
+        let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get(); } } else snap = await fs.collection(nm(c)).get();
+        out[c] = snap.docs.map(d => d.data());
+      }
       else { try { out[c] = JSON.parse(lsGet(lk(c)) || '[]'); } catch (e) { out[c] = []; } }
     }));
     return out;

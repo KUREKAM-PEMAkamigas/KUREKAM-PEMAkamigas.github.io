@@ -58,7 +58,16 @@ async function initFirebase(cfg) {
   await Promise.all(['firebase-app-compat.js', 'firebase-firestore-compat.js', 'firebase-auth-compat.js'].map(f => loadScript(base + f)));
   const app = window.firebase.apps.length ? window.firebase.app() : window.firebase.initializeApp(cfg);
   fs = app.firestore(); auth = app.auth();
-  user = await new Promise(res => { const off = auth.onAuthStateChanged(u => { off(); res(u); }); });
+  /* Sesi masuk harus bertahan saat halaman di-refresh: paksa penyimpanan permanen, bila terblokir (peramban dalam aplikasi, mode privat) turun ke sesi tab. */
+  const P = window.firebase.auth.Auth.Persistence;
+  try { await auth.setPersistence(P.LOCAL); } catch (e) { try { await auth.setPersistence(P.SESSION); } catch (x) { /* abaikan */ } }
+  /* Status awal bisa null sebentar sebelum sesi tersimpan selesai dipulihkan: tunggu sampai ada pengguna atau sampai batas waktu. */
+  user = await new Promise(res => {
+    let selesai = false; const akhir = u => { if (selesai) return; selesai = true; try { off(); } catch (e) { /* abaikan */ } clearTimeout(t); res(u); };
+    const off = auth.onAuthStateChanged(u => { if (u) akhir(u); });
+    const t = setTimeout(() => akhir(auth.currentUser || null), 2500);
+    if (auth.currentUser) akhir(auth.currentUser);
+  });
 }
 
 let sandiPakai = null;

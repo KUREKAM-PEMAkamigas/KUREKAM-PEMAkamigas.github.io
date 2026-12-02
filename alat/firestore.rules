@@ -24,6 +24,11 @@ match /kur_pengguna/{id} {
 }
 match /kur_pulih/{id}     { allow read, write: if pengelola(); }
 match /kur_pulihdata/{id} { allow read, write: if pengelola(); }
+// titik pulih per prodi (otomatis): dibuat dan dibaca oleh prodi, penyusun, dan pengelola
+match /kur_pulihprodi/{id}     { allow read, write: if pengelola() || punyaPeran(['spm', 'prodi', 'penyusun']); }
+match /kur_pulihproddata/{id}  { allow read, write: if pengelola() || punyaPeran(['spm', 'prodi', 'penyusun']); }
+match /kur23_pulihprodi/{id}   { allow read, write: if pengelola() || punyaPeran(['spm', 'prodi', 'penyusun']); }
+match /kur23_pulihproddata/{id} { allow read, write: if pengelola() || punyaPeran(['spm', 'prodi', 'penyusun']); }
 match /kur23_pulih/{id}     { allow read, write: if pengelola(); }
 match /kur23_pulihdata/{id} { allow read, write: if pengelola(); }
 // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, dan admin

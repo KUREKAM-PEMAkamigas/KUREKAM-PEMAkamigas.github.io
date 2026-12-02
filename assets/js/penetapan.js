@@ -8,7 +8,7 @@ import { S, ctx, can, esc, icon, toast, saveMany, saveSettings, addLog, userName
 import { DB } from './db.js';
 import { param, byProdi, mkTanpaCpl, rencanaSelaras, struktur, statusPenetapan, ditetapkanProdi } from './rules.js';
 import { daftarTemuan } from './temuan.js';
-import { buatTitikPulih, daftarTitikPulih, bacaTitikPulih } from './pulih.js';
+import { buatTitikPulih, daftarTitikPulih, bacaTitikPulih, buatTitikProdi } from './pulih.js';
 import { tabelObe } from './obe.js';
 import { head, tanya, unduh, loadXLSX } from './views/ui.js';
 
@@ -105,7 +105,7 @@ export async function pulihkanProdi(pid, cad) {
   if (!dari.mk.length) { toast('Cadangan tidak memuat mata kuliah prodi ini.'); return false; }
   const kini = {}; KOLEKSI_PRODI.forEach(c => { kini[c] = (S[c] || []).filter(x => x.prodi === pid); });
   if (!(await tanya(`Kembalikan rancangan prodi ${pid} dari cadangan?\n\nSaat ini: ${hitung(kini)}\nCadangan: ${hitung(dari)}\n\nHanya CPL, CPMK, Sub-CPMK, MK, dan data rancangan prodi yang diganti. RPS dan nilai dosen tidak disentuh, namun RPS yang merujuk Sub-CPMK yang hilang perlu dikaitkan ulang. Titik pengaman dibuat lebih dulu.`, 'Ya, kembalikan'))) return false;
-  const aman = await buatTitikPulih(`Otomatis sebelum memulihkan rancangan ${pid}`, 'sebelum');
+  const aman = await buatTitikProdi(pid, `Otomatis sebelum memulihkan rancangan ${pid}`, 'sebelum');
   if (!aman) { toast('Titik pengaman gagal dibuat, pemulihan dibatalkan agar data sekarang tidak hilang.'); return false; }
   const baru = {}; KOLEKSI_PRODI.forEach(c => { baru[c] = (S[c] || []).filter(x => x.prodi !== pid).concat(dari[c]); });
   await replaceData(baru);

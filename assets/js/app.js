@@ -22,6 +22,7 @@ import usulanView from './views/usulan.js';
 import { periksaView, bloomView, revisiView, laporanView } from './views/evaluasi.js';
 import indukView from './views/induk.js';
 import cadanganView from './views/cadangan.js';
+import { titikSebelumUbah, siramTitikTertunda } from './pulih.js';
 import nilaiView from './views/nilai.js';
 import bebanProdiView from './views/bebanprodi.js';
 import asistenView from './views/asisten.js';
@@ -159,8 +160,10 @@ function kerjaSelesai(gagal) {
     kerja.ada = false; kerja.gagal = false; kerja.jenis = 'simpan';
   }, 450);
 }
+const titikPra = (col, docs, aksi) => titikSebelumUbah(col, docs, aksi); /* sinkron: foto diambil sebelum data berubah */
 export async function save(col, doc, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, [doc]);
+  titikPra(col, [doc], aksi);
   bersihkanGerbang();
   if (doc && doc.contoh) delete doc.contoh;
   const arr = S[col]; const i = arr.findIndex(x => x.id === doc.id);
@@ -171,6 +174,7 @@ export async function save(col, doc, aksi) {
 }
 export async function saveMany(col, docs, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);
+  titikPra(col, docs, aksi);
   bersihkanGerbang();
   docs.forEach(x => { if (x && x.contoh) delete x.contoh; });
   docs.forEach(doc => { const i = S[col].findIndex(x => x.id === doc.id); if (i >= 0) S[col][i] = doc; else S[col].push(doc); });
@@ -179,6 +183,7 @@ export async function saveMany(col, docs, aksi) {
   try { jadwalkanUmpan(); if (aksi) await addLog(aksi); } finally { kerjaSelesai(gagal); }
 }
 export async function remove(col, id, aksi) {
+  titikPra(col, (S[col] || []).filter(x => x.id === id), aksi || 'hapus');
   bersihkanGerbang();
   S[col] = S[col].filter(x => x.id !== id);
   kerjaMulai('hapus'); let gagal = false;
@@ -572,6 +577,7 @@ export async function start() {
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user) await wajibGantiSandi();
   mulaiJejak();
   import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
+  try { document.addEventListener('visibilitychange', () => { if (document.hidden) siramTitikTertunda(); }); } catch (e) { /* abaikan */ }
   if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
   route_();
 }

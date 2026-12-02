@@ -775,3 +775,4 @@ details.dtl { border-top: 1px solid rgba(24,35,58,.08); padding: 8px 0; } detail
 .nav a .stp { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 800; min-width: 22px; height: 22px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; border-radius: 999px; background: color-mix(in srgb, var(--c, #64748b) 16%, transparent); color: var(--c, #64748b); flex: none; }
 
 .app.min .side:not(.peek) .nav a .stp { display: none; }
+#view .tbl-wrap.sorot, #view table.sorot, #view form.sorot, #view .card.sorot { outline: 3px solid #f5a524; outline-offset: 4px; border-radius: 12px; }

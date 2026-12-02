@@ -346,12 +346,26 @@ function penandaKunci(e) {
   const k = kunciMenu(S, ctx.prodi, m);
   return k ? `<i class="stp" style="background:#b42335;color:#fff" title="${esc(k.pesan)}">Kunci</i>` : '';
 }
+/* Tautan di pita gerbang (Perbaiki, Kecualikan, Cabut): pendengar di dokumen, dipasang sekali, supaya tetap bekerja walau isi halaman dirender ulang. */
+document.addEventListener('click', (e) => {
+  const k = e.target.closest && e.target.closest('[data-kecuali]'), c = e.target.closest && e.target.closest('[data-cabut]'), f = e.target.closest && e.target.closest('[data-perbaiki]');
+  if (k) { e.preventDefault(); kecualikanButir(k.dataset.kecuali, k.dataset.teks).catch(x => toast('Gagal: ' + (x.message || x))); }
+  else if (c) { e.preventDefault(); cabutPengecualian(c.dataset.cabut).catch(x => toast('Gagal: ' + (x.message || x))); }
+  else if (f) {
+    e.preventDefault(); const h = f.dataset.perbaiki || '';
+    if (h && h !== location.hash) { location.hash = h; return; }
+    /* sudah di halaman yang benar: gulir ke daftar isian dan beri petunjuk, supaya tombol tidak terasa mati */
+    const tujuan = document.querySelector('#view .tbl-wrap, #view table, #view form, #view .card:not(.ribbon)') || document.querySelector('#view');
+    if (tujuan) { tujuan.scrollIntoView({ behavior: 'smooth', block: 'start' }); tujuan.classList.add('sorot'); setTimeout(() => tujuan.classList.remove('sorot'), 2200); }
+    toast('Perbaiki butir ini di daftar di bawah pita (ubah atau lengkapi isian yang ditandai).');
+  }
+});
 /** Pita gerbang di atas menu tahap: terkunci, atau daftar butir merah pada tahap ini. */
 function bannerGerbang(id) {
   const n = TAHAP_MENU[id]; if (!n || dalamSimulasi() || !ctx.prodi || ctx.role === 'dosen' || !gerbangAktif(S)) return '';
   const pid = ctx.prodi, hasil = periksaTahap(S, pid), t = hasil[n - 1], k = kunciMenu(S, pid, id);
   const bolehKecuali = ['wadir', 'spm', 'admin', 'developer'].includes(ctx.role);
-  const daftar = t.butir.filter(b => b.k === 'bad').slice(0, 6).map(b => `<li>${esc(b.teks)} <a href="${b.h}">Perbaiki</a>${bolehKecuali ? ` · <a href="#" data-kecuali="${esc(b.key)}" data-teks="${esc(b.teks)}">Kecualikan</a>` : ''}</li>`).join('');
+  const daftar = t.butir.filter(b => b.k === 'bad').slice(0, 6).map(b => `<li>${esc(b.teks)} <a href="${b.h}" data-perbaiki="${b.h}">Perbaiki</a>${bolehKecuali ? ` · <a href="#" data-kecuali="${esc(b.key)}" data-teks="${esc(b.teks)}">Kecualikan</a>` : ''}</li>`).join('');
   const dikecuali = t.butir.filter(b => b.dikecualikan);
   const infoKecuali = dikecuali.length ? `<ul style="margin:6px 0 0 18px">${dikecuali.map(b => `<li class="small">${esc(b.teks)}${bolehKecuali ? ` · <a href="#" data-cabut="${esc(b.key)}">Cabut pengecualian</a>` : ''}</li>`).join('')}</ul>` : '';
   if (k) return `<div class="ribbon bad" style="margin:0 0 12px">${icon('alert')} <span><b>Menu ini terkunci.</b> ${esc(k.pesan)} <a href="${k.h}"><b>Buka tahap ${k.tahap}</b></a>. Isi masih bisa dilihat.</span></div>`;
@@ -437,7 +451,6 @@ export function route_() {
   if (ctx.tanpaPeran) view.innerHTML += `<div class="ribbon bad">${icon('alert')} Akun ${esc(DB.user.email)} belum diberi peran di KUREKAM, sehingga hanya dapat melihat. Hubungi admin untuk didaftarkan di Data Induk, tab Pengguna dan peran.</div>`;
   if (r.id === 'beranda' || r.id === 'rps') view.insertAdjacentHTML('beforeend', bannerPengingat());
   { let g = ''; try { g = bannerGerbang(r.id); } catch (e) { console.warn('Gerbang:', e); } if (g) view.insertAdjacentHTML('beforeend', g); }
-  if (!view._gk) { view._gk = 1; view.addEventListener('click', e => { const k = e.target.closest('[data-kecuali]'), c = e.target.closest('[data-cabut]'); if (k) { e.preventDefault(); kecualikanButir(k.dataset.kecuali, k.dataset.teks); } else if (c) { e.preventDefault(); cabutPengecualian(c.dataset.cabut); } }); }
   const holder = document.createElement('div'); view.appendChild(holder);
   { const e = navKe(r.id), ok = e ? e.tabs.filter(bolehMenu) : [];
     if (e && ok.length > 1) { const bar = document.createElement('div'); bar.className = 'seg mtabs'; bar.setAttribute('role', 'tablist'); bar.innerHTML = ok.map(t => `<button role="tab" data-go="${t}" class="${t === r.id ? 'on' : ''}">${esc(e.lbl[e.tabs.indexOf(t)])}</button>`).join(''); bar.onclick = ev => { const b = ev.target.closest('button[data-go]'); if (b && b.dataset.go !== r.id) location.hash = '#' + b.dataset.go; }; view.insertBefore(bar, holder); } }

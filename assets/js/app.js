@@ -578,22 +578,25 @@ export async function start() {
     try { for (const c of migLG) await DB.replaceAll(c, d[c]); await addLog('Kode prodi Logistik diseragamkan dari LO menjadi LG'); toast('Kode prodi Logistik kini LG di basis data.'); }
     catch (e) { console.warn('Penyeragaman LG ke basis data gagal:', e.message); }
   }
-  /* 2 Des 2026: prodi K3 (KS) ternyata D3. Prodi usulan KS yang telanjur dibuat sebagai D4 dijadikan D3 sekali saja (hanya akun pengelola; data lain tidak diubah). */
+  /* Kode prodi usulan (keputusan 2 Des 2026): Lepas Pantai memakai OF (Offshore), K3 memakai FS (Fire Safety). Kode lama LP dan KS diganti sekali oleh pengelola, semua rujukan ikut pindah. */
   try {
-    const ks = S.prodi.find(x => x.id === 'KS' && x.usulan && x.jenjang === 'D4' && !x.jenjangDipilih);
+    if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
+      for (const [dari, ke] of [['LP', 'OF'], ['KS', 'FS']]) { const n = await ubahKodeProdi(dari, ke); if (n != null) toast(`Kode prodi ${dari} diganti menjadi ${ke} (${n} dokumen).`); }
+    }
+  } catch (e) { console.warn('Penggantian kode prodi dilewati:', e.message || e); toast('Kode prodi belum dapat diganti: ' + (e.message || e)); }
+  /* 2 Des 2026: prodi K3 (FS) ternyata D3. Prodi usulan KS yang telanjur dibuat sebagai D4 dijadikan D3 sekali saja (hanya akun pengelola; data lain tidak diubah). */
+  try {
+    const ks = S.prodi.find(x => x.id === 'FS' && x.usulan && x.jenjang === 'D4' && !x.jenjangDipilih);
     if (ks && ['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
       ks.jenjang = 'D3'; ks.kelas = { ...(ks.kelas || {}), 4: 0 }; ks.jenjangDipilih = true;
-      if (S.settings.paramProdi && S.settings.paramProdi.KS) { delete S.settings.paramProdi.KS; await saveSettings(); }
-      await save('prodi', ks, 'Prodi K3 (KS) diubah menjadi D3 (6 semester)');
-      toast('Prodi K3 (KS) diubah menjadi D3 (6 semester).');
+      if (S.settings.paramProdi && S.settings.paramProdi.FS) { delete S.settings.paramProdi.FS; await saveSettings(); }
+      await save('prodi', ks, 'Prodi K3 (FS) diubah menjadi D3 (6 semester)');
+      toast('Prodi K3 (FS) diubah menjadi D3 (6 semester).');
     }
-  } catch (e) { console.warn('Perubahan KS ke D3 dilewati:', e.message || e); }
-  /* Kode prodi Rekayasa Energi Lepas Pantai: OF diganti LP (keputusan 2 Des 2026), sekali, oleh pengelola. */
-  try { if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) { const n = await ubahKodeProdi('OF', 'LP'); if (n != null) toast(`Kode prodi OF diganti menjadi LP (${n} dokumen).`); } }
-  catch (e) { console.warn('Penggantian kode OF ke LP dilewati:', e.message || e); toast('Kode prodi OF belum dapat diganti: ' + (e.message || e)); }
+  } catch (e) { console.warn('Perubahan FS ke D3 dilewati:', e.message || e); }
   /* Nama resmi prodi usulan (surat usulan pembukaan prodi baru, 4 Nov 2026): nama bawaan lama diganti sekali, hanya pada prodi usulan yang namanya belum diubah. */
   try {
-    const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], KS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], LP: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)', 'Rekayasa Energi Lepas Pantai']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
+    const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], FS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], OF: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)', 'Rekayasa Energi Lepas Pantai']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
     if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
       for (const p of S.prodi.filter(x => x.usulan && BARU[x.id] && BARU[x.id][1].includes(x.nama) && x.nama !== BARU[x.id][0])) { p.nama = BARU[p.id][0]; await save('prodi', p, `Nama prodi usulan ${p.id} disesuaikan dengan surat usulan`); }
     }

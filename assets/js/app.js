@@ -433,7 +433,7 @@ export function route_() {
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   view.innerHTML = DB.kurikulum === '2023' ? `<div class="ribbon">${icon('info')} Kurikulum 2023: data terpisah dari Kurikulum 2027 dan dimulai kosong. Isi dengan unggah Excel (templat Kurikulum 2023), lalu tata sesuai Pedoman sebagai bahan pendukung PA IABEE 2027. Data asli RPS dan nilai tidak diubah.</div>` : APP.dataContoh && S.settings.demo !== false ? `<div class="ribbon">${icon('info')} Data contoh: struktur semester, MK kunci, dan kelas mengikuti Buku Pedoman 2027 (draf). Nama MK ruang prodi, rumusan CPL/CPMK, RPS, dan nama dosen adalah data contoh sampai prodi mengisi atau mengimpor Excel matriks.</div>` : '';
   if (dalamSimulasi()) view.innerHTML = `<div class="ribbon bad" style="margin:0 0 12px">${icon('alert')} <b>MODE SIMULASI.</b> Data contoh hanya ada di peramban ini. Perubahan di sini tidak disimpan ke Firebase dan tidak terlihat pengguna lain. Klik Keluar simulasi untuk kembali ke data asli.</div>`;
-  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal dari admin. Demi keamanan, ganti lewat tombol Kata sandi di kanan atas.</div>`;
+  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && !sudahSandiSendiri()) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal dari admin. Demi keamanan, ganti lewat tombol Kata sandi di kanan atas.</div>`;
   if (ctx.tanpaPeran) view.innerHTML += `<div class="ribbon bad">${icon('alert')} Akun ${esc(DB.user.email)} belum diberi peran di KUREKAM, sehingga hanya dapat melihat. Hubungi admin untuk didaftarkan di Data Induk, tab Pengguna dan peran.</div>`;
   if (r.id === 'beranda' || r.id === 'rps') view.insertAdjacentHTML('beforeend', bannerPengingat());
   { let g = ''; try { g = bannerGerbang(r.id); } catch (e) { console.warn('Gerbang:', e); } if (g) view.insertAdjacentHTML('beforeend', g); }
@@ -505,6 +505,11 @@ function formSandi() {
 /* Penanda per perangkat bahwa pengguna sudah punya sandi sendiri; cadangan bila dokumen pengguna tidak bisa ditulis oleh akunnya. */
 const kunciSandi = () => 'kurekam_sandi_' + (DB.user ? DB.user.uid : '');
 const tandaiSandiSendiri = () => { try { localStorage.setItem(kunciSandi(), '1'); } catch (e) { /* abaikan */ } };
+/* Menulis penanda ke dokumen pengguna tanpa pesan galat: akun biasa hanya bisa menulis bila aturan Firestore terbaru sudah dipasang. */
+async function catatSandiDiubah() {
+  if (!ctx.akun) return; const lama = ctx.akun.sandiDiubah; ctx.akun.sandiDiubah = new Date().toISOString();
+  try { await DB.put('pengguna', ctx.akun, S.pengguna); } catch (e) { ctx.akun.sandiDiubah = lama; console.warn('Penanda sandi belum bisa disimpan ke basis data (aturan Firestore belum diperbarui):', e.message || e); }
+}
 const sudahSandiSendiri = () => { try { return localStorage.getItem(kunciSandi()) === '1'; } catch (e) { return false; } };
 /* Pengguna yang masih memakai kata sandi awal (sama dengan email) wajib menggantinya sebelum memakai aplikasi. */
 function wajibGantiSandi() {
@@ -524,7 +529,7 @@ function wajibGantiSandi() {
         /* Kata sandi awal sudah tidak berlaku (pernah diganti, tetapi penandanya tidak sempat tersimpan): anggap sudah punya sandi sendiri. */
         if (/wrong-password|invalid-credential|invalid-login/.test(e.code || '') && DB.masukDenganSandiSendiri == null) { tandaiSandiSendiri(); toast('Kata sandi Anda sudah pernah diganti. Silakan lanjut.'); resolve(); return; }
         msg.textContent = /requires-recent-login|invalid-credential|wrong-password/.test(e.code || '') ? 'Sesi masuk sudah terlalu lama. Tekan Bukan akun saya, keluar, lalu masuk lagi dan ganti kata sandi segera.' : 'Gagal menyimpan: ' + e.message; return; }
-      tandaiSandiSendiri(); ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { console.warn('Penanda sandi belum tersimpan di basis data:', e.message || e); } try { await addLog('Mengganti kata sandi awal'); } catch (e) { /* abaikan */ }
+      tandaiSandiSendiri(); await catatSandiDiubah(); try { await addLog('Mengganti kata sandi awal'); } catch (e) { /* abaikan */ }
       toast('Kata sandi tersimpan.'); resolve();
     };
   });
@@ -614,7 +619,7 @@ export async function start() {
     }
   } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
-  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { /* abaikan */ } }
+  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { tandaiSandiSendiri(); await catatSandiDiubah(); }
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && !sudahSandiSendiri()) await wajibGantiSandi();
   mulaiJejak();
   import('./pulih.js').then(m => m.titikHarian()).catch(() => { });

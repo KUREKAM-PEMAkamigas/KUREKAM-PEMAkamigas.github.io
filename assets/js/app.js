@@ -433,7 +433,7 @@ export function route_() {
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   view.innerHTML = DB.kurikulum === '2023' ? `<div class="ribbon">${icon('info')} Kurikulum 2023: data terpisah dari Kurikulum 2027 dan dimulai kosong. Isi dengan unggah Excel (templat Kurikulum 2023), lalu tata sesuai Pedoman sebagai bahan pendukung PA IABEE 2027. Data asli RPS dan nilai tidak diubah.</div>` : APP.dataContoh && S.settings.demo !== false ? `<div class="ribbon">${icon('info')} Data contoh: struktur semester, MK kunci, dan kelas mengikuti Buku Pedoman 2027 (draf). Nama MK ruang prodi, rumusan CPL/CPMK, RPS, dan nama dosen adalah data contoh sampai prodi mengisi atau mengimpor Excel matriks.</div>` : '';
   if (dalamSimulasi()) view.innerHTML = `<div class="ribbon bad" style="margin:0 0 12px">${icon('alert')} <b>MODE SIMULASI.</b> Data contoh hanya ada di peramban ini. Perubahan di sini tidak disimpan ke Firebase dan tidak terlihat pengguna lain. Klik Keluar simulasi untuk kembali ke data asli.</div>`;
-  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && !sudahSandiSendiri()) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal dari admin. Demi keamanan, ganti lewat tombol Kata sandi di kanan atas.</div>`;
+  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && !sudahSandiSendiri()) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal. Mengganti sandi bersifat pilihan; bila ingin, pakai tombol Kata sandi di kanan atas.</div>`;
   if (ctx.tanpaPeran) view.innerHTML += `<div class="ribbon bad">${icon('alert')} Akun ${esc(DB.user.email)} belum diberi peran di KUREKAM, sehingga hanya dapat melihat. Hubungi admin untuk didaftarkan di Data Induk, tab Pengguna dan peran.</div>`;
   if (r.id === 'beranda' || r.id === 'rps') view.insertAdjacentHTML('beforeend', bannerPengingat());
   { let g = ''; try { g = bannerGerbang(r.id); } catch (e) { console.warn('Gerbang:', e); } if (g) view.insertAdjacentHTML('beforeend', g); }
@@ -620,7 +620,7 @@ export async function start() {
   } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { tandaiSandiSendiri(); await catatSandiDiubah(); }
-  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && !sudahSandiSendiri()) await wajibGantiSandi();
+  /* Ganti sandi bersifat pilihan (keputusan 2 Des 2026): tidak ada layar wajib ganti, jadi refresh tidak pernah meminta sandi. Pengingat tampil sebagai banner. */
   mulaiJejak();
   import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
   try { document.addEventListener('visibilitychange', () => { if (document.hidden) siramTitikTertunda(); }); } catch (e) { /* abaikan */ }

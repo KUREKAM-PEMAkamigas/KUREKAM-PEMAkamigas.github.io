@@ -21,6 +21,8 @@ function pengelola() { return punyaPeran(['admin', 'developer', 'wadir']); }
 match /kur_pengguna/{id} {
   allow read: if sudahMasuk();                       // aplikasi membaca daftar untuk mengenali peran pemilik akun
   allow write: if punyaPeran(['admin', 'developer']);
+  // pemilik akun boleh menandai sandinya sudah diganti (hanya kolom sandiDiubah pada dokumennya sendiri)
+  allow update: if sudahMasuk() && id == idPengguna() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sandiDiubah']);
 }
 match /kur_pulih/{id}     { allow read, write: if pengelola(); }
 match /kur_pulihdata/{id} { allow read, write: if pengelola(); }

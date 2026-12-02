@@ -44,7 +44,7 @@ async function cariBentrok(col, docs) {
   for (let i = 0; i < docs.length; i += 15) {
     const hasil = await Promise.all(docs.slice(i, i + 15).map(async d => {
       if (!d || d.id == null) return null;
-      let jauh = null; try { jauh = await DB.dok.baca(col, d.id); } catch (e) { return null; } /* gagal membaca: jangan menghalangi kerja */
+      let jauh = null; try { jauh = await Promise.race([DB.dok.baca(col, d.id), new Promise(r => setTimeout(() => r(null), 2500))]); } catch (e) { return null; } /* gagal membaca: jangan menghalangi kerja */
       if (!jauh) return null;
       const lokal = (S[col] || []).find(x => x.id === d.id);
       if (!lokal) return { col, id: d.id, oleh: jauh.ubahOleh, t: jauh.ubahT, baru: true };
@@ -61,6 +61,7 @@ export async function lolosKontrol(col, docs) {
   if (!KOL_KONTROL.includes(col) || !(docs || []).length) return true;
   if (!(await izinTahap(col, docs))) return false;
   if (!aktif()) return true;
+  if (docs.length > 12) return true; /* simpan massal (impor): dilindungi titik pulih per prodi, tidak membaca satu per satu */
   const b = await cariBentrok(col, docs);
   if (!b) return true;
   const siapa = b.oleh ? b.oleh : 'rekan';

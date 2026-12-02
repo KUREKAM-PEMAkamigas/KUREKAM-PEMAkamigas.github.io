@@ -174,7 +174,7 @@ export async function save(col, doc, aksi) {
   if (i >= 0) arr[i] = doc; else arr.push(doc);
   kerjaMulai('simpan');
   try { await DB.put(col, doc, arr); } catch (e) { toast('Gagal menyimpan: ' + e.message); if (lama) arr[i] = lama; else { const j = arr.indexOf(doc); if (j >= 0) arr.splice(j, 1); } kerjaSelesai(true); return; }
-  try { if (col !== 'log') jadwalkanUmpan(); if (aksi) await addLog(aksi); } finally { kerjaSelesai(false); }
+  try { if (col !== 'log') jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(false); }
 }
 export async function saveMany(col, docs, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);
@@ -185,7 +185,7 @@ export async function saveMany(col, docs, aksi) {
   docs.forEach(doc => { const i = S[col].findIndex(x => x.id === doc.id); if (i >= 0) S[col][i] = doc; else S[col].push(doc); });
   kerjaMulai('simpan'); let gagal = false;
   try { if (DB.mode === 'firebase') { for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(d => DB.put(col, d, S[col]))); } else await DB.put(col, docs[0] || {}, S[col]); } catch (e) { gagal = true; toast('Gagal menyimpan: ' + e.message); }
-  try { jadwalkanUmpan(); if (aksi) await addLog(aksi); } finally { kerjaSelesai(gagal); }
+  try { jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(gagal); }
 }
 export async function remove(col, id, aksi) {
   if (!(await lolosKontrol(col, (S[col] || []).filter(x => x.id === id)))) return;
@@ -194,7 +194,7 @@ export async function remove(col, id, aksi) {
   S[col] = S[col].filter(x => x.id !== id);
   kerjaMulai('hapus'); let gagal = false;
   try { await DB.del(col, id, S[col]); } catch (e) { gagal = true; toast('Gagal menghapus: ' + e.message); }
-  try { jadwalkanUmpan(); if (aksi) await addLog(aksi, 'hapus'); } finally { kerjaSelesai(gagal); }
+  try { jadwalkanUmpan(); if (aksi) addLog(aksi, 'hapus'); } finally { kerjaSelesai(gagal); }
 }
 export async function saveSettings() { setKodeBaku(param(S).kodeBaku); const doc = Object.assign({ id: 'app' }, S.settings); kerjaMulai('simpan'); let gagal = false; try { await DB.put('settings', doc, [doc]); } catch (e) { gagal = true; toast('Gagal menyimpan pengaturan: ' + e.message); } kerjaSelesai(gagal); }
 export async function addLog(aksi, jenis = 'simpan') {

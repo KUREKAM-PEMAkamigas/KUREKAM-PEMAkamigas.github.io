@@ -4,6 +4,7 @@
    Isi keilmuan (pokok bahasan, pustaka, penelitian) tetap berasal dari dosen dan prodi. */
 import { kartuPenetapan, pasangPenetapan } from '../penetapan.js';
 import { gerbangAktif, periksaTahap, kunciTahap } from '../gerbang.js';
+import { pegangTahap } from '../bentrok.js';
 import { S, ctx, can, save, saveMany, addLog, esc, icon, toast, uid, openDrawer, closeDrawer, rerender } from '../app.js';
 import { KELOMPOK, APP } from '../config.js';
 import { kodeBaruMk, kodeBaku } from '../kode.js';
@@ -359,7 +360,7 @@ export default function asistenView(el) {
     const ubin = hs.map(t => { const kn = t.no < 6 ? kunciTahap(S, pid, t.no) : (hs.slice(0, 5).some(x => !x.hijau) ? { merah: 1 } : null);
       const c = t.no === 6 ? (t.terbuka ? '#10b981' : '#94a3b8') : t.merah ? '#b42335' : kn ? '#94a3b8' : '#10b981';
       const ket = t.no === 6 ? (t.terbuka ? 'Siap ditetapkan' : 'Menunggu tahap 1 sampai 5') : t.merah ? `${t.merah} butir merah` : kn ? 'Terkunci' : `Sesuai${t.kuning ? `, ${t.kuning} peringatan` : ''}`;
-      return `<a href="${tujuan[t.no]}" style="display:block;color:inherit;text-decoration:none;border-left:4px solid ${c};padding:8px 10px;background:var(--bg2,#f6f7f9);border-radius:8px"><small>Tahap ${t.no}</small><div><b>${esc(t.nama)}</b></div><div class="small" style="color:${c}">${esc(ket)}</div></a>`; }).join('');
+      return `<a href="${tujuan[t.no]}" style="display:block;color:inherit;text-decoration:none;border-left:4px solid ${c};padding:8px 10px;background:var(--bg2,#f6f7f9);border-radius:8px"><small>Tahap ${t.no}${(pegangTahap(pid, t.no) || {}).nama ? ' · PIC: ' + esc(pegangTahap(pid, t.no).nama) : ''}</small><div><b>${esc(t.nama)}</b></div><div class="small" style="color:${c}">${esc(ket)}</div></a>`; }).join('');
     return `<div class="card" style="margin-top:14px">${head('Pintu tahap kurikulum', 'Kerjakan berurutan. Tahap berikutnya terbuka bila tahap sebelumnya tidak punya butir merah.', 'check', '#b42335', '')}<div class="grid g3 mini" style="gap:8px;margin-top:8px">${ubin}</div></div>`;
   };
   el.innerHTML = `

@@ -23,6 +23,7 @@ import { periksaView, bloomView, revisiView, laporanView } from './views/evaluas
 import indukView from './views/induk.js';
 import cadanganView from './views/cadangan.js';
 import { titikSebelumUbah, siramTitikTertunda } from './pulih.js';
+import { lolosKontrol, tandai } from './bentrok.js';
 import nilaiView from './views/nilai.js';
 import bebanProdiView from './views/bebanprodi.js';
 import asistenView from './views/asisten.js';
@@ -163,26 +164,30 @@ function kerjaSelesai(gagal) {
 const titikPra = (col, docs, aksi) => titikSebelumUbah(col, docs, aksi); /* sinkron: foto diambil sebelum data berubah */
 export async function save(col, doc, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, [doc]);
+  if (!(await lolosKontrol(col, [doc]))) return;
   titikPra(col, [doc], aksi);
   bersihkanGerbang();
   if (doc && doc.contoh) delete doc.contoh;
-  const arr = S[col]; const i = arr.findIndex(x => x.id === doc.id);
+  tandai(col, doc);
+  const arr = S[col]; const i = arr.findIndex(x => x.id === doc.id), lama = i >= 0 ? arr[i] : null;
   if (i >= 0) arr[i] = doc; else arr.push(doc);
   kerjaMulai('simpan');
-  try { await DB.put(col, doc, arr); } catch (e) { toast('Gagal menyimpan: ' + e.message); kerjaSelesai(true); return; }
+  try { await DB.put(col, doc, arr); } catch (e) { toast('Gagal menyimpan: ' + e.message); if (lama) arr[i] = lama; else { const j = arr.indexOf(doc); if (j >= 0) arr.splice(j, 1); } kerjaSelesai(true); return; }
   try { if (col !== 'log') jadwalkanUmpan(); if (aksi) await addLog(aksi); } finally { kerjaSelesai(false); }
 }
 export async function saveMany(col, docs, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);
+  if (!(await lolosKontrol(col, docs))) return;
   titikPra(col, docs, aksi);
   bersihkanGerbang();
-  docs.forEach(x => { if (x && x.contoh) delete x.contoh; });
+  docs.forEach(x => { if (x && x.contoh) delete x.contoh; tandai(col, x); });
   docs.forEach(doc => { const i = S[col].findIndex(x => x.id === doc.id); if (i >= 0) S[col][i] = doc; else S[col].push(doc); });
   kerjaMulai('simpan'); let gagal = false;
   try { if (DB.mode === 'firebase') { for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(d => DB.put(col, d, S[col]))); } else await DB.put(col, docs[0] || {}, S[col]); } catch (e) { gagal = true; toast('Gagal menyimpan: ' + e.message); }
   try { jadwalkanUmpan(); if (aksi) await addLog(aksi); } finally { kerjaSelesai(gagal); }
 }
 export async function remove(col, id, aksi) {
+  if (!(await lolosKontrol(col, (S[col] || []).filter(x => x.id === id)))) return;
   titikPra(col, (S[col] || []).filter(x => x.id === id), aksi || 'hapus');
   bersihkanGerbang();
   S[col] = S[col].filter(x => x.id !== id);

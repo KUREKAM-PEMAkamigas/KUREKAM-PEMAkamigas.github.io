@@ -2,7 +2,7 @@
      python3 -m http.server 8765 &   (di folder repo)
      NODE_PATH=$(npm root -g) node alat/uji-regresi.cjs
    Memeriksa: (1) id CPL baru tidak menimpa CPL lama setelah kode dirapikan, (2) pola kode baku K3 tidak terlalu longgar,
-   (3) titik pulih per prodi dibuat sebelum perubahan dan pemulihan tidak menyentuh prodi lain. Keluar dengan kode 1 bila ada yang gagal. */
+   (3) titik pulih per prodi dibuat sebelum perubahan dan pemulihan tidak menyentuh prodi lain, (4) bentrok dengan rekan ditolak, (5) peringatan pembagian PIC. Keluar dengan kode 1 bila ada yang gagal. */
 const { chromium } = require('playwright');
 const gagal = [];
 const cek = (nama, ok, info) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + nama + (ok ? '' : '  ' + JSON.stringify(info))); if (!ok) gagal.push(nama); };
@@ -36,6 +36,28 @@ const cek = (nama, ok, info) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + nam
   cek('titik pulih sebelum perubahan pertama dibuat', r.praAda, r);
   cek('titik pulih memuat keadaan sebelum perubahan', r.praCpl === r.tp0, r);
   cek('titik pulih hanya milik satu prodi', !r.prodiLainTerbawa, r);
+  /* 4. bentrok dengan rekan: dokumen baru yang id-nya sudah dibuat rekan, dan dokumen lama yang sudah diubah rekan */
+  const jawab = async (label) => { await pg.waitForSelector('.modal-bg', { timeout: 3000 }); const teks = await pg.$eval('.modal-bg p', e => e.textContent); await pg.click(label); await pg.waitForTimeout(150); return teks; };
+  await pg.evaluate(async () => { const { DB } = await import('/assets/js/db.js'), A = await import('/assets/js/app.js'); const lama = A.S.cpl.find(c => c.prodi === 'TP'); window.__lama = lama.id; window.__teksLama = lama.teks;
+    await DB.dok.tulis('cpl', { id: 'TP-BNT', prodi: 'TP', ubahT: '2099-01-01T00:00:00.000Z', ubahOleh: 'rekan@x' });
+    await DB.dok.tulis('cpl', { ...lama, ubahT: '2099-01-01T00:00:00.000Z', ubahOleh: 'rekan@x' });
+    window.__p1 = A.save('cpl', { id: 'TP-BNT', prodi: 'TP', kode: 'CPL97', ranah: 'KK', teks: 'tabrakan', pl: [] }, 'uji'); });
+  const t1 = await jawab('[data-n]');
+  const r2 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); await window.__p1; const ada = A.S.cpl.some(c => c.id === 'TP-BNT');
+    window.__p2 = A.save('cpl', { ...A.S.cpl.find(c => c.id === window.__lama), teks: 'ubahan saya' }, 'uji'); return ada; });
+  const t2 = await jawab('[data-n]');
+  const r3 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); await window.__p2; return A.S.cpl.find(c => c.id === window.__lama).teks === window.__teksLama; });
+  cek('bentrok: dokumen baru yang sudah ada di basis data ditolak', r2 === false && /sudah dibuat rekan/.test(t1), [r2, t1]);
+  cek('bentrok: dokumen lama yang diubah rekan ditolak dan data lokal utuh', r3 && /sudah diubah rekan/.test(t2), [r3, t2]);
+  /* 5. pembagian PIC: peringatan bila mengubah tahap yang dipegang rekan */
+  await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); A.S.settings.pembagian = { TP: { 1: { email: 'lain@x', nama: 'Rekan Uji' } } };
+    window.__p3 = A.save('cpl', { id: 'TP-PIC1', prodi: 'TP', kode: 'CPL96', ranah: 'KK', teks: 'pic', pl: [] }, 'uji'); });
+  const t3 = await jawab('[data-n]');
+  const r4 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); await window.__p3; const batal = !A.S.cpl.some(c => c.id === 'TP-PIC1');
+    window.__p4 = A.save('cpl', { id: 'TP-PIC1', prodi: 'TP', kode: 'CPL96', ranah: 'KK', teks: 'pic', pl: [] }, 'uji'); return batal; });
+  await jawab('[data-y]');
+  const r5 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); await window.__p4; return A.S.cpl.some(c => c.id === 'TP-PIC1'); });
+  cek('PIC: peringatan tahap dipegang rekan, batal tidak menyimpan, setuju menyimpan', /dipegang Rekan Uji/.test(t3) && r4 && r5, [t3, r4, r5]);
   cek('tanpa galat halaman', !err.length, err);
   await b.close();
   console.log(gagal.length ? `\n${gagal.length} uji GAGAL` : '\nSemua uji lulus'); process.exit(gagal.length ? 1 : 0);

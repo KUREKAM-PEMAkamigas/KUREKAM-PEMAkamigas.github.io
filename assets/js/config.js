@@ -118,7 +118,7 @@ export const PARAM_DEFAULT = {
   kodeBaku: [
     { p: '^agama\\b', k: 'AK1001', n: 'Agama' }, { p: '^pancasila\\b', k: 'AK1002', n: 'Pancasila' }, { p: '^kewarganegaraan\\b', k: 'AK1003', n: 'Kewarganegaraan' },
     { p: '^bahasa indonesia\\b', k: 'AK1004', n: 'Bahasa Indonesia' }, { p: '^praktik(um)?\\s+bahasa inggris', k: 'AK1006', n: 'Praktik Bahasa Inggris' }, { p: '^bahasa inggris', k: 'AK1005', n: 'Bahasa Inggris' },
-    { p: '^praktik(um)?\\s+(k3|keselamatan dan kesehatan|kesehatan dan keselamatan)', k: 'AK1008', n: 'Praktik K3' }, { p: '^(k3\\b|keselamatan dan kesehatan|kesehatan dan keselamatan)', k: 'AK1007', n: 'Keselamatan dan Kesehatan Kerja (K3)' },
+    { p: '^praktik(um)?\\s+(k3|(keselamatan dan kesehatan|kesehatan dan keselamatan)( kerja)?)\\s*$', k: 'AK1008', n: 'Praktik K3' }, { p: '^(k3|(keselamatan dan kesehatan|kesehatan dan keselamatan) kerja)(\\s*\\(k3\\))?\\s*$', k: 'AK1007', n: 'Keselamatan dan Kesehatan Kerja (K3)' },
     { p: '^pengantar industri migas', k: 'AK1009', n: 'Pengantar Industri Migas dan Energi Terbarukan' },
     { p: 'capstone design\\s*iii\\b', k: 'AK1014', n: 'Praktik Capstone Design III' }, { p: 'capstone design\\s*ii\\b', k: 'AK1013', n: 'Praktik Capstone Design II' }, { p: 'capstone design(\\s*i)?\\s*$', k: 'AK1010', n: 'Praktik Capstone Design I' },
     { p: '^tugas akhir', k: 'AK1012', n: 'Tugas Akhir' }, { p: '(praktik kerja lapangan|^pkl\\b|magang berdampak.*(inti|pkl)|^magang berdampak\\s*$)', k: 'AK1011', n: 'Magang Berdampak: PKL (inti)' },

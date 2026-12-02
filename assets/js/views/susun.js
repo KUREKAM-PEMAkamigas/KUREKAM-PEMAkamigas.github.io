@@ -8,7 +8,7 @@ import { KELOMPOK, KAT_IABEE, GRUP, BUTIR_IABEE } from '../config.js';
 import { chart, AX, PAL } from '../charts.js';
 import { detect, smtMinCpl, alasanOk } from '../bloom.js';
 import { badge } from '../bloom.js';
-import { ditetapkanProdi, kodeBerikut, tebakBok, kedalamanBk, bokStandarProdi, rencanaSelaras, kelengkapanCpl, iabeeAnjuran, RANAH_CPL, cplTerlaluTinggi, iabeeOf, piOfCpl, byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, durasi, kelasOf } from '../rules.js';
+import { idCplBaru, ditetapkanProdi, kodeBerikut, tebakBok, kedalamanBk, bokStandarProdi, rencanaSelaras, kelengkapanCpl, iabeeAnjuran, RANAH_CPL, cplTerlaluTinggi, iabeeOf, piOfCpl, byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, durasi, kelasOf } from '../rules.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
 const akadMkF = (m) => !/magang|tugas akhir/i.test(m.kel || '');
@@ -111,7 +111,7 @@ export function cplView(el) {
       { k: 'sn', label: 'Unsur SN Dikti (pilih, boleh lebih dari satu)', type: 'multi', opts: [], help: 'Ditulis di RPS setelah kode CPL, misalnya CPL04-P03. Pilihan mengikuti ranah.' },
       { k: 'teks', label: 'Rumusan CPL', type: 'textarea', rows: 3, live: liveBloom(() => RANAH_HINT[document.querySelector('[name=ranah]').value]) },
       { k: 'pl', label: 'Mendukung profil lulusan', type: 'multi', opts: opts(pl) }, { k: 'iabee', label: 'Butir kompetensi lulusan IABEE (boleh lebih dari satu)', type: 'multi', opts: BUTIR_IABEE.map(b => ({ v: b.k, t: `(${b.k}) ${b.ringkas}`, title: b.teks })), help: 'Arahkan kursor ke butir untuk membaca rumusan lengkapnya (Kriteria IABEE 1.2.2).' }],
-    onSave: async (o) => { if (!o.teks) return 'Rumusan wajib diisi.'; if (!(o.pl || []).length) return 'Pilih minimal satu profil lulusan yang didukung CPL ini.'; o.sn = (o.sn || []).join(', '); if (!o.id) o.kode = kodeBerikut(S, 'cpl', ctx.prodi); o.id = o.id || `${ctx.prodi}-${o.kode}`; o.prodi = ctx.prodi; await save('cpl', o, `Simpan CPL ${o.kode} (${ctx.prodi})`); await urutkanCpl(); rerender(); },
+    onSave: async (o) => { if (!o.teks) return 'Rumusan wajib diisi.'; if (!(o.pl || []).length) return 'Pilih minimal satu profil lulusan yang didukung CPL ini.'; o.sn = (o.sn || []).join(', '); if (!o.id) o.kode = kodeBerikut(S, 'cpl', ctx.prodi); o.id = o.id || idCplBaru(S, ctx.prodi, o.kode); o.prodi = ctx.prodi; await save('cpl', o, `Simpan CPL ${o.kode} (${ctx.prodi})`); await urutkanCpl(); rerender(); },
     onDelete: x.id ? async () => { await remove('cpl', x.id, `Hapus CPL ${x.kode}`); await urutkanCpl(); rerender(); } : null });
   const bs = el.querySelector('#selaras'); if (bs) bs.onclick = async () => { if (!(await tanya('Kode CPL, CPMK, Sub-CPMK, dan PI lama diganti ke format baku. Keterkaitan tidak berubah, tetapi dokumen yang sudah dicetak masih memuat kode lama. Lanjutkan?', 'Selaraskan'))) return; for (const k of ['cpl', 'cpmk', 'sub', 'pi']) if (sel[k].length) await saveMany(k, sel[k], `Selaraskan kode ${k.toUpperCase()} ke format baku (${ctx.prodi})`); rerender(); };
   if (ed) { el.querySelector('#add').onclick = () => form(); el.querySelectorAll('[data-tambah]').forEach(b => b.onclick = () => form({ ranah: b.dataset.tambah, pl: [], iabee: [] })); el.querySelectorAll('tr.click').forEach(r => r.onclick = () => form({ ...S.cpl.find(c => c.id === r.dataset.id) })); }

@@ -17,6 +17,9 @@ const gabungParam = (p, u) => { Object.keys(u || {}).forEach(k => { if (u[k] != 
 export function param(S, pid) {
   const p = JSON.parse(JSON.stringify(PARAM_DEFAULT));
   gabungParam(p, (S.settings && S.settings.param) || {});
+  /* pola kode baku K3 lama terlalu longgar (semua MK berawalan K3 jadi AK1007); pola tersimpan diganti ke bawaan yang tepat */
+  const baru = {}; PARAM_DEFAULT.kodeBaku.forEach(x => { baru[x.k] = x.p; });
+  (p.kodeBaku || []).forEach(x => { if ((x.k === 'AK1007' || x.k === 'AK1008') && /keselamatan dan kesehatan\|kesehatan dan keselamatan\)/.test(x.p) && !/\$\)?$|\\s\*\$/.test(x.p)) x.p = baru[x.k]; });
   const id = pid || aktifPid, pr = id && S.prodi ? S.prodi.find(x => x.id === id) : null;
   if (pr && pr.jenjang === 'D3') gabungParam(p, JSON.parse(JSON.stringify(PARAM_D3)));
   if (pr) gabungParam(p, ((S.settings && S.settings.paramProdi) || {})[id]);
@@ -635,6 +638,11 @@ export function kodeBerikut(S, jenis, pid, opsi = {}) {
   }
   const n = jenis === 'cpmk' && ditetapkanProdi(S, pid) ? Math.max(0, ...pakai) + 1 : nomorKosong(pakai);
   return `${aw}${jenis === 'cpl' || jenis === 'cpmk' ? pad2(n) : n}`;
+}
+/** Id CPL baru yang pasti belum dipakai. Kode CPL dirapikan ulang setelah hapus atau tambah, sedangkan id tetap; id turunan kode bisa bentrok dengan CPL lama dan menimpanya. */
+export function idCplBaru(S, pid, kode) {
+  const dasar = `${pid}-${kode}`, ada = new Set((S.cpl || []).map(c => c.id));
+  return ada.has(dasar) ? `${dasar}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}` : dasar;
 }
 /** Rencana penyelarasan kode lama dan urutan CPL (S, P, KU, KK) (S1, CPMK1, Sub-CPMK1.1) ke format baku. Hanya kode yang diganti; id dan keterkaitan tidak berubah. */
 export function rencanaSelaras(S, pid) {

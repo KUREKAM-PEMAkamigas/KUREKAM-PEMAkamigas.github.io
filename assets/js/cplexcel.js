@@ -3,7 +3,7 @@
    Level Bloom dideteksi otomatis dari kata kerja, jadi tidak diisi. Templat berisi CPL yang sudah ada,
    sehingga prodi dapat mengubah atau menambah baris lalu mengunggah ulang. */
 import { S, ctx, save, saveMany, rerender, toast } from './app.js';
-import { byProdi, kodeBerikut, rencanaSelaras, iabeeOf } from './rules.js';
+import { byProdi, kodeBerikut, rencanaSelaras, iabeeOf, idCplBaru } from './rules.js';
 import { BUTIR_IABEE } from './config.js';
 import { detect } from './bloom.js';
 import { unduh, loadXLSX } from './views/ui.js';
@@ -81,7 +81,7 @@ export async function imporCpl(file, pid) {
   const mode = await pratinjauImpor({ jenis: 'CPL', baru: baru.map(d => `${d.ranah}: ${d.teks.slice(0, 80)}`), ubah: ubah.map(d => ({ label: `${d.kode} ${d.teks.slice(0, 60)}`, detail: bedaRingkas(cpl.find(x => x.id === d.id), d) })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpl(pid, awalCadangan()); await hp.jalan(pid); }
   if (ubah.length) await saveMany('cpl', ubah, `Impor Excel: perbarui ${ubah.length} CPL (${pid})`);
-  for (const d of baru) { d.kode = kodeBerikut(S, 'cpl', pid); d.id = `${pid}-${d.kode}`; await save('cpl', d, `Impor Excel: CPL baru ${d.kode} (${pid})`); }
+  for (const d of baru) { d.kode = kodeBerikut(S, 'cpl', pid); d.id = idCplBaru(S, pid, d.kode); await save('cpl', d, `Impor Excel: CPL baru ${d.kode} (${pid})`); }
   const r2 = rencanaSelaras(S, pid); if (r2.cpl.length) await saveMany('cpl', r2.cpl, `Urutkan kode CPL menurut ranah (${pid})`); if (r2.pi.length) await saveMany('pi', r2.pi);
   toast(`CPL tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hp.boleh.length} dihapus` : ''}.`); rerender();
 }

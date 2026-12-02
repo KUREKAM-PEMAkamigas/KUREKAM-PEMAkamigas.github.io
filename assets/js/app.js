@@ -534,6 +534,8 @@ function wajibGantiSandi() {
 let pantau = false;
 document.addEventListener('change', (ev) => { if (ev.target && ev.target.type === 'file') tandaiImpor(); }, true);
 window.addEventListener('unhandledrejection', (ev) => { if (ev.reason instanceof GerbangError) { ev.preventDefault(); toast(ev.reason.message); } });
+/* Migrasi data hanya oleh akun pengelola, apa pun peran yang sedang dipilih di layar (pengelola sering berpindah peran untuk menguji). */
+const bolehMigrasi = () => (ctx.izin && ctx.izin.length ? ctx.izin : [ctx.role]).some(r => ['admin', 'developer', 'wadir'].includes(r));
 export async function start() {
   await cekDeveloper();
   if (dalamSimulasi()) DB.useLocal();
@@ -587,14 +589,17 @@ export async function start() {
   }
   /* Kode prodi usulan (keputusan 2 Des 2026): Lepas Pantai memakai OF (Offshore), K3 memakai FS (Fire Safety). Kode lama LP dan KS diganti sekali oleh pengelola, semua rujukan ikut pindah. */
   try {
-    if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
-      for (const [dari, ke] of [['LP', 'OF'], ['KS', 'FS']]) { const n = await ubahKodeProdi(dari, ke); if (n != null) toast(`Kode prodi ${dari} diganti menjadi ${ke} (${n} dokumen).`); }
+    if (bolehMigrasi() && !dalamSimulasi()) {
+      for (const [dari, ke] of [['LP', 'OF'], ['KS', 'FS']]) {
+        try { const n = await ubahKodeProdi(dari, ke); if (n != null) toast(`Kode prodi ${dari} diganti menjadi ${ke} (${n} dokumen).`); }
+        catch (e) { console.warn('Penggantian kode prodi dilewati:', e.message || e); toast(`Kode prodi ${dari} belum dapat diganti: ` + (e.message || e)); }
+      }
     }
-  } catch (e) { console.warn('Penggantian kode prodi dilewati:', e.message || e); toast('Kode prodi belum dapat diganti: ' + (e.message || e)); }
+  } catch (e) { console.warn('Penggantian kode prodi dilewati:', e.message || e); }
   /* 2 Des 2026: prodi K3 (FS) ternyata D3. Prodi usulan KS yang telanjur dibuat sebagai D4 dijadikan D3 sekali saja (hanya akun pengelola; data lain tidak diubah). */
   try {
     const ks = S.prodi.find(x => x.id === 'FS' && x.usulan && x.jenjang === 'D4' && !x.jenjangDipilih);
-    if (ks && ['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
+    if (ks && bolehMigrasi() && !dalamSimulasi()) {
       ks.jenjang = 'D3'; ks.kelas = { ...(ks.kelas || {}), 4: 0 }; ks.jenjangDipilih = true;
       if (S.settings.paramProdi && S.settings.paramProdi.FS) { delete S.settings.paramProdi.FS; await saveSettings(); }
       await save('prodi', ks, 'Prodi K3 (FS) diubah menjadi D3 (6 semester)');
@@ -604,7 +609,7 @@ export async function start() {
   /* Nama resmi prodi usulan (surat usulan pembukaan prodi baru, 4 Nov 2026): nama bawaan lama diganti sekali, hanya pada prodi usulan yang namanya belum diubah. */
   try {
     const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], FS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], OF: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)', 'Rekayasa Energi Lepas Pantai']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
-    if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
+    if (bolehMigrasi() && !dalamSimulasi()) {
       for (const p of S.prodi.filter(x => x.usulan && BARU[x.id] && BARU[x.id][1].includes(x.nama) && x.nama !== BARU[x.id][0])) { p.nama = BARU[p.id][0]; await save('prodi', p, `Nama prodi usulan ${p.id} disesuaikan dengan surat usulan`); }
     }
   } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }

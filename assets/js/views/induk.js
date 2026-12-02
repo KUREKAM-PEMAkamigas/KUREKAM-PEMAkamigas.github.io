@@ -570,8 +570,15 @@ export async function imporPenugasan(X, wb) {
   const lama = S.tugas.filter(q => q.koordinator && lastK.has(q.mk) && !docs.some(w => w.id === q.id)).map(q => ({ ...q, koordinator: false })); docs.push(...lama);
   const tambah = [...dosenBaru.values()].filter(d => terpakai.has(d.id));
   if (tambah.length) await saveMany('dosen', tambah, `Tambah ${tambah.length} dosen dari impor penugasan`);
+  /* Ganti semua: penugasan lama pada prodi yang ada di berkas, tetapi tidak tercantum di Excel, ikut dihapus supaya hasilnya persis isi Excel. */
+  const prodiBerkas = new Set(docs.map(q => q.prodi)), idBerkas = new Set(docs.map(q => q.id));
+  const sisa = S.tugas.filter(q => prodiBerkas.has(q.prodi) && !idBerkas.has(q.id)); let dihapus = 0;
+  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
+    await titikOtomatis('Sebelum impor penugasan (ganti semua)');
+    for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;
+  }
   await saveMany('tugas', docs, `Impor penugasan: ${docs.length} baris`);
-  return `<b>Impor penugasan selesai.</b> ${baru} penugasan baru dan ${docs.length - baru} diperbarui. ${lintas.size} dosen mengajar di prodi selain homebase-nya.`
+  return `<b>Impor penugasan selesai.</b> ${baru} penugasan baru dan ${docs.length - baru} diperbarui${dihapus ? `, ${dihapus} penugasan lama dihapus` : ''}. ${lintas.size} dosen mengajar di prodi selain homebase-nya.`
     + (mirip.length ? `<br><b>${mirip.length} nama dicocokkan ke dosen terdaftar</b> (Excel → aplikasi): ${mirip.slice(0, 10).map(q => esc(q[0]) + ' → ' + esc(q[1])).join('; ')}${mirip.length > 10 ? '; …' : ''}. Periksa bila ada yang keliru.` : '')
     + (tambah.length ? `<br><b>${tambah.length} nama tidak ada di data dosen</b> dan dicatat apa adanya sebagai dosen baru: ${tambah.slice(0, 10).map(d => esc(d.nama)).join('; ')}${tambah.length > 10 ? '; …' : ''}. Lengkapi di Data Induk, tab Dosen.` : '')
     + (ambigu.length ? `<br><b>${ambigu.length} baris dilewati</b> karena nama cocok dengan lebih dari satu dosen: ${ambigu.slice(0, 6).map(esc).join('; ')}. Tulis nama lebih lengkap lalu impor ulang.` : '')

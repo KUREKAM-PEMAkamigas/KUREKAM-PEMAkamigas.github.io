@@ -25,7 +25,8 @@ const L = (a, f) => { const d = a.slice(0, 4).map(f).join(', '); return a.length
 const kd = (x) => x.kode || x.id;
 
 export const gerbangAktif = (S) => !!S && DB.kurikulum !== '2023' && param(S).gerbangTahap !== false;
-const pengecualian = (S, pid) => (((S.settings || {}).gerbang || {})[pid] || {}).pengecualian || {};
+/* Tidak ada lagi pengecualian butir gerbang (keputusan 2 Des 2026): semua butir merah wajib diperbaiki. */
+const pengecualian = () => ({});
 
 let memo = null;
 /** Hapus hasil periksa yang tersimpan sementara; dipanggil setiap data berubah. */

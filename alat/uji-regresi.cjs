@@ -58,6 +58,16 @@ const cek = (nama, ok, info) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + nam
   await jawab('[data-y]');
   const r5 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); await window.__p4; return A.S.cpl.some(c => c.id === 'TP-PIC1'); });
   cek('PIC: peringatan tahap dipegang rekan, batal tidak menyimpan, setuju menyimpan', /dipegang Rekan Uji/.test(t3) && r4 && r5, [t3, r4, r5]);
+  /* 6. penggantian kode prodi OF -> LP */
+  const m = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'), M = await import('/assets/js/migrasi.js');
+    A.S.prodi.push({ id: 'OF', nama: 'Uji', usulan: true, jenjang: 'D4', kelas: {} });
+    A.S.cpl.push({ id: 'OF-CPL01', prodi: 'OF', kode: 'CPL01', teks: 'Mampu merancang sistem OF-tidak-diubah', pl: ['OF-PL1'] });
+    A.S.mk.push({ id: 'OF-MK-1', prodi: 'OF', kode: 'OF3001', nama: 'Uji', cpl: ['OF-CPL01'], bk: [] });
+    A.S.settings.paramProdi = { OF: { jumlahSemester: 8 } }; A.S.settings.pembagian = { OF: { 1: { email: 'a@x', nama: 'A' } } };
+    const n = await M.ubahKodeProdi('OF', 'LP'), n2 = await M.ubahKodeProdi('OF', 'LP');
+    const dump = JSON.stringify([A.S.prodi, A.S.cpl, A.S.mk, A.S.settings]);
+    return { n, n2, sisa: /"OF"|"OF-|"OF\d{4}"/.test(dump), ada: A.S.mk.some(x => x.id === 'LP-MK-1' && x.kode === 'LP3001' && x.cpl[0] === 'LP-CPL01'), teks: A.S.cpl.some(c => c.teks.includes('OF-tidak-diubah')), param: !!A.S.settings.paramProdi.LP, pic: !!A.S.settings.pembagian.LP }; });
+  cek('ganti kode prodi OF ke LP: semua rujukan pindah, teks bebas utuh, aman diulang', m.n >= 3 && m.n2 === null && !m.sisa && m.ada && m.teks && m.param && m.pic, m);
   cek('tanpa galat halaman', !err.length, err);
   await b.close();
   console.log(gagal.length ? `\n${gagal.length} uji GAGAL` : '\nSemua uji lulus'); process.exit(gagal.length ? 1 : 0);

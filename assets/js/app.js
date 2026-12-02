@@ -24,6 +24,7 @@ import indukView from './views/induk.js';
 import cadanganView from './views/cadangan.js';
 import { titikSebelumUbah, siramTitikTertunda } from './pulih.js';
 import { lolosKontrol, tandai } from './bentrok.js';
+import { ubahKodeProdi } from './migrasi.js';
 import nilaiView from './views/nilai.js';
 import bebanProdiView from './views/bebanprodi.js';
 import asistenView from './views/asisten.js';
@@ -587,9 +588,12 @@ export async function start() {
       toast('Prodi K3 (KS) diubah menjadi D3 (6 semester).');
     }
   } catch (e) { console.warn('Perubahan KS ke D3 dilewati:', e.message || e); }
+  /* Kode prodi Rekayasa Energi Lepas Pantai: OF diganti LP (keputusan 2 Des 2026), sekali, oleh pengelola. */
+  try { if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) { const n = await ubahKodeProdi('OF', 'LP'); if (n != null) toast(`Kode prodi OF diganti menjadi LP (${n} dokumen).`); } }
+  catch (e) { console.warn('Penggantian kode OF ke LP dilewati:', e.message || e); toast('Kode prodi OF belum dapat diganti: ' + (e.message || e)); }
   /* Nama resmi prodi usulan (surat usulan pembukaan prodi baru, 4 Nov 2026): nama bawaan lama diganti sekali, hanya pada prodi usulan yang namanya belum diubah. */
   try {
-    const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], KS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], OF: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
+    const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], KS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], LP: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)', 'Rekayasa Energi Lepas Pantai']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
     if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
       for (const p of S.prodi.filter(x => x.usulan && BARU[x.id] && BARU[x.id][1].includes(x.nama) && x.nama !== BARU[x.id][0])) { p.nama = BARU[p.id][0]; await save('prodi', p, `Nama prodi usulan ${p.id} disesuaikan dengan surat usulan`); }
     }

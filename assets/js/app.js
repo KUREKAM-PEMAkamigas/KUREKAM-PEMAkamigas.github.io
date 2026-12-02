@@ -502,6 +502,10 @@ function formSandi() {
   });
 }
 
+/* Penanda per perangkat bahwa pengguna sudah punya sandi sendiri; cadangan bila dokumen pengguna tidak bisa ditulis oleh akunnya. */
+const kunciSandi = () => 'kurekam_sandi_' + (DB.user ? DB.user.uid : '');
+const tandaiSandiSendiri = () => { try { localStorage.setItem(kunciSandi(), '1'); } catch (e) { /* abaikan */ } };
+const sudahSandiSendiri = () => { try { return localStorage.getItem(kunciSandi()) === '1'; } catch (e) { return false; } };
 /* Pengguna yang masih memakai kata sandi awal (sama dengan email) wajib menggantinya sebelum memakai aplikasi. */
 function wajibGantiSandi() {
   return new Promise(resolve => {
@@ -516,8 +520,11 @@ function wajibGantiSandi() {
       if (b.length < 8) { msg.textContent = 'Kata sandi baru minimal 8 karakter.'; return; }
       if (b !== u) { msg.textContent = 'Ulangan kata sandi tidak sama.'; return; }
       if (b.toLowerCase() === em) { msg.textContent = 'Kata sandi baru tidak boleh sama dengan alamat email.'; return; }
-      try { await DB.gantiSandi(em, b); } catch (e) { msg.textContent = /requires-recent-login|invalid-credential|wrong-password/.test(e.code || '') ? 'Sesi masuk sudah terlalu lama. Tekan Bukan akun saya, keluar, lalu masuk lagi dan ganti kata sandi segera.' : 'Gagal menyimpan: ' + e.message; return; }
-      ctx.akun.sandiDiubah = new Date().toISOString(); await save('pengguna', ctx.akun); await addLog('Mengganti kata sandi awal');
+      try { await DB.gantiSandi(em, b); } catch (e) {
+        /* Kata sandi awal sudah tidak berlaku (pernah diganti, tetapi penandanya tidak sempat tersimpan): anggap sudah punya sandi sendiri. */
+        if (/wrong-password|invalid-credential|invalid-login/.test(e.code || '') && DB.masukDenganSandiSendiri == null) { tandaiSandiSendiri(); toast('Kata sandi Anda sudah pernah diganti. Silakan lanjut.'); resolve(); return; }
+        msg.textContent = /requires-recent-login|invalid-credential|wrong-password/.test(e.code || '') ? 'Sesi masuk sudah terlalu lama. Tekan Bukan akun saya, keluar, lalu masuk lagi dan ganti kata sandi segera.' : 'Gagal menyimpan: ' + e.message; return; }
+      tandaiSandiSendiri(); ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { console.warn('Penanda sandi belum tersimpan di basis data:', e.message || e); } try { await addLog('Mengganti kata sandi awal'); } catch (e) { /* abaikan */ }
       toast('Kata sandi tersimpan.'); resolve();
     };
   });
@@ -603,7 +610,7 @@ export async function start() {
   } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { /* abaikan */ } }
-  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user) await wajibGantiSandi();
+  if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && !sudahSandiSendiri()) await wajibGantiSandi();
   mulaiJejak();
   import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
   try { document.addEventListener('visibilitychange', () => { if (document.hidden) siramTitikTertunda(); }); } catch (e) { /* abaikan */ }

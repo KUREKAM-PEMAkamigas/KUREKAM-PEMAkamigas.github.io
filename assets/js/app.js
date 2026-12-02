@@ -572,6 +572,16 @@ export async function start() {
     try { for (const c of migLG) await DB.replaceAll(c, d[c]); await addLog('Kode prodi Logistik diseragamkan dari LO menjadi LG'); toast('Kode prodi Logistik kini LG di basis data.'); }
     catch (e) { console.warn('Penyeragaman LG ke basis data gagal:', e.message); }
   }
+  /* 2 Des 2026: prodi K3 (KS) ternyata D3. Prodi usulan KS yang telanjur dibuat sebagai D4 dijadikan D3 sekali saja (hanya akun pengelola; data lain tidak diubah). */
+  try {
+    const ks = S.prodi.find(x => x.id === 'KS' && x.usulan && x.jenjang === 'D4' && !x.jenjangDipilih);
+    if (ks && ['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
+      ks.jenjang = 'D3'; ks.kelas = { ...(ks.kelas || {}), 4: 0 }; ks.jenjangDipilih = true;
+      if (S.settings.paramProdi && S.settings.paramProdi.KS) { delete S.settings.paramProdi.KS; await saveSettings(); }
+      await save('prodi', ks, 'Prodi K3 (KS) diubah menjadi D3 (6 semester)');
+      toast('Prodi K3 (KS) diubah menjadi D3 (6 semester).');
+    }
+  } catch (e) { console.warn('Perubahan KS ke D3 dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { /* abaikan */ } }
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user) await wajibGantiSandi();

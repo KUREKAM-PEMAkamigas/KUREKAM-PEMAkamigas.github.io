@@ -137,9 +137,9 @@ function tProdi(el, ed) {
   </tbody></table></div><p class="note">Tingkat 1 mencakup semester 1 dan 2, tingkat 2 semester 3 dan 4, dan seterusnya. ${ed ? 'Klik baris untuk mengubah.' : ''}</p></div>`;
   if (ed) {
     const VISI_PT = 'Menjadi Politeknik Energi dan Mineral Terbaik di Indonesia serta Berstandar Internasional.';
-    const buat = (id, nama, jenjang, c) => ({ id, nama, jenjang, usulan: true, c, kelas: jenjang === 'D3' ? { 1: 1, 2: 1, 3: 1, 4: 0 } : { 1: 1, 2: 1, 3: 1, 4: 1 }, visi: VISI_PT, visiKeilmuan: '', status: 'draf', catatanSpm: [] });
-    const STANDAR = [['EB', 'Teknologi Rekayasa Energi Baru Terbarukan', 'D4', '#14b8a6'], ['KS', 'Keselamatan dan Kesehatan Kerja', 'D4', '#ef4444'], ['OF', 'Teknik Lepas Pantai (Offshore Engineering)', 'D4', '#3b82f6'], ['PM', 'Teknologi Pengolahan Minyak dan Gas', 'D3', '#a855f7']];
-    el.querySelector('.card').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" id="pr-std">${icon('plus')} Tambah 4 prodi usulan (EB, KS, OF, PM)</button><button class="btn sm ghost" id="pr-add">${icon('plus')} Tambah satu prodi usulan</button></div>`);
+    const buat = (id, nama, jenjang, c) => ({ id, nama, jenjang, jenjangDipilih: true, usulan: true, c, kelas: jenjang === 'D3' ? { 1: 1, 2: 1, 3: 1, 4: 0 } : { 1: 1, 2: 1, 3: 1, 4: 1 }, visi: VISI_PT, visiKeilmuan: '', status: 'draf', catatanSpm: [] });
+    const STANDAR = [['EB', 'Teknologi Rekayasa Energi Baru Terbarukan', 'D4', '#14b8a6'], ['KS', 'Keselamatan dan Kesehatan Kerja', 'D3', '#ef4444'], ['OF', 'Teknik Lepas Pantai (Offshore Engineering)', 'D4', '#3b82f6'], ['PM', 'Teknologi Pengolahan Minyak dan Gas', 'D3', '#a855f7']];
+    el.querySelector('.card').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" id="pr-std">${icon('plus')} Tambah 4 prodi usulan (EB, OF D4; KS, PM D3)</button><button class="btn sm ghost" id="pr-add">${icon('plus')} Tambah satu prodi usulan</button></div>`);
     el.querySelector('#pr-std').onclick = async () => {
       const baru = STANDAR.filter(x => !S.prodi.some(p => p.id === x[0])).map(x => buat(...x));
       if (!baru.length) { toast('Keempat prodi usulan sudah ada.'); return; }
@@ -272,7 +272,7 @@ function tParam(el, ed, adm) {
       bx.querySelector('#pp-pid').onchange = (e) => { pp = e.target.value; gambar(); };
       if (!adm) return;
       const val = (id) => { const x = bx.querySelector('#' + id).value; return x === '' ? null : +x; };
-      bx.querySelector('#pp-jenjang').onchange = async (e) => { const doc = { ...pr, jenjang: e.target.value }; await save('prodi', doc, `Ubah jenjang prodi ${pp}: ${e.target.value}`); if (S.settings.paramProdi) delete S.settings.paramProdi[pp]; await saveSettings(); rerender(); };
+      bx.querySelector('#pp-jenjang').onchange = async (e) => { const doc = { ...pr, jenjang: e.target.value, jenjangDipilih: true }; await save('prodi', doc, `Ubah jenjang prodi ${pp}: ${e.target.value}`); if (S.settings.paramProdi) delete S.settings.paramProdi[pp]; await saveSettings(); rerender(); };
       bx.querySelector('#pp-reset').onclick = async () => { if (!(await tanya(`Parameter khusus prodi ${pp} dikembalikan ke bawaan jenjangnya?`))) return; if (S.settings.paramProdi) delete S.settings.paramProdi[pp]; await saveSettings(); await addLog(`Parameter prodi ${pp} dikembalikan ke bawaan`); rerender(); };
       bx.querySelector('#pp-simpan').onclick = async () => {
         const sem = val('pp-sem') || 8, ker = {}; for (let sm = 1; sm <= 8; sm++) { const lama = (Q.kerangka[sm] || [0, null, null, null, null, null, null]).slice(); lama[0] = sm <= sem ? (val('pp-k' + sm) ?? lama[0]) : 0; if (sm > sem) { for (let i = 1; i < 7; i++) lama[i] = null; } ker[sm] = lama; }

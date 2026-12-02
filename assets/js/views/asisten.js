@@ -232,7 +232,7 @@ const GEN = {
   async visi(pid, bidang) {
     const p = S.prodi.find(x => x.id === pid), d = defProdi(pid); let n = 0;
     if (bidang && p.bidang !== bidang) { p.bidang = bidang; n++; }
-    if (!String(p.visiKeilmuan || '').trim()) { p.visiKeilmuan = `Menjadi program studi sarjana terapan yang unggul dalam ${bidang}, berwawasan keselamatan dan transisi energi, serta diakui industri nasional dan internasional pada tahun 2035.`; n++; }
+    if (!String(p.visiKeilmuan || '').trim()) { p.visiKeilmuan = `Menjadi program studi ${p.jenjang === 'D3' ? 'diploma tiga' : 'sarjana terapan'} yang unggul dalam ${bidang}, berwawasan keselamatan dan transisi energi, serta diakui industri nasional dan internasional pada tahun 2035.`; n++; }
     if (n) await save('prodi', p);
     if (!byProdi(S.pl, pid).length) {
       const nama = (d && d.pl) || ['Teknolog atau tenaga ahli terapan', 'Supervisor operasi lapangan', 'Perencana dan technopreneur'];

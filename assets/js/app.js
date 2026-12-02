@@ -587,6 +587,13 @@ export async function start() {
       toast('Prodi K3 (KS) diubah menjadi D3 (6 semester).');
     }
   } catch (e) { console.warn('Perubahan KS ke D3 dilewati:', e.message || e); }
+  /* Nama resmi prodi usulan (surat usulan pembukaan prodi baru, 4 Nov 2026): nama bawaan lama diganti sekali, hanya pada prodi usulan yang namanya belum diubah. */
+  try {
+    const BARU = { EB: ['Teknologi Rekayasa Energi Baru Terbarukan', ['Teknologi Rekayasa Energi Baru Terbarukan']], KS: ['Keselamatan dan Kesehatan Kerja (K3) Migas', ['Keselamatan dan Kesehatan Kerja']], OF: ['Rekayasa Energi Lepas Pantai', ['Teknik Lepas Pantai (Offshore Engineering)']], PM: ['Teknik Pengolahan Migas', ['Teknologi Pengolahan Minyak dan Gas']] };
+    if (['admin', 'developer', 'wadir'].includes(ctx.role) && !dalamSimulasi()) {
+      for (const p of S.prodi.filter(x => x.usulan && BARU[x.id] && BARU[x.id][1].includes(x.nama) && x.nama !== BARU[x.id][0])) { p.nama = BARU[p.id][0]; await save('prodi', p, `Nama prodi usulan ${p.id} disesuaikan dengan surat usulan`); }
+    }
+  } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { ctx.akun.sandiDiubah = new Date().toISOString(); try { await save('pengguna', ctx.akun); } catch (e) { /* abaikan */ } }
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user) await wajibGantiSandi();

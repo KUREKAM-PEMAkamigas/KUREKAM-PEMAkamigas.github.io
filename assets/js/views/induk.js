@@ -138,7 +138,7 @@ function tProdi(el, ed) {
   if (ed) {
     const VISI_PT = 'Menjadi Politeknik Energi dan Mineral Terbaik di Indonesia serta Berstandar Internasional.';
     const buat = (id, nama, jenjang, c) => ({ id, nama, jenjang, jenjangDipilih: true, usulan: true, c, kelas: jenjang === 'D3' ? { 1: 1, 2: 1, 3: 1, 4: 0 } : { 1: 1, 2: 1, 3: 1, 4: 1 }, visi: VISI_PT, visiKeilmuan: '', status: 'draf', catatanSpm: [] });
-    const STANDAR = [['EB', 'Teknologi Rekayasa Energi Baru Terbarukan', 'D4', '#14b8a6'], ['KS', 'Keselamatan dan Kesehatan Kerja', 'D3', '#ef4444'], ['OF', 'Teknik Lepas Pantai (Offshore Engineering)', 'D4', '#3b82f6'], ['PM', 'Teknologi Pengolahan Minyak dan Gas', 'D3', '#a855f7']];
+    const STANDAR = [['EB', 'Teknologi Rekayasa Energi Baru Terbarukan', 'D4', '#14b8a6'], ['KS', 'Keselamatan dan Kesehatan Kerja (K3) Migas', 'D3', '#ef4444'], ['OF', 'Rekayasa Energi Lepas Pantai', 'D4', '#3b82f6'], ['PM', 'Teknik Pengolahan Migas', 'D3', '#a855f7']];
     el.querySelector('.card').insertAdjacentHTML('beforeend', `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn sm" id="pr-std">${icon('plus')} Tambah 4 prodi usulan (EB, OF D4; KS, PM D3)</button><button class="btn sm ghost" id="pr-add">${icon('plus')} Tambah satu prodi usulan</button></div>`);
     el.querySelector('#pr-std').onclick = async () => {
       const baru = STANDAR.filter(x => !S.prodi.some(p => p.id === x[0])).map(x => buat(...x));

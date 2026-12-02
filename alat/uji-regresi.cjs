@@ -68,6 +68,16 @@ const cek = (nama, ok, info) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + nam
     const dump = JSON.stringify([A.S.prodi, A.S.cpl, A.S.mk, A.S.settings]);
     return { n, n2, sisa: /"OF"|"OF-|"OF\d{4}"/.test(dump), ada: A.S.mk.some(x => x.id === 'LP-MK-1' && x.kode === 'LP3001' && x.cpl[0] === 'LP-CPL01'), teks: A.S.cpl.some(c => c.teks.includes('OF-tidak-diubah')), param: !!A.S.settings.paramProdi.LP, pic: !!A.S.settings.pembagian.LP }; });
   cek('ganti kode prodi OF ke LP: semua rujukan pindah, teks bebas utuh, aman diulang', m.n >= 3 && m.n2 === null && !m.sisa && m.ada && m.teks && m.param && m.pic, m);
+  /* 7. impor Excel ganti semua: CPL yang sudah dipakai CPMK ikut diganti */
+  const g = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'), I = await import('/assets/js/impor.js');
+    A.S.cpl.push({ id: 'ZZ-CPL01', prodi: 'ZZ', kode: 'CPL01', teks: 'a', pl: [] }, { id: 'ZZ-CPL02', prodi: 'ZZ', kode: 'CPL02', teks: 'b', pl: [] });
+    A.S.mk.push({ id: 'ZZ-MK1', prodi: 'ZZ', kode: 'ZZ1', nama: 'x', cpl: ['ZZ-CPL02'], bk: [] });
+    A.S.cpmk.push({ id: 'ZZ-C1', prodi: 'ZZ', mk: 'ZZ-MK1', kode: 'CPMK01', teks: 't', cpl: ['ZZ-CPL02'] });
+    A.S.sub.push({ id: 'ZZ-S1', prodi: 'ZZ', cpmk: 'ZZ-C1', mk: 'ZZ-MK1', kode: 'SUB-CPMK0101', teks: 's' });
+    const hp = I.rencanaHapus('cpl', A.S.cpl.filter(c => c.id === 'ZZ-CPL02'));
+    await hp.jalan('ZZ');
+    return { tahan: hp.tahan.length, cpl: A.S.cpl.some(c => c.id === 'ZZ-CPL02'), cpmk: A.S.cpmk.some(c => c.id === 'ZZ-C1'), sub: A.S.sub.some(c => c.id === 'ZZ-S1'), mkcpl: A.S.mk.find(m => m.id === 'ZZ-MK1').cpl.length }; });
+  cek('impor ganti semua: CPL terpakai CPMK ikut terganti bersama turunannya', g.tahan === 0 && !g.cpl && !g.cpmk && !g.sub && g.mkcpl === 0, g);
   cek('tanpa galat halaman', !err.length, err);
   await b.close();
   console.log(gagal.length ? `\n${gagal.length} uji GAGAL` : '\nSemua uji lulus'); process.exit(gagal.length ? 1 : 0);

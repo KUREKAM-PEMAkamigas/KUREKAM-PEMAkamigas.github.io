@@ -6,6 +6,7 @@ import { byProdi, param, cplTerlaluTinggi, cpmkProdi } from './rules.js';
 import { KELOMPOK } from './config.js';
 import { kodeBaruMk, awalPraktik } from './kode.js';
 import { detect, alasanOk } from './bloom.js';
+import { tanpaGerbang } from './gerbang.js';
 import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan } from './impor.js';
 import { urutkanCpmk } from './views/matrikscpmk.js';
 import { nz, norm, spasi, pecah, bukaBuku, kolom, hapusContoh, tulisBuku } from './bokexcel.js';
@@ -128,9 +129,9 @@ export async function imporCpmk(file, pid) {
     const terdaftar = disebut.has(norm(g.kode)), tinggal = !terdaftar ? false : (daftarMk.has(g.kode) ? daftarMk.get(g.kode).has(x.mk) : true);
     if (tinggal) return;
     const label = `${g.kode} pada ${kMk(x.mk)}`;
-    if (S.sub.some(s => s.cpmk === x.id)) tahanC.push({ label, alasan: 'sudah punya Sub-CPMK' }); else { hapusRec.push(x); bolehC.push(label); }
+    { const n = S.sub.filter(s => s.cpmk === x.id).length; hapusRec.push(x); bolehC.push(n ? `${label} (beserta ${n} Sub-CPMK)` : label); }
   }));
-  const hp = { boleh: bolehC, tahan: tahanC, jalan: async () => { for (const x of hapusRec) await remove('cpmk', x.id, `Impor Excel (ganti semua): lepas CPMK ${x.kode} dari MK (${pid})`); } };
+  const hp = { boleh: bolehC, tahan: tahanC, jalan: () => tanpaGerbang(async () => { for (const x of hapusRec) { for (const sb of S.sub.filter(q => q.cpmk === x.id)) await remove('sub', sb.id); } for (const x of hapusRec) await remove('cpmk', x.id, `Impor Excel (ganti semua): lepas CPMK ${x.kode} dari MK (${pid})`); }) };
   if (!baru.length && !ubah.length && !hp.boleh.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: semua baris sama dengan data di aplikasi.' : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'CPMK', baru, ubah: ubah.map(k => ({ label: k, detail: 'rumusan atau pemuatan MK berubah' })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpmk(pid, awalCadangan()); await hp.jalan(); }

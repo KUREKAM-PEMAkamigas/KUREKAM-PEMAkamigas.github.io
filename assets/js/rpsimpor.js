@@ -1,5 +1,6 @@
 /* KUREKAM · Impor RPS dari berkas Word (format FM-BPPAK.01-06).
    Berkas dibaca di peramban (tanpa pustaka luar, tanpa dikirim ke server), hasilnya ditampilkan sebagai draf untuk ditinjau. */
+import { DB } from './db.js';
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, openDrawer, addLog } from './app.js';
 import { prodiTag } from './views/ui.js';
 import { mkTanpaCpl, kodeBerikut, dosenTerkunci } from './rules.js';
@@ -116,9 +117,13 @@ function cariMk(o) {
   return { prodi: pid, mk: m || null, cara };
 }
 
+/** Kurikulum 2023 (berjalan): dosen pengampu boleh mengisi CPMK dan Sub-CPMK dari RPS bila prodi belum mengisi MK itu. Hasilnya berupa usulan yang ditinjau prodi. Kurikulum 2027 tetap ketat. */
+export const dosenBolehIsiCpmk = (mk) => DB.kurikulum === '2023' && ctx.role === 'dosen' && can('rps', { mk: mk.id, prodi: mk.prodi }) && !S.cpmk.some(c => c.mk === mk.id && !c.dosenIsi);
+const bolehIsi = (mk) => can('susun', mk) || dosenBolehIsiCpmk(mk);
+
 /** Menyusun CPMK, Sub-CPMK, dan RPS untuk MK terpilih (belum disimpan). */
 function susun(o, mk) {
-  const penuh = can('susun', mk), ada = S.cpmk.filter(c => c.mk === mk.id);
+  const penuh = bolehIsi(mk), ada = S.cpmk.filter(c => c.mk === mk.id);
   const cplP = S.cpl.filter(c => c.prodi === mk.prodi), pes = [];
   const petaCpl = (k) => { const n = parseInt(String(k).replace(/\D/g, ''), 10); const x = cplP.find(c => norm(c.kode) === norm(k)) || cplP[n - 1]; return x ? x.id : null; };
   const cplIds = Array.from(new Set(o.cpl.map(c => petaCpl(c.kode)).filter(Boolean)));
@@ -129,6 +134,7 @@ function susun(o, mk) {
   /* Sub-CPMK adalah rancangan prodi: bila sudah ada dan pengunggah dosen, tidak ditimpa; pertemuan RPS hanya dikaitkan ke Sub-CPMK yang ada menurut nomornya. */
   const exSub = S.sub.filter(x => x.mk === mk.id).sort((x, y) => String(x.kode).localeCompare(String(y.kode), 'id', { numeric: true })), tetap = !penuh && exSub.length > 0;
   const pakaiS = [], sub = tetap ? [] : o.sub.map((s, i) => { const n = parseInt(s.kode.replace(/\D/g, ''), 10), cid = noCp(s.kode.replace(/\D/g, '')), par = cpmk.find(x => x.id === cid); const nt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(), ex = S.sub.find(x => x.mk === mk.id && nt(x.teks) === nt(s.teks)); const kd = ex ? ex.kode : par ? kodeBerikut(S, 'sub', mk.prodi, { cpmk: par, pakai: pakaiS }) : s.kode; pakaiS.push(kd); return { id: `${mk.id}-S${i + 1}`, cpmk: cid, mk: mk.id, prodi: mk.prodi, kode: kd, teks: s.teks, bobot: Math.round((tot[n] || 0) / jum * 1000) / 10, _n: n }; });
+  if (penuh && !can('susun', mk)) pes.push('Kurikulum 2023: CPMK dan Sub-CPMK dari RPS ini disimpan sebagai usulan dosen dan akan ditinjau prodi (setujui, gabungkan, atau ubah).');
   if (!penuh) pes.push(ada.length ? 'Peran Dosen: CPL, CPMK, dan Sub-CPMK rancangan prodi tidak diubah; yang diperbarui hanya isi RPS (pertemuan, deskripsi, pustaka). Bila Sub-CPMK belum dirancang prodi, Sub-CPMK dari file dipakai dan dikaitkan ke CPMK yang ada.' : 'MK ini belum punya CPMK. Minta Tim Kurikulum Prodi menyusun atau mengunggah RPS-nya terlebih dahulu.');
   else if (!cpmk.length) pes.push('CPMK tidak terbaca.');
   if (tetap) pes.push('Sub-CPMK sudah dirancang prodi dan tidak diubah. Pertemuan RPS dikaitkan ke Sub-CPMK prodi menurut urutan nomornya (Sub-CPMK 1 = Sub-CPMK pertama prodi).'); else if (!sub.length) pes.push('Sub-CPMK tidak terbaca.');
@@ -165,7 +171,7 @@ export function tombolUnggahRps(el, draw) {
 const o_baru = (h) => !!(h.o && h.o.cpmk && h.o.cpmk.length);
 
 function tinjau(hasil, draw) {
-  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || can('susun', m)));
+  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || bolehIsi(m)));
   const kartu = (h, i) => {
     const o = h.o, opsi = boleh.filter(m => !h.prodi || m.prodi === h.prodi).sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama));
     const sem = h.mk ? susun(o, h.mk) : null; h.sem = sem;
@@ -189,11 +195,12 @@ function tinjau(hasil, draw) {
         const kt = dr.querySelector(`[data-k="${i}"]`); if (!kt || !kt.querySelector('[data-pakai]').checked || !h.mk || !h.sem) continue;
         const s = h.sem, mk = h.mk;
         if (!s.rps.pertemuan || !s.rps.pertemuan.length) continue;
-        if (!can('susun', mk) && !s.cpmk.length) continue;
+        if (!bolehIsi(mk) && !s.cpmk.length) continue;
         if (S.rps.find(r => r.mk === mk.id && r.status === 'disahkan') && ctx.role === 'dosen') continue;
-        if (can('susun', mk) && s.cpmk.length && o_baru(h)) for (const c of S.cpmk.filter(x => x.mk === mk.id)) await remove('cpmk', c.id);
+        if (bolehIsi(mk) && s.cpmk.length && o_baru(h)) for (const c of S.cpmk.filter(x => x.mk === mk.id)) await remove('cpmk', c.id);
         if (s.sub.length) for (const c of S.sub.filter(x => x.mk === mk.id)) await remove('sub', c.id);
-        if (can('susun', mk) && s.cpmk.length && o_baru(h)) await saveMany('cpmk', s.cpmk);
+        if (!can('susun', mk) && bolehIsi(mk)) { s.cpmk.forEach(c => { c.dosenIsi = true; }); s.sub.forEach(x => { x.dosenIsi = true; }); }
+        if (bolehIsi(mk) && s.cpmk.length && o_baru(h)) await saveMany('cpmk', s.cpmk);
         const cp0 = s.cpmk[0] || S.cpmk.find(c => c.mk === mk.id); if (!cp0) { continue; }
         s.sub.forEach(x => { if (!x.cpmk) x.cpmk = cp0.id; });
         await saveMany('sub', s.sub); await save('rps', s.rps);

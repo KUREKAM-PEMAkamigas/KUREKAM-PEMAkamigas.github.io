@@ -26,6 +26,7 @@ import { titikSebelumUbah, siramTitikTertunda } from './pulih.js';
 import { lolosKontrol, tandai } from './bentrok.js';
 import { ubahKodeProdi } from './migrasi.js';
 import nilaiView from './views/nilai.js';
+import evalSubView from './views/evalsub.js';
 import bebanProdiView from './views/bebanprodi.js';
 import asistenView from './views/asisten.js';
 import imporView from './views/impor.js';
@@ -275,6 +276,7 @@ export const ROUTES = [
   { id: 'revisi', t: 'Revisi & Pengesahan', ic: 'loop', c: '#6366f1', sec: 'Evaluasi & Kawal Mutu', v: revisiView },
   { id: 'laporan', t: 'Laporan & Cetak', ic: 'download', c: '#14b8a6', sec: 'Evaluasi & Kawal Mutu', prodi: true, v: laporanView },
   { id: 'nilai', t: 'Nilai per Mata Kuliah', sub: 'Tempel nilai, hitung capaian CPL', ic: 'pulse', c: '#0ea5e9', sec: 'Evaluasi & Kawal Mutu', v: nilaiView },
+  { id: 'evalsub', t: 'Evaluasi Sub-CPMK', sub: 'Kuat atau lemah per pertemuan, bahan evaluasi', ic: 'pulse', c: '#0ea5e9', sec: 'Evaluasi & Kawal Mutu', v: evalSubView },
   { id: 'cadangan', t: 'Cadangan & Keamanan', sub: 'Titik pulih dan pemeriksaan keamanan', ic: 'db', c: '#0ea5e9', sec: 'Sistem', v: cadanganView },
   { id: 'induk', t: 'Data Induk & Pengaturan', ic: 'db', c: '#64748b', sec: 'Sistem', v: indukView }
 ];

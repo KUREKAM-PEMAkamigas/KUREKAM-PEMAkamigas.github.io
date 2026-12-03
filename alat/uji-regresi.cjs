@@ -78,6 +78,13 @@ const cek = (nama, ok, info) => { console.log((ok ? 'LULUS  ' : 'GAGAL  ') + nam
     await hp.jalan('ZZ');
     return { tahan: hp.tahan.length, cpl: A.S.cpl.some(c => c.id === 'ZZ-CPL02'), cpmk: A.S.cpmk.some(c => c.id === 'ZZ-C1'), sub: A.S.sub.some(c => c.id === 'ZZ-S1'), mkcpl: A.S.mk.find(m => m.id === 'ZZ-MK1').cpl.length }; });
   cek('impor ganti semua: CPL terpakai CPMK ikut terganti bersama turunannya', g.tahan === 0 && !g.cpl && !g.cpmk && !g.sub && g.mkcpl === 0, g);
+  /* 8. evaluasi Sub-CPMK: skor per Sub-CPMK dari kolom nilai yang cocok dengan komponen RPS */
+  const es = await pg.evaluate(async () => { const E = await import('/assets/js/evalsub.js');
+    const S = { rps: [{ mk: 'M1', pertemuan: [{ m: 4, bobot: 50, asesmen: 'Tugas 1', sub: ['SA'] }, { m: 8, bobot: 50, ujian: 'UTS', sub: ['SA', 'SB'] }] }], sub: [{ id: 'SA', cpmk: 'C1', bobot: 1 }, { id: 'SB', cpmk: 'C1', bobot: 1 }] };
+    const docs = [{ kolom: ['Tugas 1', 'UTS', 'Lain'], mhs: [{ nim: '1', v: [90, 80, 10] }, { nim: '2', v: [50, 40, 10] }] }];
+    const h = E.hitungSub(S, 'M1', docs, 60); const a = h.sub.find(x => x.id === 'SA'), b = h.sub.find(x => x.id === 'SB');
+    return { a: a && Math.round(a.rata), b: b && Math.round(b.rata), pa: a && a.persen, tak: h.kolomTakTerkait }; });
+  cek('evaluasi Sub-CPMK: skor berbobot per Sub-CPMK, kolom asing dilaporkan', es.a === 67 && es.b === 60 && es.pa === 50 && es.tak.join() === 'Lain', es);
   cek('tanpa galat halaman', !err.length, err);
   await b.close();
   console.log(gagal.length ? `\n${gagal.length} uji GAGAL` : '\nSemua uji lulus'); process.exit(gagal.length ? 1 : 0);

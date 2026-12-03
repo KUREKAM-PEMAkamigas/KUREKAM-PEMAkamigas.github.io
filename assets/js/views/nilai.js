@@ -3,7 +3,7 @@
    data per mahasiswa (NIM, nama, nilai) disimpan per kelas di koleksi kur_nilai yang hanya dibuka bagi dosen, prodi, dan admin. */
 import { S, ctx, can, saveMany, remove, rerender, esc, icon, toast, addLog } from '../app.js';
 import { DB } from '../db.js';
-import { param, fmt } from '../rules.js';
+import { param, fmt, gerbangTerbuka } from '../rules.js';
 import { head, stTag, tanya, short, loadXLSX, unduh } from './ui.js';
 import { chart } from '../charts.js';
 import { komponenRps, petaDariRps, templatNilaiRps } from '../rpsnilai.js';
@@ -24,6 +24,17 @@ export default function nilaiView(el) {
   if (!st.smt) st.smt = smtBawaan();
   if (st.mk && !bisa.some(m => m.id === st.mk)) st.mk = '';
   if (!window.XLSX) loadXLSX().catch(() => { }); /* dimuat di latar agar tombol Excel tidak menunggu */
+  /* Alasan daftar MK kosong, agar pengguna tahu apa yang harus dilengkapi. */
+  const alasanKosong = () => {
+    if (ctx.role === 'dosen') {
+      const tugas = S.tugas.filter(t => t.dosen === ctx.dosen);
+      if (!tugas.length) return 'Belum ada penugasan: prodi perlu menugaskan Bapak/Ibu sebagai pengampu di Beban & Penugasan.';
+      const mkT = tugas.map(t => S.mk.find(m => m.id === t.mk)).filter(Boolean);
+      if (mkT.some(m => !gerbangTerbuka(S, m.prodi))) return 'Kurikulum prodi belum ditetapkan. Setelah prodi menekan "Tetapkan kurikulum prodi", mata kuliah Bapak/Ibu muncul di sini.';
+      return 'Mata kuliah yang Bapak/Ibu ampu belum memiliki CPMK. Susun CPMK di menu CPMK & Sub-CPMK atau minta prodi mengisinya.';
+    }
+    return 'Mata kuliah muncul di sini bila prodi sudah memiliki CPMK untuk mata kuliah itu.';
+  };
   const mk = () => S.mk.find(m => m.id === st.mk);
   const cpmkMk = () => S.cpmk.filter(c => c.mk === st.mk);
   const kodeCpl = (id) => (S.cpl.find(c => c.id === id) || {}).kode || id;
@@ -36,6 +47,7 @@ export default function nilaiView(el) {
     <div class="tbl-wrap" style="max-height:340px;overflow:auto"><table class="tbl"><thead><tr style="position:sticky;top:0;background:var(--card,#fff);z-index:1"><th>No</th><th>NIM</th><th>Nama</th>${t.ada && t.ada.kelas ? '<th>Kelas</th>' : ''}${t.kolom.map(k => `<th class="num">${esc(k.nama)}</th>`).join('')}</tr></thead><tbody>${t.mhs.map((m, i) => `<tr><td class="small">${i + 1}</td><td class="small">${esc(m.nim)}</td><td>${esc(m.nama)}</td>${t.ada && t.ada.kelas ? `<td class="small">${esc(m.kelas)}</td>` : ''}${m.v.map(v => `<td class="num">${v == null ? '<span class="muted">-</span>' : fmt(v, 2)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; };
 
   el.innerHTML = `
+  ${DB.kurikulum === '2023' ? `<div class="ribbon info">${icon('alert')} <span><b>Simulasi evaluasi (Kurikulum 2023).</b> Hasil di sini dipakai sebagai bahan evaluasi, bukan capaian resmi, dan tidak masuk SKPI.</span></div>` : ''}
   <div class="ribbon info">${icon('info')} <span>Tempel atau buka nilai dari Excel/SIAKAD, petakan tiap kolom ke CPMK, lalu aplikasi menghitung capaian CPL. <b>Capaian CPL diukur dari CPMK</b>: skor CPMK adalah rata-rata berbobot kolom nilainya, skor CPL adalah rata-rata berbobot CPMK yang memuat CPL itu. CPL tercapai bagi mahasiswa bila skornya ≥ ${fmt(ambang)}, dan CPL tercapai bagi kelas atau prodi bila minimal ${fmt(target)}% mahasiswa mencapainya. Ambang, target, dan aturan angkatan dari NIM dapat diubah di Data Induk, Parameter.</span></div>
   <div class="card" style="margin-top:14px;overflow:hidden">${head('1 · Pilih mata kuliah dan masukkan nilai', bisa.length ? 'Hanya mata kuliah yang Bapak/Ibu ampu atau kelola prodinya, dan sudah memiliki CPMK' : 'Belum ada mata kuliah yang bisa diisi nilainya', 'pulse', '#0ea5e9')}
     ${bisa.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px">
@@ -46,7 +58,7 @@ export default function nilaiView(el) {
       <div class="drawer-act" style="margin-top:8px;flex-wrap:wrap">${st.tabel ? '' : `<button class="btn pri sm" id="n-baca" ${adaTeks() ? '' : 'disabled'}>${icon('check')} Baca nilai</button>`}<button class="btn sm" id="n-xl" ${st.membaca ? 'disabled' : ''}>${icon('upload')} ${st.membaca ? 'Membaca berkas…' : 'Buka berkas Excel'}</button><input type="file" id="n-file" accept=".xlsx,.xls,.csv" hidden>${st.teks || st.tabel ? `<button class="btn sm" id="n-kosong">Kosongkan dan mulai lagi</button>` : ''}</div>
       ${st.mk && komponenRps(S, st.mk).length ? `<div class="small muted" style="margin-top:8px">Komponen penilaian di RPS: ${komponenRps(S, st.mk).map(c => esc(c.nama) + ' ' + c.bobot + '%').join(', ')}. <a href="#" id="n-tplrps">Unduh templat nilai dari RPS</a> (kolom dan pemetaan CPMK terisi otomatis).</div>` : ''}
       ${st.dariRps && st.dariRps.length && st.tabel ? `<div class="ribbon info" style="margin-top:8px">${icon('info')} Pemetaan kolom <b>${st.dariRps.map(esc).join(', ')}</b> diambil dari RPS. Silakan periksa dan ubah bila perlu.</div>` : ''}
-      ${st.galat ? `<div class="ribbon bad" style="margin-top:8px">${icon('alert')} ${esc(st.galat)}</div>` : ''}` : '<div class="empty small">Mata kuliah muncul di sini bila Bapak/Ibu ditugaskan sebagai pengampu, atau sebagai prodi yang kurikulumnya sudah memiliki CPMK.</div>'}
+      ${st.galat ? `<div class="ribbon bad" style="margin-top:8px">${icon('alert')} ${esc(st.galat)}</div>` : ''}` : `<div class="empty small">${esc(alasanKosong())}</div>`}
   </div>
   <div id="n-peta"></div><div id="n-hasil"></div>
   <div class="card" style="margin-top:14px">${head('Hasil yang sudah tersimpan', 'Per mata kuliah, semester, dan kelas. Menyimpan ulang kombinasi yang sama mengganti hasil lama. Kelas berbeda digabung otomatis pada rekap.', 'loop', '#10b981')}
@@ -70,7 +82,7 @@ export default function nilaiView(el) {
         <td>${sel2}</td>
         <td><input class="inp pnum" type="number" min="0" step="any" data-b="${kn}" value="${p.bobot == null ? '' : p.bobot}" style="width:80px"></td></tr>`; }).join('')}
       </tbody></table></div>
-      ${(() => { const w = periksaPeta(t.kolom, st.peta, c); return w.length ? `<div class="ribbon warn" style="margin-top:8px">${icon('alert')} <div>${w.map(esc).join('<br>')}</div></div>` : ''; })()}
+      ${(() => { const w = periksaPeta(t.kolom, st.peta, c); return w.length ? `<div class="ribbon info" style="margin-top:8px">${icon('alert')} <div>${w.map(esc).join('<br>')}</div></div>` : ''; })()}
       <div class="drawer-act" style="margin-top:8px"><button class="btn pri" id="n-hitung">Hitung capaian CPL →</button></div></div>`;
     petaEl.querySelectorAll('[data-k]').forEach(s => s.onchange = () => { (st.peta[s.dataset.k] = st.peta[s.dataset.k] || { bobot: 1 }).cpmk = s.value; gambarPeta(); });
     const pk = (n) => (st.peta[n] = st.peta[n] || { cpmk: '', bobot: 1 });

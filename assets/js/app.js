@@ -360,6 +360,18 @@ document.addEventListener('click', (e) => {
     toast('Perbaiki butir ini di daftar di bawah pita (ubah atau lengkapi isian yang ditandai).');
   }
 });
+/** Pengingat untuk pengelola di Beranda bila cadangan harian ke Drive (di luar Firebase) belum ada atau terlambat lebih dari 2 hari. */
+async function pengingatCadangan(view) {
+  try {
+    if (DB.mode !== 'firebase' || dalamSimulasi() || !bolehMigrasi()) return;
+    let d = null; try { d = await DB.dok.baca('status', 'drive'); } catch (e) { return; }
+    const umur = d && d.t ? (Date.now() - new Date(d.t).getTime()) / 864e5 : null;
+    if (d && d.ok !== false && umur != null && umur <= 2) return;
+    if (!document.body.contains(view) || (location.hash.replace(/^#\/?/, '').split('?')[0] || 'beranda') !== 'beranda') return;
+    const pesan = !d ? 'Cadangan harian ke Google Drive belum pernah berjalan.' : d.ok === false ? 'Cadangan harian ke Google Drive terakhir GAGAL.' : `Cadangan harian ke Google Drive terakhir ${Math.floor(umur)} hari lalu.`;
+    view.insertAdjacentHTML('afterbegin', `<div class="ribbon bad" style="margin:0 0 12px">${icon('alert')} <span><b>${pesan}</b> Salinan di luar Firebase penting bila basis data bermasalah. <a href="#cadangan">Lihat Cadangan &amp; Keamanan</a>, panduan pemasangan ada di alat/KEAMANAN-DAN-CADANGAN.md.</span></div>`);
+  } catch (e) { /* abaikan */ }
+}
 /** Pita gerbang di atas menu tahap: terkunci, atau daftar butir merah pada tahap ini. */
 function bannerGerbang(id) {
   const n = TAHAP_MENU[id]; if (!n || dalamSimulasi() || !ctx.prodi || ctx.role === 'dosen' || !gerbangAktif(S)) return '';
@@ -427,6 +439,7 @@ export function route_() {
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && !sudahSandiSendiri()) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal. Mengganti sandi bersifat pilihan; bila ingin, pakai tombol Kata sandi di kanan atas.</div>`;
   if (ctx.tanpaPeran) view.innerHTML += `<div class="ribbon bad">${icon('alert')} Akun ${esc(DB.user.email)} belum diberi peran di KUREKAM, sehingga hanya dapat melihat. Hubungi admin untuk didaftarkan di Data Induk, tab Pengguna dan peran.</div>`;
   if (r.id === 'beranda' || r.id === 'rps') view.insertAdjacentHTML('beforeend', bannerPengingat());
+  if (r.id === 'beranda') pengingatCadangan(view);
   { let g = ''; try { g = bannerGerbang(r.id); } catch (e) { console.warn('Gerbang:', e); } if (g) view.insertAdjacentHTML('beforeend', g); }
   const holder = document.createElement('div'); view.appendChild(holder);
   { const e = navKe(r.id), ok = e ? e.tabs.filter(bolehMenu) : [];

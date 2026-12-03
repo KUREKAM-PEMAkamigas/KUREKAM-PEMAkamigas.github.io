@@ -8,7 +8,8 @@
 //  1. Tanpa login: tidak boleh apa pun.
 //  2. Dosen murni (tidak terdaftar atau hanya berperan dosen) tidak boleh membaca basis data SIMANTAP; untuk KUREKAM dosen boleh membaca dan mengisi RPS.
 //  3. Peran di kur_pengguna menentukan hak tulis. ID dokumen pengguna = 'U-' + email huruf kecil dengan karakter selain a-z0-9 menjadi '_'.
-//  4. Titik pulih (kur_pulih, kur_pulihdata) dan status cadangan (kur_status) hanya admin, developer, dan Wadir I (peran wadir).
+//  4. Aturan umum memakai DAFTAR PUTIH koleksi; koleksi sensitif punya aturan sendiri. Berkas ini diuji di Rules Playground sebelum Publish.
+//  5. Titik pulih (kur_pulih, kur_pulihdata) dan status cadangan (kur_status) hanya admin, developer, dan Wadir I (peran wadir).
 
 // ---------- BLOK KUREKAM ----------
 function sudahMasuk() { return request.auth != null; }
@@ -34,18 +35,28 @@ match /kur23_pulihproddata/{id} { allow read, write: if pengelola() || punyaPera
 match /kur23_pulih/{id}     { allow read, write: if pengelola(); }
 match /kur23_pulihdata/{id} { allow read, write: if pengelola(); }
 // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, dan admin
-match /kur_nilai/{id}     { allow read, write: if superadmin() || kAny(['admin','developer','prodi','penyusun','dosen']); }
-match /kur23_nilai/{id}   { allow read, write: if superadmin() || kAny(['admin','developer','prodi','penyusun','dosen']); }
+match /kur_nilai/{id}     { allow read, write: if pengelola() || punyaPeran(['prodi', 'penyusun', 'dosen']); }
+match /kur23_nilai/{id}   { allow read, write: if pengelola() || punyaPeran(['prodi', 'penyusun', 'dosen']); }
 match /kur_status/{id}    { allow read: if pengelola(); allow write: if punyaPeran(['admin', 'developer']); }
 
 // jejak dan sesi: setiap akun boleh menulis catatannya sendiri; membaca hanya pengelola dan pemantau
 match /kur_jejak/{id} { allow create: if sudahMasuk(); allow read: if pengelola() || punyaPeran(['spm', 'pimpinan']); allow update, delete: if pengelola(); }
 match /kur_sesi/{id}  { allow create, update: if sudahMasuk(); allow read: if pengelola() || punyaPeran(['spm', 'pimpinan']); allow delete: if pengelola(); }
 
-// data kurikulum (kur_prodi, kur23_mk, kur_mk, kur_cpmk, kur_rps, dan seterusnya): terdaftar boleh membaca; menulis oleh peran yang bekerja di data tersebut.
-// Pembatasan per prodi dan per mata kuliah tetap ditegakkan aplikasi; aturan ini adalah lapis pertama agar akun tak terdaftar tidak bisa menulis.
-match /{koleksi}/{id} {
-  allow read: if koleksi.matches('kur(23)?_.*') && terdaftar();
-  allow write: if koleksi.matches('kur(23)?_.*') && punyaPeran(['admin', 'developer', 'wadir', 'prodi', 'penyusun', 'dosen', 'spm', 'akademik']);
+// data kurikulum: DAFTAR PUTIH koleksi. Aturan Firestore bersifat ATAU: bila satu aturan mengizinkan, akses diberikan. Karena itu aturan umum
+// (wildcard) TIDAK boleh mencakup koleksi sensitif (kur_pengguna, titik pulih, status, nilai, jejak, sesi), atau peran biasa bisa menulis ke sana.
+function koleksiData(k) {
+  return k in ['kur_prodi', 'kur_dosen', 'kur_pl', 'kur_cpl', 'kur_pi', 'kur_capaian', 'kur_tl', 'kur_capstone', 'kur_lulusan', 'kur_ab', 'kur_real',
+    'kur_bok', 'kur_bk', 'kur_mk', 'kur_cpmk', 'kur_sub', 'kur_rps', 'kur_tugas', 'kur_revisi', 'kur_lama', 'kur_ajar', 'kur_jadwal', 'kur_riset', 'kur_log', 'kur_settings',
+    'kur23_pl', 'kur23_cpl', 'kur23_pi', 'kur23_capaian', 'kur23_tl', 'kur23_capstone', 'kur23_lulusan', 'kur23_ab', 'kur23_real',
+    'kur23_bok', 'kur23_bk', 'kur23_mk', 'kur23_cpmk', 'kur23_sub', 'kur23_rps', 'kur23_tugas', 'kur23_revisi', 'kur23_lama', 'kur23_ajar', 'kur23_jadwal', 'kur23_settings'];
 }
+match /{koleksi}/{id} {
+  allow read: if koleksiData(koleksi) && terdaftar();
+  allow write: if koleksiData(koleksi) && punyaPeran(['admin', 'developer', 'wadir', 'prodi', 'penyusun', 'dosen', 'spm', 'akademik']);
+}
+// koleksi lintas aplikasi yang ditulis KUREKAM: umpan ke SIMANTAP (dibaca akun terdaftar) dan verifikasi SKPI
+// (halaman verifikasi publik hanya boleh MENGAMBIL SATU dokumen berdasarkan id dari kode QR; daftar seluruh dokumen tidak boleh).
+match /kur_umpan/{id}   { allow read: if terdaftar(); allow write: if pengelola() || punyaPeran(['spm']); }
+match /skpi_verif/{id}  { allow get: if true; allow list: if pengelola(); allow create, update: if pengelola() || punyaPeran(['prodi', 'penyusun', 'akademik']); allow delete: if pengelola(); }
 // ---------- AKHIR BLOK KUREKAM ----------

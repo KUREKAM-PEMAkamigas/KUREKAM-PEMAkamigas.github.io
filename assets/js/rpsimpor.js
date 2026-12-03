@@ -3,7 +3,7 @@
 import { DB } from './db.js';
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, openDrawer, addLog } from './app.js';
 import { prodiTag } from './views/ui.js';
-import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk } from './rules.js';
+import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk, rpsSudahDiunggah } from './rules.js';
 import { asesmenBersih } from './rubrik.js';
 import { pecahPustaka, gabungUtama, gabungPend, pecahBahan, gabungBahan } from './rpsisi.js';
 import { bacaRpsLama, terapkanPeta, BIDANG } from './rpslama.js';
@@ -150,7 +150,7 @@ function susun(o, mk) {
   if (o.T != null && (+o.T !== +mk.T || +o.P !== +mk.P)) pes.push(`Bobot SKS pada RPS ${o.T}T+${o.P}P berbeda dengan MK rancangan ${mk.T}T+${mk.P}P.`);
   sub.forEach(s => delete s._n); cpmk.forEach(c => delete c._n);
   const pu = pecahPustaka(o.pustaka), bl = pecahBahan(o.bahan);
-  const rps = { id: mk.id, mk: mk.id, prodi: mk.prodi, deskripsi: o.deskripsi, bahan: bl.length ? gabungBahan(bl) : o.bahan, bahanList: bl, pustaka: gabungUtama(pu.utama), pustakaPendukung: gabungPend(pu.pend), penelitian: '', pkm: '', pengampuRps: o.pengampu, syarat: o.syarat, pertemuan: per, status: 'draf', oleh: 'Impor RPS Word', tgl: new Date().toISOString().slice(0, 10), sumber: o.file };
+  const rps = { id: mk.id, mk: mk.id, prodi: mk.prodi, deskripsi: o.deskripsi, bahan: bl.length ? gabungBahan(bl) : o.bahan, bahanList: bl, pustaka: gabungUtama(pu.utama), pustakaPendukung: gabungPend(pu.pend), penelitian: '', pkm: '', pengampuRps: o.pengampu, syarat: o.syarat, pertemuan: per, status: 'draf', oleh: 'Impor RPS Word', unggahDosen: ctx.role === 'dosen' ? ctx.dosen : ((S.rps.find(r => r.mk === mk.id) || {}).unggahDosen || ''), tgl: new Date().toISOString().slice(0, 10), sumber: o.file };
   return { cpmk, sub, rps, cplIds, pes };
 }
 
@@ -171,13 +171,13 @@ export function tombolUnggahRps(el, draw) {
 const o_baru = (h) => !!(h.o && h.o.cpmk && h.o.cpmk.length);
 
 function tinjau(hasil, draw) {
-  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || bolehIsi(m)) && (ctx.role !== 'dosen' || dosenUtamaMk(S, m.id) === ctx.dosen));
+  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || bolehIsi(m)) && (ctx.role !== 'dosen' || !rpsSudahDiunggah(S, m.id) || dosenUtamaMk(S, m.id) === ctx.dosen));
   const kartu = (h, i) => {
     const o = h.o, opsi = boleh.filter(m => !h.prodi || m.prodi === h.prodi).sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama));
     const sem = h.mk ? susun(o, h.mk) : null; h.sem = sem;
     const ada = h.mk ? S.cpmk.filter(c => c.mk === h.mk.id).length : 0;
     return `<div class="card" data-k="${i}" style="margin-bottom:12px"><div class="filters" style="margin:0"><label class="cp ${h.mk && !h.gagal ? 'on' : ''}"><input type="checkbox" data-pakai ${h.mk && !h.gagal && boleh.includes(h.mk) ? 'checked' : ''} ${h.gagal ? 'disabled' : ''}>Simpan</label><b>${esc(o.nama || o.file)}</b> <span class="muted small">${esc(o.kode || '')} · ${esc(o.file)}</span></div>
-      ${h.gagal ? '' : `<div class="field" style="margin-top:8px"><label>Dicocokkan dengan MK rancangan ${h.cara ? `<span class="muted small">(lewat ${h.cara})</span>` : '<span class="st bad">belum cocok, pilih manual</span>'}${h.mk && !boleh.includes(h.mk) ? '<span class="st bad">peran Anda tidak berwenang mengunggah RPS MK ini (dosen hanya untuk MK yang ditugaskan kepadanya, dan unggah RPS Word oleh dosen utama; dosen anggota mengisi bagiannya lewat menu RPS & SAP). Ganti ke Admin atau Tim Kurikulum ' + h.mk.prodi + ', atau minta Kaprodi menugaskan Anda pada MK ini di menu Penugasan & Beban Dosen</span>' : ''}</label><select class="inp" data-mk><option value="">— pilih MK —</option>${opsi.map(m => `<option value="${m.id}" ${h.mk && h.mk.id === m.id ? 'selected' : ''}>${m.prodi} · S${m.smt} · ${esc(m.kode)} · ${esc(m.nama)}</option>`).join('')}</select></div>
+      ${h.gagal ? '' : `<div class="field" style="margin-top:8px"><label>Dicocokkan dengan MK rancangan ${h.cara ? `<span class="muted small">(lewat ${h.cara})</span>` : '<span class="st bad">belum cocok, pilih manual</span>'}${h.mk && !boleh.includes(h.mk) ? '<span class="st bad">peran Anda tidak berwenang mengunggah RPS MK ini (dosen hanya untuk MK yang ditugaskan kepadanya, dan bila RPS sudah diunggah, penggantinya hanya dosen utama; dosen anggota mengisi bagiannya lewat menu RPS & SAP). Ganti ke Admin atau Tim Kurikulum ' + h.mk.prodi + ', atau minta Kaprodi menugaskan Anda pada MK ini di menu Penugasan & Beban Dosen</span>' : ''}</label><select class="inp" data-mk><option value="">— pilih MK —</option>${opsi.map(m => `<option value="${m.id}" ${h.mk && h.mk.id === m.id ? 'selected' : ''}>${m.prodi} · S${m.smt} · ${esc(m.kode)} · ${esc(m.nama)}</option>`).join('')}</select></div>
       <div class="small" style="margin:6px 0">${o.cpl.length} CPL · ${o.cpmk.length} CPMK · ${o.sub.length} Sub-CPMK · ${o.minggu.length + o.ujian.length} pertemuan ${sem ? '· ' + (sem.rps.pertemuan.reduce((a, p) => a + (+p.bobot || 0), 0)) + '% bobot' : ''}${ada ? `<br><span class="st near">MK ini sudah punya ${ada} CPMK. Menyimpan akan menggantikan ${can('susun', h.mk) ? 'CPMK, ' : ''}Sub-CPMK dan RPS yang ada.</span>` : ''}</div>`}
       ${(o.kepercayaan || []).length ? `<div class="filters" style="margin:4px 0">${o.kepercayaan.map(k => `<span class="st ${k.tingkat === 'yakin' ? 'ok' : k.tingkat === 'ragu' ? 'near' : 'bad'}" title="${esc(k.ket || '')}">${esc(k.bagian)}: ${k.tingkat === 'yakin' ? 'terbaca' : k.tingkat === 'ragu' ? 'periksa' : 'tidak terbaca'}</span>`).join(' ')}</div>` : ''}
       ${o.tabel ? `<details ${(o.kepercayaan || []).some(k => k.tingkat !== 'yakin') ? 'open' : ''}><summary class="small">Pemetaan kolom tabel pertemuan (koreksi bila ada yang salah)</summary><div class="tbl-wrap" style="max-height:30vh"><table class="tbl"><thead><tr>${o.tabel.kepala.map((k, c) => `<th><select class="inp" data-peta="${c}">${Object.entries(BIDANG).map(([f, t]) => { const v = f === 'abaikan' ? '' : f; return `<option value="${v}" ${(o.peta[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select><div class="small muted" style="white-space:normal">${esc(k || '(tanpa judul)')}</div></th>`).join('')}</tr></thead><tbody>${o.tabel.contoh.map(r => `<tr>${r.map(c => `<td class="small" style="white-space:normal">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}

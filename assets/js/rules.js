@@ -725,12 +725,15 @@ export const ditetapkanProdi = (S, pid) => { const x = statusPenetapan(S, pid); 
 export const gerbangTerbuka = (S, pid) => param(S).penetapanWajib === false || ditetapkanProdi(S, pid);
 export const PESAN_BELUM_TETAP = 'Rancangan kurikulum prodi ini belum ditetapkan, sehingga RPS belum dapat diisi dan mata kuliah belum dapat dibebankan ke dosen. Prodi menetapkannya di menu Asisten Kurikulum, kartu Penetapan kurikulum prodi.';
 /** Dosen yang semua MK-nya masih menunggu penetapan prodi: unggah dan templat RPS dinonaktifkan. */
-/** Dosen utama satu MK: koordinator yang ditetapkan prodi; bila belum ada, dosen dengan beban SKS terbesar (seri: penugasan paling awal). Perubahan peran utama atau anggota hanya oleh prodi di Beban & Penugasan. */
+/** Dosen utama satu MK. Koordinator yang ditetapkan prodi selalu menang. Bila tidak ada: dosen dengan klaim SKS terbesar; bila klaim sama besar, dosen yang pertama mengunggah RPS (lalu penugasan paling awal). Perubahan peran tetap hanya oleh prodi di Beban & Penugasan. */
 export const dosenUtamaMk = (S, mkId) => {
   const m = S.mk.find(x => x.id === mkId) || {}, ts = S.tugas.filter(t => t.mk === mkId);
   if (!ts.length) return null;
   const k = ts.find(t => t.koordinator); if (k) return k.dosen;
-  const sks = (t) => (+t.kelas || 1) * ((t.porsiT == null ? 1 : +t.porsiT) * (m.T || 0) + (t.porsiP == null ? 1 : +t.porsiP) * (m.P || 0));
-  return ts.slice().sort((x, y) => sks(y) - sks(x))[0].dosen;
+  const sks = (t) => Math.round((+t.kelas || 1) * ((t.porsiT == null ? 1 : +t.porsiT) * (m.T || 0) + (t.porsiP == null ? 1 : +t.porsiP) * (m.P || 0)) * 1000) / 1000;
+  const maks = Math.max(...ts.map(sks)), seri = ts.filter(t => sks(t) === maks), r = S.rps.find(x => x.mk === mkId);
+  return ((r && r.unggahDosen && seri.find(t => t.dosen === r.unggahDosen)) || seri[0]).dosen;
 };
+/** RPS MK ini sudah pernah diunggah (dari berkas) oleh seseorang. */
+export const rpsSudahDiunggah = (S, mkId) => S.rps.some(r => r.mk === mkId && r.sumber);
 export const dosenTerkunci = (S, role, dosenId) => role === 'dosen' && !S.tugas.some(t => t.dosen === dosenId && gerbangTerbuka(S, (S.mk.find(m => m.id === t.mk) || {}).prodi));

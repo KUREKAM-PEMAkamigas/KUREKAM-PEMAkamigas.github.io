@@ -102,7 +102,7 @@ export function buildSeed() {
     const pid = pd.id;
     D.prodi.push({ id: pid, nama: pd.nama, c: pd.c, kelas: { ...pd.kelas }, visi: 'Menjadi Politeknik Energi dan Mineral Terbaik di Indonesia serta Berstandar Internasional.',
       visiKeilmuan: `Menjadi program studi sarjana terapan yang unggul dalam ${pd.d}, berwawasan keselamatan dan transisi energi, serta diakui industri nasional dan internasional pada tahun 2035.`,
-      status: pid === 'TP' ? 'diajukan' : 'draf', catatanSpm: pid === 'TO' ? [{ t: '2026-11-10', oleh: 'SPM', isi: 'Mohon lengkapi bukti pelibatan pemangku kepentingan untuk perumusan profil lulusan.' }] : [] });
+      status: 'draf', catatanSpm: pid === 'TO' ? [{ t: '2026-11-10', oleh: 'SPM', isi: 'Mohon lengkapi bukti pelibatan pemangku kepentingan untuk perumusan profil lulusan.' }] : [] });
     const dpool = [];
     for (let i = 1; i <= (pd.kelas[2] >= 3 ? 14 : 10); i++) { const d = { id: `D-${pid}-${pad(i)}`, nama: `Dosen ${pid} ${pad(i)}`, homebase: pid, bidang: pd.bk[(i - 1) % pd.bk.length][0], jabatan: i % 4 === 0 ? 'Lektor Kepala' : i % 2 ? 'Lektor' : 'Asisten Ahli' }; D.dosen.push(d); dpool.push(d.id); }
 
@@ -237,11 +237,7 @@ export function buildSeed() {
     });
   });
 
-  D.revisi.push(
-    { id: 'REV-001', prodi: 'TP', objek: 'Mata kuliah', uraian: 'Menggabungkan Metode Penelitian ke dalam Capstone Design I', alasan: 'Menjaga total 144 SKS dan memperkuat capstone sesuai IABEE', oleh: 'Tim Kurikulum TP', tgl: '2026-11-09', status: 'disetujui', putusan: 'Disetujui Wadir 1, 10 November 2026' },
-    { id: 'REV-002', prodi: 'TO', objek: 'CPL', uraian: 'Menambah CPL keterampilan khusus tentang transisi energi dan biorefinery', alasan: 'Masukan pengguna lulusan dan tracer study 2025', oleh: 'Tim Kurikulum TO', tgl: '2026-11-11', status: 'menunggu', putusan: '' },
-    { id: 'REV-003', prodi: 'LG', objek: 'Mata kuliah', uraian: 'Memindahkan Pemasaran Digital dari semester 6 ke semester 5', alasan: 'Mendukung Capstone Design I', oleh: 'Tim Kurikulum LG', tgl: '2026-11-11', status: 'menunggu', putusan: '' }
-  );
+  /* Usulan revisi dimulai kosong: usulan hanya dari prodi sebenarnya. */
   D.log.push({ id: 'LOG' + Date.now(), t: new Date().toISOString(), user: 'Sistem', aksi: 'Data contoh KUREKAM dimuat' });
   D.settings.push({ id: 'app', seedVersi: APP.seedVersi, paritas: 'ganjil', param: {} });
   /* Kode baku (Excel OBE): CPL01 dst berurutan Sikap, Pengetahuan, KU, KK; CPMK01 dst menurut urutan CPL (satu CPMK dipakai banyak MK); SUB-CPMK0501 */

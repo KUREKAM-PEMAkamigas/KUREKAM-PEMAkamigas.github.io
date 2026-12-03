@@ -88,7 +88,7 @@ export function bloomView(el) {
 
 /* ================= Revisi & pengesahan ================= */
 export function revisiView(el) {
-  const list = S.revisi.slice().sort((a, b) => (b.tgl || '').localeCompare(a.tgl || ''));
+  const list = S.revisi.filter(r => !['prodi', 'dosen'].includes(ctx.role) || r.prodi === ctx.prodi).sort((a, b) => (b.tgl || '').localeCompare(a.tgl || ''));
   el.innerHTML = `
   <div class="card">${head('Pengesahan kurikulum program studi', 'Prodi mengajukan setelah pemeriksa bersih; Wadir 1 mengesahkan', 'medal', '#8b5cf6')}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prodi</th><th>Kemajuan</th><th>Aturan sesuai</th><th>Keterlacakan</th><th>Status</th><th></th></tr></thead><tbody>

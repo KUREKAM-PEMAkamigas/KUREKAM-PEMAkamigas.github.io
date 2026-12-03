@@ -621,6 +621,15 @@ export async function start() {
       for (const p of S.prodi.filter(x => x.usulan && BARU[x.id] && BARU[x.id][1].includes(x.nama) && x.nama !== BARU[x.id][0])) { p.nama = BARU[p.id][0]; await save('prodi', p, `Nama prodi usulan ${p.id} disesuaikan dengan surat usulan`); }
     }
   } catch (e) { console.warn('Penyesuaian nama prodi usulan dilewati:', e.message || e); }
+  /* 3 Des 2026: tiga usulan revisi contoh (REV-001 sampai REV-003) dan status "diajukan" milik TP adalah data contoh bawaan, bukan isian prodi. Dibersihkan sekali oleh pengelola, hanya bila isinya masih persis contoh. */
+  try {
+    if (bolehMigrasi() && !dalamSimulasi() && DB.mode === 'firebase') {
+      const CONTOH_REV = { 'REV-001': 'Menggabungkan Metode Penelitian ke dalam Capstone Design I', 'REV-002': 'Menambah CPL keterampilan khusus tentang transisi energi dan biorefinery', 'REV-003': 'Memindahkan Pemasaran Digital dari semester 6 ke semester 5' };
+      for (const r of S.revisi.filter(x => CONTOH_REV[x.id] === x.uraian && /^Tim Kurikulum /.test(x.oleh || ''))) await remove('revisi', r.id, `Hapus usulan revisi contoh ${r.id}`);
+      const tp = S.prodi.find(x => x.id === 'TP');
+      if (tp && tp.status === 'diajukan' && !tp.sahTgl && S.cpl.some(c => c.prodi === 'TP' && c.contoh)) { tp.status = 'draf'; await save('prodi', tp, 'Status TP dikembalikan ke Draf (diajukan berasal dari data contoh)'); }
+    }
+  } catch (e) { console.warn('Pembersihan usulan contoh dilewati:', e.message || e); }
   /* Masuk dengan kata sandi selain sandi awal berarti pengguna sudah punya sandi sendiri (mis. lewat email atur ulang): tidak perlu dipaksa mengganti */
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { tandaiSandiSendiri(); await catatSandiDiubah(); }
   /* Ganti sandi bersifat pilihan (keputusan 2 Des 2026): tidak ada layar wajib ganti, jadi refresh tidak pernah meminta sandi. Pengingat tampil sebagai banner. */

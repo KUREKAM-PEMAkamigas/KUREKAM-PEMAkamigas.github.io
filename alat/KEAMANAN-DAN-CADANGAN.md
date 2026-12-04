@@ -18,7 +18,7 @@ Kode aplikasi aman karena riwayatnya ada di Git. Yang perlu dilindungi adalah **
 
 1. **Login:** Firebase Email/Password. Akun sama dengan SIMANTAP. Ganti sandi bersifat pilihan, tetapi disarankan.
 2. **Peran:** daftar `kur_pengguna` menentukan peran. Hanya admin dan developer yang menulis daftar ini (pemilik akun hanya boleh menandai `sandiDiubah`).
-3. **Aturan Firestore:** berkas `alat/firestore.rules`. Memakai daftar putih koleksi, supaya peran biasa tidak bisa menulis ke daftar pengguna, titik pulih, atau status cadangan. **Berkas ini usulan, harus Anda publish sendiri** di Firebase Console > Firestore > Rules. Uji dulu di Rules Playground (akun admin, dosen, tanpa login).
+3. **Aturan Firestore:** berkas `alat/firestore.rules`. Memakai daftar putih koleksi, supaya peran biasa tidak bisa menulis ke daftar pengguna, titik pulih, atau status cadangan. Berkas acuan gabungan SIMANTAP dan KUREKAM: `alat/firestore-gabungan.rules` (dipublikasikan 4 Des 2026 di Firebase Console > Firestore > Rules; `alat/firestore.rules` hanya blok KUREKAM). Uji dulu di Rules Playground (akun admin, dosen, tanpa login).
 4. **Perlindungan di aplikasi:** gerbang tahap, cek bentrok dengan rekan, peringatan pembagian PIC, titik pulih sebelum aksi berisiko.
 5. **Data mahasiswa** (NIM, nama, nilai) hanya di koleksi `kur_nilai` dan `kur23_nilai`, terbuka bagi dosen, prodi, dan admin. Tidak ada data mahasiswa di repositori.
 6. **Halaman verifikasi SKPI** boleh mengambil satu dokumen `skpi_verif` berdasarkan id dari kode QR, tidak boleh membaca daftar.
@@ -97,3 +97,4 @@ Buat proyek Firebase baru, pasang aturan `alat/firestore.rules`, daftarkan konfi
 
 ## 7. Catatan perubahan
 - 3 Des 2026: dokumen dibuat. Skrip cadangan: tambah Kurikulum 2023, nilai mahasiswa, pembanding jumlah, arsip bulanan, laporan mingguan. Aturan Firestore: daftar putih koleksi, penanda sandi oleh pemilik akun, verifikasi SKPI publik hanya per dokumen. Aplikasi: pengingat di Beranda bagi pengelola bila cadangan Drive belum ada atau terlambat.
+- 4 Des 2026: skrip cadangan harian terpasang (ZIP pertama 10.22 WIB, folder Drive terhubung); aturan Firestore gabungan diuji di Rules Playground lalu dipublikasikan; blok kur_umpan yang tidak tertutup diperbaiki sehingga aturan titik pulih dan status berlaku.

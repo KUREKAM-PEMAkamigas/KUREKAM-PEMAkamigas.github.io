@@ -1,4 +1,5 @@
 /* KUREKAM · Aturan Buku Pedoman, keterlacakan OBE, progres, dan beban dosen riil. */
+import { DB } from './db.js';
 import { formatKode, awalanKode, kodeBaku, awalPraktik } from './kode.js';
 import { PARAM_DEFAULT, PARAM_D3, KELOMPOK, GRUP, BUTIR_IABEE, INDIKATOR_IABEE } from './config.js';
 import { detect, lvNum, MIN_CPL, ANJURAN_SMT, batasCpl, selisihRentang, alasanOk } from './bloom.js';
@@ -722,7 +723,7 @@ export function kedalamanBk(S, b) {
 export const statusPenetapan = (S, pid) => ((S.settings || {}).penetapan || {})[pid] || null;
 export const ditetapkanProdi = (S, pid) => { const x = statusPenetapan(S, pid); return !!x && x.status === 'ditetapkan'; };
 /** Gerbang aktif bila parameter penetapanWajib tidak dimatikan. Hasil true berarti pengisian dosen diperbolehkan. */
-export const gerbangTerbuka = (S, pid) => param(S).penetapanWajib === false || ditetapkanProdi(S, pid);
+export const gerbangTerbuka = (S, pid) => DB.kurikulum === '2023' || param(S).penetapanWajib === false || ditetapkanProdi(S, pid);
 export const PESAN_BELUM_TETAP = 'Rancangan kurikulum prodi ini belum ditetapkan, sehingga RPS belum dapat diisi dan mata kuliah belum dapat dibebankan ke dosen. Prodi menetapkannya di menu Asisten Kurikulum, kartu Penetapan kurikulum prodi.';
 /** Dosen yang semua MK-nya masih menunggu penetapan prodi: unggah dan templat RPS dinonaktifkan. */
 /** Dosen utama satu MK. Koordinator yang ditetapkan prodi selalu menang. Bila tidak ada: dosen dengan klaim SKS terbesar; bila klaim sama besar, dosen yang pertama mengunggah RPS (lalu penugasan paling awal). Perubahan peran tetap hanya oleh prodi di Beban & Penugasan. */

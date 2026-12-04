@@ -50,6 +50,19 @@ function dariBlok(blok, namaBerkas) {
   o.syarat = satu(ambil(/^(mata ?kuliah)?syarat|^prasyarat/));
   const pr = ambil(/^programstudi|^prodi|^studyprogram/); if (pr) o.prodiTeks = 'Program Studi ' + satu(pr);
   else { const t = teks.find(x => /program studi/i.test(x)); if (t) o.prodiTeks = satu((t.match(/program studi[^\n]*/i) || [''])[0]); }
+  /* Identitas pada baris judul (MATA KULIAH | KODE | Rumpun | BOBOT | SEMESTER) diikuti baris isinya, seperti format RPS BPPAK. */
+  if (!o.nama || !o.kode || /^\d+$/.test(o.nama)) {
+    for (const b of blok.filter(x => x.k === 'tbl')) {
+      const hi = b.grid.findIndex(r => r.some(c => /^mata ?kuliah( ?\(mk\))?$/i.test(rapi(c))) && r.some(c => /^kode$/i.test(rapi(c))));
+      if (hi < 0) continue;
+      const d = (b.grid.slice(hi + 1).find(r => r.some(c => rapi(c) && !/^(teori|praktikum|sks)/i.test(rapi(c)))) || []).map(rapi).filter(Boolean);
+      const ik = d.findIndex(c => /^[A-Za-z]{2,4}\s?\d{3,5}$/.test(c)); if (ik < 0) continue;
+      o.nama = satu(d.slice(0, ik).join(' ')); o.kode = d[ik].replace(/\s/g, '').toUpperCase();
+      const ang = d.slice(ik + 2).filter(c => /^\d+([.,]\d+)?$/.test(c));
+      if (ang.length >= 3) { o.T = angka(ang[0]); o.P = angka(ang[1]); o.smt = angka(ang[2]); }
+      break;
+    }
+  }
   yakin('Identitas MK', o.nama && o.kode ? true : o.nama || o.kode ? 'ragu' : false, o.nama ? '' : 'nama MK tidak ditemukan');
 
   /* --- deskripsi, bahan kajian, pustaka: paragraf setelah judulnya, atau sel berlabel --- */
@@ -59,8 +72,8 @@ function dariBlok(blok, namaBerkas) {
     return '';
   };
   const HENTI = /^(deskripsi|capaian|cpl|cpmk|bahan ?kajian|pustaka|referensi|daftar ?pustaka|rencana|penilaian|tugas|dosen|mata ?kuliah ?syarat)/;
-  const HENTI_N = /^(deskripsi|capaian|cpl|cpmk|bahankajian|pustaka|referensi|daftarpustaka|rencana|penilaian|tugas|dosen|matakuliahsyarat)/;
-  o.deskripsi = bagian(/^deskripsi(singkat)?(matakuliah|mk)?$|^deskripsi/, HENTI_N);
+  const HENTI_N = /^(dis?kripsi|capaian|cpl|cpmk|bahankajian|pustaka|referensi|daftarpustaka|rencana|penilaian|tugas|dosen|matakuliahsyarat)/;
+  o.deskripsi = bagian(/^dis?kripsi(singkat)?(matakuliah|mk)?$|^dis?kripsi/, HENTI_N);
   o.bahan = bagian(/^bahankajian|^pokokbahasan$|^materipokok/, HENTI_N);
   o.pustaka = bagian(/^pustaka|^referensi|^daftarpustaka/, /^(dosen|capaian|rencana|penilaian|mata ?kuliah ?syarat)/);
   void HENTI;
@@ -71,6 +84,20 @@ function dariBlok(blok, namaBerkas) {
   kumpul(/^cpl[\s\-_.]*([A-Za-z]*\d+(?:[.\-]\w+)?)\s*[:.)\-–]?\s+(.{20,})$/i, o.cpl, 'CPL-');
   kumpul(/^cp-?mk[\s\-_.]*(\d+)\s*[:.)\-–]?\s*(.{20,})$/i, o.cpmk, 'CPMK-');
   kumpul(/^sub[\s\-_]*cp-?mk[\s\-_.]*(\d+(?:\.\d+)?)\s*[:.)\-–]?\s*(.{20,})$/i, o.sub, 'Sub-CPMK-');
+  /* Label dan rumusan di sel berbeda (format RPS baku dan hasil unduhan KUREKAM): kode di satu sel, rumusan di sel berikutnya pada baris yang sama. */
+  const pasangSel = (re, tujuan, awalan, ambilNo) => {
+    const lihat = new Set(tujuan.map(x => norm(x.teks)));
+    blok.filter(b => b.k === 'tbl').forEach(b => b.grid.forEach(r => r.forEach((c, i) => {
+      const lab = rapi(c).replace(/\s+/g, ''); const m = lab.match(re); if (!m) return;
+      const isi = satu(r.slice(i + 1).find(x => rapi(x).length > 0 && !re.test(rapi(x).replace(/\s+/g, ''))) || '');
+      if (isi.length < 15 || lihat.has(norm(isi))) return; lihat.add(norm(isi));
+      tujuan.push({ kode: awalan + ambilNo(m), teks: isi });
+    })));
+  };
+  const noPertama = (m) => String(m[1]).split(',')[0].replace(/^0+(?=\d)/, '');
+  pasangSel(/^cpl[-_.]?([A-Za-z]*\d+(?:[.\-]\w+)?(?:,\w+)*)$/i, o.cpl, 'CPL-', noPertama);
+  pasangSel(/^cp-?mk[-_.]?(\d+)$/i, o.cpmk, 'CPMK-', noPertama);
+  pasangSel(/^sub-?cp-?mk[-_.]?(\d+(?:\.\d+)?)$/i, o.sub, 'Sub-CPMK-', noPertama);
   o.cpl.forEach(c => { c.kode = c.kode.toUpperCase(); }); o.cpmk.forEach(c => { c.kode = c.kode.toUpperCase().replace('CPMK-', 'CPMK-'); });
   yakin('CPMK', o.cpmk.length > 0, o.cpmk.length ? `${o.cpmk.length} CPMK` : 'CPMK tidak ditemukan; CPMK yang sudah ada di aplikasi dipakai');
 

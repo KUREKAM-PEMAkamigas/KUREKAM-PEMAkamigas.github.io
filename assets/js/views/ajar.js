@@ -2,8 +2,10 @@
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, toast } from '../app.js';
 import { labelKel, labelGrup } from '../kode.js';
 import { APP } from '../config.js';
+import { DB } from '../db.js';
+import { unduhTemplat2023 } from '../templat2023.js';
 import { tombolUnggahRps } from '../rpsimpor.js';
-import { templatDokMk, imporDokMk, mkBolehDok } from '../dokmkexcel.js';
+import { templatDokMk, templatDokKosong, imporDokMk, mkBolehDok } from '../dokmkexcel.js';
 import { badanRps, berkasDocxRps, namaBerkasRps } from '../rpsdok.js';
 import { badanSap, berkasDocxSap, namaBerkasSap } from '../sapdok.js';
 import { badanAcp, berkasDocxAcp, namaBerkasAcp } from '../acpdok.js';
@@ -136,9 +138,9 @@ function tombolExcelDok(wadah) {
   if (!wadah) return;
   const pid = ctx.prodi, kap = ['prodi', 'admin', 'developer'].includes(ctx.role);
   wadah.insertAdjacentHTML('beforeend', `<button class="btn sm" id="dx-mk">${icon('download')} Templat Excel MK ini</button><button class="btn sm" id="dx-semua">${icon('download')} ${kap ? 'Templat Excel prodi' : 'Templat Excel MK saya'}</button><button class="btn pri sm" id="dx-imp">${icon('upload')} Unggah Excel</button><input type="file" id="dx-file" accept=".xlsx,.xls" hidden>`);
-  if (dosenTerkunci(S, ctx.role, ctx.dosen)) { ['#dx-mk', '#dx-semua', '#dx-imp'].forEach(q => { const b = wadah.querySelector(q); if (b) { b.disabled = true; b.title = 'Menunggu penetapan kurikulum oleh prodi'; } }); wadah.insertAdjacentHTML('beforeend', '<span class="small" style="color:#b45309;flex-basis:100%">Unggah dan templat dibuka setelah prodi menetapkan kurikulum.</span>'); return; }
+  if (dosenTerkunci(S, ctx.role, ctx.dosen)) { ['#dx-imp'].forEach(q => { const b = wadah.querySelector(q); if (b) { b.disabled = true; b.title = 'Menunggu penetapan kurikulum oleh prodi'; } }); wadah.insertAdjacentHTML('beforeend', '<span class="small" style="color:#b45309;flex-basis:100%">Unggah dibuka setelah prodi menetapkan kurikulum. Templat tetap dapat diunduh sebagai contoh format.</span>'); }
   const gagal = (e) => { console.error(e); toast('Gagal: ' + (e.message || e)); };
-  wadah.querySelector('#dx-mk').onclick = () => { const m = S.mk.find(x => x.id === sel); if (!m) { toast('Pilih mata kuliah dulu.'); return; } if (!mkBolehDok(pid).some(x => x.id === m.id)) { toast('MK ini belum dapat diisi atau bukan MK yang Anda ampu.'); return; } templatDokMk(pid, [m.id], 'Template', m.kode).catch(gagal); };
+  wadah.querySelector('#dx-mk').onclick = () => { const m = S.mk.find(x => x.id === sel); if (!m || !mkBolehDok(pid).some(x => x.id === m.id)) { toast(m ? 'MK ini belum dapat diisi atau bukan MK yang Anda ampu; yang diunduh templat kosong.' : 'Belum ada MK dipilih; yang diunduh templat kosong.'); templatDokKosong().catch(gagal); return; } templatDokMk(pid, [m.id], 'Template', m.kode).catch(gagal); };
   wadah.querySelector('#dx-semua').onclick = () => templatDokMk(pid, mkBolehDok(pid).map(m => m.id)).catch(gagal);
   const f = wadah.querySelector('#dx-file'); wadah.querySelector('#dx-imp').onclick = () => { f.value = ''; f.click(); };
   f.onchange = () => { if (f.files[0]) imporDokMk(f.files[0], pid).catch(gagal); };
@@ -148,7 +150,19 @@ export function rpsView(el) {
   const draw = () => {
     mkList(el.querySelector('#left'), draw, m => { const r = rpsOf(S, m.id); return statusTag(r ? r.status : ''); });
     const m = S.mk.find(x => x.id === sel); const R = el.querySelector('#right');
-    if (!m) { R.innerHTML = '<div class="card empty">Pilih mata kuliah.</div>'; return; }
+    if (!m) {
+      const ada = (ctx.role === 'dosen' ? S.mk.filter(x => mine(x)) : byProdi(S.mk, ctx.prodi)).filter(akad).length;
+      if (ada) { R.innerHTML = '<div class="card empty">Pilih mata kuliah.</div>'; return; }
+      const kapProdi = ['prodi', 'admin', 'developer'].includes(ctx.role), k23 = DB.kurikulum === '2023';
+      R.innerHTML = `<div class="card">${head('Belum ada mata kuliah', 'Langkah yang perlu dilakukan', 'audit', '#10b981')}<div class="small" style="line-height:1.7">
+        ${kapProdi ? `<ol style="margin:6px 0 10px 18px"><li>Siapkan data kurikulum prodi: ${k23 ? 'unduh <b>Templat Excel Kurikulum 2023</b> di bawah, isi, lalu unggah di Data Induk &gt; Impor &gt; Impor Tabel OBE.' : 'isi CPL, CPMK, Sub-CPMK, dan MK di menu Penyusunan, lalu Tetapkan kurikulum prodi.'}</li><li>Tugaskan dosen pada tiap MK di menu <b>Beban &amp; Penugasan</b>.</li><li>Dosen kemudian mengunggah RPS Word atau memakai templat Excel dokumen MK dari halaman ini.</li></ol>
+        <div class="filters">${k23 ? `<button class="btn pri sm" id="e-t23">${icon('download')} Templat Excel Kurikulum 2023</button>` : ''}<button class="btn sm" id="e-kosong">${icon('download')} Templat kosong dokumen MK (contoh format)</button></div>`
+        : `<ol style="margin:6px 0 10px 18px"><li>Prodi menyiapkan data kurikulum dan mata kuliah.</li><li>Prodi menugaskan Anda pada MK di menu Beban &amp; Penugasan; MK itu lalu muncul di daftar ini.</li><li>Setelah itu Anda dapat mengunggah RPS Word, atau mengisi lewat templat Excel.</li></ol>
+        <div class="filters"><button class="btn sm" id="e-kosong">${icon('download')} Unduh templat contoh format</button></div>`}</div></div>`;
+      const t = R.querySelector('#e-t23'); if (t) t.onclick = () => unduhTemplat2023(ctx.prodi || 'TP').catch(e => toast('Templat gagal dibuat: ' + (e.message || e)));
+      const kz = R.querySelector('#e-kosong'); if (kz) kz.onclick = () => templatDokKosong().catch(e => toast('Templat gagal dibuat: ' + (e.message || e)));
+      return;
+    }
     if (ctx.role === 'dosen' && !gerbangTerbuka(S, m.prodi)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dapat diisi', 'audit', '#10b981', ro())}<div class="ribbon bad">${icon('alert')} <b>Menunggu penetapan prodi.</b> ${PESAN_BELUM_TETAP}</div></div>`; return; }
     if (mkTanpaCpl(m)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dapat diisi', 'audit', '#10b981', ro())}<div class="ribbon bad">${icon('alert')} <b>RPS terkunci.</b> ${PESAN_KUNCI_CPL}</div></div>`; return; }
     const P = param(S), r = rpsOf(S, m.id), ed = can('rps', { prodi: m.prodi, mk: m.id }) && (!r || r.status !== 'disahkan' || ctx.role === 'prodi' || ['admin', 'developer'].includes(ctx.role));

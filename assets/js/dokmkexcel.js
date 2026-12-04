@@ -35,9 +35,28 @@ export function cocokSub(subs, tok) {
 }
 
 /* ---------- templat ---------- */
+/** Templat kosong (tanpa data MK): untuk dosen atau prodi yang belum punya MK di aplikasi, agar format dan cara mengisinya tetap dapat dilihat. */
+export async function templatDokKosong() {
+  const X = await loadXLSX(), wb = X.utils.book_new();
+  const tambah = (aoa, nama, lebar) => { const ws = X.utils.aoa_to_sheet(aoa); ws['!cols'] = lebar.map(w => ({ wch: w })); ws['!freeze'] = { xSplit: 0, ySplit: 1 }; X.utils.book_append_sheet(wb, ws, nama); };
+  const bar = (n) => Array.from({ length: 16 }, (_, i) => [n === 'rps' ? '(isi kode MK)' : '(isi kode MK)', '(isi nama MK)', i + 1]);
+  tambah([KEPALA_DESK, ['(isi kode MK)', '(isi nama MK)']], 'DESKRIPSI', [10, 36, 70, 40, 60, 50, 24]);
+  tambah([KEPALA_RPS, ...bar('rps').map(r => [...r, '', '', '', '', '', '', ''].slice(0, KEPALA_RPS.length))], 'RPS', [10, 30, 8, 24, 50, 50, 40, 36, 24, 10, 10]);
+  tambah([KEPALA_SAP, ...bar('sap').map(r => [...r, '', '', '', '', '', ''].slice(0, KEPALA_SAP.length))], 'SAP', [10, 30, 8, 36, 50, 60, 40, 36, 44]);
+  const pet = ['Templat KOSONG paket dokumen MK (Deskripsi, RPS, SAP)', '',
+    'Berkas ini dibuat karena belum ada mata kuliah yang dapat diisi di KUREKAM. Isinya hanya contoh format dan kolom.',
+    '1. Supaya unggahan berhasil, mata kuliahnya harus sudah ada di KUREKAM. Prodi menyiapkannya lebih dulu (Data Induk, Impor, Impor Tabel OBE; untuk Kurikulum 2023 pakai Templat Excel Kurikulum 2023), lalu menugaskan dosen di menu Beban & Penugasan.',
+    '2. Setelah itu unduh lagi templat dari menu RPS & SAP: tombol Templat Excel MK ini atau MK saya. Templat itu sudah memuat Kode MK, Nama MK, dan daftar Sub-CPMK yang benar.',
+    '3. Bila Bapak atau Ibu sudah punya RPS dalam Word, tidak perlu Excel: pakai Unggah RPS (Word) di menu RPS & SAP. Aplikasi mengenali tabel RPS baku maupun RPS lama.',
+    '4. Tiga lembar: DESKRIPSI (satu baris per MK), RPS (16 baris per MK, satu per pertemuan), SAP (16 baris per MK). Kolom Kode MK, Nama MK, dan Pertemuan jangan diubah.',
+    '5. Indikator, pustaka, media, dan butir soal: satu butir per baris di dalam sel (Alt+Enter). Bobot penilaian dalam persen; jumlah satu MK sebaiknya 100.'];
+  const wp = X.utils.aoa_to_sheet(pet.map(t => [t])); wp['!cols'] = [{ wch: 140 }]; X.utils.book_append_sheet(wb, wp, 'PETUNJUK');
+  unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' }), 'Template_DokumenMK_kosong.xlsx');
+}
+
 export async function templatDokMk(pid, mkIds, awal = 'Template', namaTunggal = '') {
   const semua = byProdi(S.mk, pid).filter(m => akad(m) && !mkTanpaCpl(m) && (!mkIds || mkIds.includes(m.id))).sort((a, b) => a.smt - b.smt || urut(a, b));
-  if (!semua.length) { toast('Belum ada MK yang dibebani CPL untuk dibuatkan templat.'); return; }
+  if (!semua.length) { toast('Belum ada MK yang dapat diisi, jadi yang diunduh templat kosong beserta petunjuknya.'); return templatDokKosong(); }
   const X = await loadXLSX(), wb = X.utils.book_new();
   const dD = [], dR = [], dS = [], ref = [];
   semua.forEach(m => {

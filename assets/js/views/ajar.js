@@ -168,11 +168,11 @@ export function rpsView(el) {
       <div class="filters" style="margin-top:12px">
         ${ed ? `<button class="btn sm" id="ed-info">${icon('edit')} Jam tugas</button>` : ''}
         <button class="btn sm vio" id="asis">${icon('spark')} Asisten RPS${(() => { const k = periksaRps(m, r).filter(c => c.k !== 'ok').length; return k ? ` · ${k} saran` : ''; })()}</button>
-        <button class="btn sm" id="print">${icon('download')} Cetak / Unduh RPS</button>
         <button class="btn sm vio" id="gen-dok">${icon('spark')} Generator SAP & ACP${(r.sapStatus === 'disahkan' ? '' : ' · SAP ' + (r.sapStatus || 'draf')) + (r.acpStatus === 'disahkan' ? '' : ' · ACP ' + (r.acpStatus || 'draf'))}</button>
-        <button class="btn sm" id="print-sap">${icon('download')} SAP</button>
-        <button class="btn sm" id="print-acp">${icon('download')} ACP</button>
-        <button class="btn sm" id="unduh-paket">${icon('download')} Paket RPS + SAP + ACP</button>
+        <button class="btn sm" id="print">${icon('download')} Unduh RPS</button>
+        <button class="btn sm" id="print-sap">${icon('download')} Unduh SAP</button>
+        <button class="btn sm" id="print-acp">${icon('download')} Unduh ACP</button>
+        <button class="btn sm" id="unduh-paket">${icon('download')} Unduh paket (RPS + SAP + ACP)</button>
         ${ed && r.status === 'draf' && can('rps', { prodi: m.prodi, mk: m.id }) ? (() => { const bad = periksaRps(m, r).filter(c => c.k === 'bad'); return `<button class="btn vio sm" id="aju" ${bad.length ? `disabled title="Belum bisa diajukan: ${esc(bad.map(c => c.butir).join('; '))}"` : ''}>${icon('upload')} Ajukan ke kaprodi</button>${bad.length ? `<span class="small" style="color:#b42335;align-self:center">Ajukan belum aktif: ${bad.length} butir belum sesuai (${esc(bad.map(c => c.butir).join('; '))}). Buka Asisten RPS lalu klik tombol Perbaiki di.</span>` : ''}`; })() : ''}
         ${r.status === 'diajukan' && can('sahkanRps', m) ? `<button class="btn pri sm" id="sah">${icon('check')} Sahkan RPS</button><button class="btn sm danger" id="tolak">Kembalikan ke dosen</button>` : ''}
         ${r.status === 'disahkan' && can('sahkanRps', m) ? `<button class="btn sm danger" id="batal">Batalkan pengesahan</button>` : ''}

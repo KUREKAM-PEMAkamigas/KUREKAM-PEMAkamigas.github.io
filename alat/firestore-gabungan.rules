@@ -1,0 +1,125 @@
+rules_version = '2';
+// Aturan Firestore untuk proyek simantap-pem (dipakai bersama oleh SIMANTAP 2.0 dan KUREKAM).
+// Versi 4 Des 2026: bagian SIMANTAP TIDAK diubah. Bagian KUREKAM diperketat:
+//  - memperbaiki blok kur_umpan yang kurung kurawalnya terbuka sehingga aturan titik pulih dan status tidak berlaku
+//  - titik pulih, status, nilai, jejak, dan sesi memakai aturan sendiri; daftar putih koleksi untuk aturan umum
+//  - peran penyusun prodi baru ikut diizinkan menulis; pemilik akun boleh menandai sandiDiubah
+//  - akun pengelola (wadir) boleh membaca daftar skpi_verif agar ikut tercadang
+// Prinsip: hanya akun yang sudah masuk; hak tulis per koleksi mengikuti peran. Pembatasan per bidang
+// (misalnya prodi hanya mengubah isiannya sendiri) ditegakkan di aplikasi.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- fungsi dasar ----------
+    function masuk() { return request.auth != null && request.auth.token.email != null; }
+    function em() { return request.auth.token.email.lower(); }
+    // Pemilik sistem: selalu boleh menyiapkan daftar pengguna (menghindari terkunci).
+    function superadmin() { return masuk() && em() in ['aseptawardhana@gmail.com', 'asw09zoom@gmail.com']; }
+
+    // ---------- SIMANTAP: peran dari koleksi pengguna (id dokumen = email huruf kecil) ----------
+    function sPath() { return /databases/$(database)/documents/pengguna/$(em()); }
+    function sAda() { return masuk() && exists(sPath()); }
+    function sPeran() { return get(sPath()).data.peran; }
+    function sAny(r) { return sAda() && sPeran().hasAny(r); }
+    function sUnit() { return get(sPath()).data.unit; }
+
+    // ---------- KUREKAM: peran dari kur_pengguna (id dokumen = 'U-' + email dengan karakter selain huruf dan angka menjadi '_') ----------
+    function kId() { return 'U-' + em().replace('[^a-z0-9]', '_'); }
+    function kPath() { return /databases/$(database)/documents/kur_pengguna/$(kId()); }
+    function kAda() { return masuk() && exists(kPath()); }
+    function kPeran() { return get(kPath()).data.peran; }
+    function kAny(r) { return kAda() && kPeran().hasAny(r); }
+    function kAdmin() { return superadmin() || kAny(['admin', 'developer']); }
+    function kPengelola() { return kAdmin() || kAny(['wadir']); }
+    function kProdi() { return get(kPath()).data.prodi; }
+
+    // ---------- peran SIMANTAP gabungan (daftar SIMANTAP + daftar KUREKAM) ----------
+    function spm() { return superadmin() || sAny(['admin']) || kAny(['spm', 'admin', 'developer']); }
+    function pimp() { return sAny(['pimpinan', 'wadir1']) || kAny(['wadir']); }
+    function auditor() { return sAny(['auditor']); }
+    function pengisi() { return sAny(['auditee', 'prodi', 'unit', 'kasubbag']) || kAny(['prodi', 'akademik']); }
+    // dokumen milik prodi (iabee, led, lam): id dokumen = kode prodi
+    function prodiSendiri(id) { return (sAny(['auditee', 'prodi']) && id == sUnit()) || (kAny(['prodi']) && id == kProdi()); }
+
+    function anggota() { return sAda() || kAda() || superadmin(); }
+
+    // ---------- SIMANTAP (tidak diubah) ----------
+    match /pengguna/{id} {
+      allow read: if masuk();                       // diperlukan untuk menentukan peran saat masuk
+      allow write: if spm();
+    }
+    match /settings/{id}   { allow read: if anggota(); allow write: if spm(); }
+    match /arsip/{id}      { allow read: if anggota(); allow write: if spm(); }
+    match /dokumen/{id}    { allow read: if anggota(); allow write: if spm(); }
+    match /ami/{id}        { allow read: if anggota(); allow write: if spm(); }
+    match /indikator/{id}  { allow read: if anggota(); allow write: if spm() || pengisi() || auditor() || pimp(); }
+    match /rtl/{id}        { allow read: if anggota(); allow write: if spm() || pengisi() || auditor() || pimp(); }
+    match /rtm/{id}        { allow read: if anggota(); allow write: if spm() || pimp(); }
+    match /ppepp/{id}      { allow read: if anggota(); allow write: if spm() || pengisi() || auditor() || pimp(); }
+    match /iabee/{id}      { allow read: if anggota(); allow write: if spm() || auditor() || pimp() || prodiSendiri(id); }
+    // LED dan LAM: satu dokumen per prodi (id = kode prodi). Prodi hanya menulis dokumen prodinya sendiri.
+    match /led/{id}        { allow read: if anggota(); allow write: if spm() || auditor() || pimp() || prodiSendiri(id); }
+    match /lam/{id}        { allow read: if anggota(); allow write: if spm() || auditor() || pimp() || prodiSendiri(id); }
+    match /log/{id} {
+      allow read: if anggota();
+      allow create: if anggota();
+      allow update, delete: if spm();
+    }
+    // Ringkasan agregat LED yang dibaca KUREKAM.
+    match /simantap_led/{id} { allow read: if anggota(); allow write: if spm() || pengisi() || auditor() || pimp(); }
+
+    // ---------- umpan KUREKAM yang dibaca SIMANTAP ----------
+    match /kur_umpan/{id} {
+      allow read: if anggota();
+      allow write: if kAny(['admin', 'developer', 'prodi', 'wadir', 'spm', 'akademik']) || superadmin();
+    }
+
+    // ---------- KUREKAM: verifikasi keaslian SKPI lewat QR ----------
+    // Halaman verifikasi publik hanya boleh MEMBACA satu dokumen berdasarkan kodenya (get). Daftar seluruh dokumen hanya untuk pengelola.
+    match /skpi_verif/{id} {
+      allow get: if true;
+      allow list: if kPengelola();
+      allow create: if kAny(['admin', 'developer', 'prodi', 'akademik', 'wadir']) || superadmin();
+      allow update, delete: if kAdmin();
+    }
+
+    // ---------- KUREKAM: daftar pengguna ----------
+    match /kur_pengguna/{id} {
+      allow read: if masuk();                       // diperlukan untuk menentukan peran saat masuk
+      allow write: if kAdmin();
+      // pemilik akun boleh menandai sandinya sudah diganti (hanya kolom sandiDiubah pada dokumennya sendiri)
+      allow update: if masuk() && id == kId() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['sandiDiubah']);
+    }
+
+    // ---------- KUREKAM: titik pulih, status, nilai mahasiswa, jejak, sesi ----------
+    match /kur_pulih/{id}       { allow read, write: if kPengelola(); }
+    match /kur_pulihdata/{id}   { allow read, write: if kPengelola(); }
+    match /kur23_pulih/{id}     { allow read, write: if kPengelola(); }
+    match /kur23_pulihdata/{id} { allow read, write: if kPengelola(); }
+    // titik pulih per prodi (otomatis): dibuat dan dibaca oleh prodi, penyusun, spm, dan pengelola
+    match /kur_pulihprodi/{id}       { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
+    match /kur_pulihproddata/{id}    { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
+    match /kur23_pulihprodi/{id}     { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
+    match /kur23_pulihproddata/{id}  { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
+    match /kur_status/{id}      { allow read: if kPengelola() || kAny(['spm']); allow write: if kAdmin(); }
+    // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, penyusun, dan pengelola
+    match /kur_nilai/{id}       { allow read, write: if kPengelola() || kAny(['prodi', 'penyusun', 'dosen']); }
+    match /kur23_nilai/{id}     { allow read, write: if kPengelola() || kAny(['prodi', 'penyusun', 'dosen']); }
+    // jejak dan sesi: setiap akun terdaftar menulis catatannya sendiri; membaca hanya pengelola dan pemantau
+    match /kur_jejak/{id} { allow create: if kAda() || superadmin(); allow read: if kPengelola() || kAny(['spm', 'pimpinan']); allow update, delete: if kPengelola(); }
+    match /kur_sesi/{id}  { allow create, update: if kAda() || superadmin(); allow read: if kPengelola() || kAny(['spm', 'pimpinan']); allow delete: if kPengelola(); }
+
+    // ---------- KUREKAM: data kurikulum (DAFTAR PUTIH koleksi) ----------
+    // Aturan Firestore bersifat ATAU, jadi aturan umum ini tidak mencakup koleksi sensitif di atas.
+    function koleksiData(k) {
+      return k in ['kur_prodi', 'kur_dosen', 'kur_pl', 'kur_cpl', 'kur_pi', 'kur_capaian', 'kur_tl', 'kur_capstone', 'kur_lulusan', 'kur_ab', 'kur_real',
+        'kur_bok', 'kur_bk', 'kur_mk', 'kur_cpmk', 'kur_sub', 'kur_rps', 'kur_tugas', 'kur_revisi', 'kur_lama', 'kur_ajar', 'kur_jadwal', 'kur_riset', 'kur_log', 'kur_settings',
+        'kur23_pl', 'kur23_cpl', 'kur23_pi', 'kur23_capaian', 'kur23_tl', 'kur23_capstone', 'kur23_lulusan', 'kur23_ab', 'kur23_real',
+        'kur23_bok', 'kur23_bk', 'kur23_mk', 'kur23_cpmk', 'kur23_sub', 'kur23_rps', 'kur23_tugas', 'kur23_revisi', 'kur23_lama', 'kur23_ajar', 'kur23_jadwal', 'kur23_settings'];
+    }
+    match /{koleksi}/{id} {
+      allow read: if koleksiData(koleksi) && anggota();
+      allow write: if koleksiData(koleksi) && (kAdmin() || kAny(['prodi', 'penyusun', 'dosen', 'wadir', 'spm', 'akademik']));
+    }
+  }
+}

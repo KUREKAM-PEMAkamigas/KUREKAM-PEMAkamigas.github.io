@@ -51,7 +51,7 @@ function dariBlok(blok, namaBerkas) {
   const pr = ambil(/^programstudi|^prodi|^studyprogram/); if (pr) o.prodiTeks = 'Program Studi ' + satu(pr);
   else { const t = teks.find(x => /program studi/i.test(x)); if (t) o.prodiTeks = satu((t.match(/program studi[^\n]*/i) || [''])[0]); }
   /* Identitas pada baris judul (MATA KULIAH | KODE | Rumpun | BOBOT | SEMESTER) diikuti baris isinya, seperti format RPS BPPAK. */
-  if (!o.nama || !o.kode || /^\d+$/.test(o.nama)) {
+  {
     for (const b of blok.filter(x => x.k === 'tbl')) {
       const hi = b.grid.findIndex(r => r.some(c => /^mata ?kuliah( ?\(mk\))?$/i.test(rapi(c))) && r.some(c => /^kode$/i.test(rapi(c))));
       if (hi < 0) continue;
@@ -72,9 +72,10 @@ function dariBlok(blok, namaBerkas) {
     return '';
   };
   const HENTI = /^(deskripsi|capaian|cpl|cpmk|bahan ?kajian|pustaka|referensi|daftar ?pustaka|rencana|penilaian|tugas|dosen|mata ?kuliah ?syarat)/;
-  const HENTI_N = /^(dis?kripsi|capaian|cpl|cpmk|bahankajian|pustaka|referensi|daftarpustaka|rencana|penilaian|tugas|dosen|matakuliahsyarat)/;
-  o.deskripsi = bagian(/^dis?kripsi(singkat)?(matakuliah|mk)?$|^dis?kripsi/, HENTI_N);
+  const HENTI_N = /^(d[ei]s?kripsi|capaian|cpl|cpmk|bahankajian|pustaka|referensi|daftarpustaka|rencana|penilaian|tugas|dosen|matakuliahsyarat)/;
+  o.deskripsi = bagian(/^d[ei]s?kripsi(singkat)?(matakuliah|mk)?$|^d[ei]s?kripsi/, HENTI_N);
   o.bahan = bagian(/^bahankajian|^pokokbahasan$|^materipokok/, HENTI_N);
+  if (!o.bahan) blok.filter(b => b.k === 'tbl').forEach(b => b.grid.forEach(r => { if (!o.bahan && /^bahan ?kajian/i.test(rapi(r[0] || '')) && rapi(r[1] || '').length > 20) o.bahan = rapi(r[1]); }));
   o.pustaka = bagian(/^pustaka|^referensi|^daftarpustaka/, /^(dosen|capaian|rencana|penilaian|mata ?kuliah ?syarat)/);
   void HENTI;
   yakin('Deskripsi', o.deskripsi.length > 30, ''); yakin('Pustaka', o.pustaka.length > 10, '');
@@ -112,7 +113,8 @@ function dariBlok(blok, namaBerkas) {
     const kolMinggu = Object.keys(peta).find(c => peta[c] === 'm'); const cm = kolMinggu !== undefined ? +kolMinggu : g.slice(mulai).map(r => r.findIndex(c => RE_MINGGU.test(rapi(c)))).find(i => i >= 0);
     if (cm === undefined || cm < 0) return; peta[cm] = 'm';
     const nilai = g.slice(mulai).filter(r => RE_MINGGU.test(rapi(r[cm] || ''))).length;
-    if (!terbaik || nilai > terbaik.nilai) terbaik = { grid: g, mulai, kep, peta, cm, nilai };
+    const skor = Object.values(peta).filter(f => f && f !== 'abaikan').length * 100 + nilai;
+    if (!terbaik || skor > terbaik.skor) terbaik = { grid: g, mulai, kep, peta, cm, nilai, skor };
   });
   if (terbaik && terbaik.nilai >= 4) { o._grid = terbaik.grid; o._mulai = terbaik.mulai; o.tabel = { kepala: terbaik.kep, contoh: terbaik.grid.slice(terbaik.mulai, terbaik.mulai + 3).map(r => r.map(c => satu(c).slice(0, 80))) }; o.peta = terbaik.peta; terapkanPeta(o); }
   else { o.peringatan.push('Tabel rencana pembelajaran (minggu, materi, penilaian) tidak ditemukan. Gunakan templat Excel dokumen MK, atau pastikan tabel RPS ada dalam berkas.'); yakin('Tabel pertemuan', false); }
@@ -126,7 +128,7 @@ export function terapkanPeta(o) {
   const g = o._grid, peta = o.peta, cm = +Object.keys(peta).find(c => peta[c] === 'm'), minggu = [], ujian = [], teksSub = [];
   o.kepercayaan = o.kepercayaan.filter(k => !/^Tabel pertemuan|^Pemetaan kolom/.test(k.bagian));
   const kol = (f) => Object.keys(peta).filter(c => peta[c] === f).map(Number);
-  const ambil = (r, f, sep = '\n') => kol(f).concat(f === 'indikator' || f === 'asesmen' ? kol('asesmenindikator') : []).map(c => rapi(r[c] || '')).filter(Boolean).join(sep);
+  const ambil = (r, f, sep = '\n') => kol(f).concat(f === 'indikator' || (f === 'asesmen' && !kol('asesmen').length) ? kol('asesmenindikator') : []).map(c => rapi(r[c] || '')).filter(Boolean).join(sep);
   let akhir = null;
   g.slice(o._mulai).forEach(r => {
     const mg = rapi(r[cm] || '').match(RE_MINGGU);

@@ -1,7 +1,7 @@
 /* KUREKAM · Impor RPS dari berkas Word (format FM-BPPAK.01-06).
    Berkas dibaca di peramban (tanpa pustaka luar, tanpa dikirim ke server), hasilnya ditampilkan sebagai draf untuk ditinjau. */
 import { DB } from './db.js';
-import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, openDrawer, addLog } from './app.js';
+import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, openDrawer, addLog, uid } from './app.js';
 import { prodiTag } from './views/ui.js';
 import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk, rpsSudahDiunggah } from './rules.js';
 import { asesmenBersih } from './rubrik.js';
@@ -107,6 +107,18 @@ export async function bacaRps(file) {
   return o;
 }
 
+/** Kurikulum 2023 (longgar): bila RPS tidak cocok dengan MK mana pun, usulkan MK baru dari identitas RPS. MK usulan ditinjau prodi; dosen pengunggah otomatis tercatat sebagai pengampu. */
+const mkBaruDariRps = (o, pid) => {
+  const dosen = ctx.role === 'dosen' ? S.dosen.find(d => d.id === ctx.dosen) : null;
+  const prodi = pid || ctx.prodi || (dosen && dosen.homebase) || (S.prodi[0] || {}).id;
+  return { id: uid(prodi + '-MK'), _baru: true, usulanDosen: true, prodi, kode: (o.kode || '').toUpperCase(), nama: o.nama, smt: +o.smt || 1, T: +o.T || 0, P: +o.P || 0, kel: '', cpl: [], bk: [], dosenBuat: ctx.dosen || '' };
+};
+const cariMkAtauBaru = (o) => {
+  const r = cariMk(o);
+  if (!r.mk && DB.kurikulum === '2023' && o.nama && ['dosen', 'prodi', 'admin', 'developer'].includes(ctx.role)) return { ...r, mk: mkBaruDariRps(o, r.prodi), cara: 'MK baru usulan dari RPS' };
+  return r;
+};
+
 /** Mencocokkan hasil bacaan dengan MK rancangan: kode, lalu nama pada prodi yang sama. */
 function cariMk(o) {
   const pid = kodeProdi(o.prodiTeks) || (S.prodi.find(p => o.kode && o.kode.toUpperCase().startsWith(p.id)) || {}).id || null;
@@ -119,7 +131,7 @@ function cariMk(o) {
 
 /** Kurikulum 2023 (berjalan): dosen pengampu boleh mengisi CPMK dan Sub-CPMK dari RPS bila prodi belum mengisi MK itu. Hasilnya berupa usulan yang ditinjau prodi. Kurikulum 2027 tetap ketat. */
 export const dosenBolehIsiCpmk = (mk) => DB.kurikulum === '2023' && ctx.role === 'dosen' && can('rps', { mk: mk.id, prodi: mk.prodi }) && !S.cpmk.some(c => c.mk === mk.id && !c.dosenIsi);
-const bolehIsi = (mk) => can('susun', mk) || dosenBolehIsiCpmk(mk);
+const bolehIsi = (mk) => can('susun', mk) || dosenBolehIsiCpmk(mk) || !!(mk && mk._baru && DB.kurikulum === '2023');
 
 /** Menyusun CPMK, Sub-CPMK, dan RPS untuk MK terpilih (belum disimpan). */
 function susun(o, mk) {
@@ -162,7 +174,7 @@ export function tombolUnggahRps(el, draw) {
   if (dosenTerkunci(S, ctx.role, ctx.dosen)) { const u = wadah.querySelector('#rps-up'); u.disabled = true; u.title = 'Menunggu penetapan kurikulum oleh prodi'; u.onclick = null; }
   f.onchange = async () => {
     const hasil = [];
-    for (const file of Array.from(f.files)) { try { const o = await bacaRpsLama(file); hasil.push({ o, ...cariMk(o) }); } catch (e) { console.error(e); hasil.push({ o: { file: file.name, peringatan: [e.message], cpl: [], cpmk: [], sub: [], minggu: [], ujian: [] }, mk: null, prodi: null, cara: '', gagal: true }); } }
+    for (const file of Array.from(f.files)) { try { const o = await bacaRpsLama(file); hasil.push({ o, ...cariMkAtauBaru(o) }); } catch (e) { console.error(e); hasil.push({ o: { file: file.name, peringatan: [e.message], cpl: [], cpmk: [], sub: [], minggu: [], ujian: [] }, mk: null, prodi: null, cara: '', gagal: true }); } }
     if (hasil.length) tinjau(hasil, draw);
   };
 }
@@ -176,8 +188,8 @@ function tinjau(hasil, draw) {
     const o = h.o, opsi = boleh.filter(m => !h.prodi || m.prodi === h.prodi).sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama));
     const sem = h.mk ? susun(o, h.mk) : null; h.sem = sem;
     const ada = h.mk ? S.cpmk.filter(c => c.mk === h.mk.id).length : 0;
-    return `<div class="card" data-k="${i}" style="margin-bottom:12px"><div class="filters" style="margin:0"><label class="cp ${h.mk && !h.gagal ? 'on' : ''}"><input type="checkbox" data-pakai ${h.mk && !h.gagal && boleh.includes(h.mk) ? 'checked' : ''} ${h.gagal ? 'disabled' : ''}>Simpan</label><b>${esc(o.nama || o.file)}</b> <span class="muted small">${esc(o.kode || '')} · ${esc(o.file)}</span></div>
-      ${h.gagal ? '' : `<div class="field" style="margin-top:8px"><label>Dicocokkan dengan MK rancangan ${h.cara ? `<span class="muted small">(lewat ${h.cara})</span>` : '<span class="st bad">belum cocok, pilih manual</span>'}${h.mk && !boleh.includes(h.mk) ? '<span class="st bad">peran Anda tidak berwenang mengunggah RPS MK ini (dosen hanya untuk MK yang ditugaskan kepadanya, dan bila RPS sudah diunggah, penggantinya hanya dosen koordinator; dosen anggota mengisi bagiannya lewat menu RPS & SAP). Ganti ke Admin atau Tim Kurikulum ' + h.mk.prodi + ', atau minta Kaprodi menugaskan Anda pada MK ini di menu Penugasan & Beban Dosen</span>' : ''}</label><select class="inp" data-mk><option value="">— pilih MK —</option>${opsi.map(m => `<option value="${m.id}" ${h.mk && h.mk.id === m.id ? 'selected' : ''}>${m.prodi} · S${m.smt} · ${esc(m.kode)} · ${esc(m.nama)}</option>`).join('')}</select>${boleh.length ? '' : `<div class="small" style="color:#b45309;margin-top:6px">Belum ada MK yang dapat dipilih. Prodi perlu menyiapkan MK (Excel Kurikulum 2023 atau menu Penyusunan) dan menugaskan dosen pada MK ini; setelah itu unggah ulang RPS-nya.</div>`}</div>
+    return `<div class="card" data-k="${i}" style="margin-bottom:12px"><div class="filters" style="margin:0"><label class="cp ${h.mk && !h.gagal ? 'on' : ''}"><input type="checkbox" data-pakai ${h.mk && !h.gagal && (h.mk._baru || boleh.includes(h.mk)) ? 'checked' : ''} ${h.gagal ? 'disabled' : ''}>Simpan</label><b>${esc(o.nama || o.file)}</b> <span class="muted small">${esc(o.kode || '')} · ${esc(o.file)}</span></div>
+      ${h.gagal ? '' : `<div class="field" style="margin-top:8px"><label>Dicocokkan dengan MK rancangan ${h.cara ? `<span class="muted small">(lewat ${h.cara})</span>` : '<span class="st bad">belum cocok, pilih manual</span>'}${h.mk && !h.mk._baru && !boleh.includes(h.mk) ? '<span class="st bad">peran Anda tidak berwenang mengunggah RPS MK ini (dosen hanya untuk MK yang ditugaskan kepadanya, dan bila RPS sudah diunggah, penggantinya hanya dosen koordinator; dosen anggota mengisi bagiannya lewat menu RPS & SAP). Ganti ke Admin atau Tim Kurikulum ' + h.mk.prodi + ', atau minta Kaprodi menugaskan Anda pada MK ini di menu Penugasan & Beban Dosen</span>' : ''}</label><select class="inp" data-mk><option value="">— pilih MK —</option>${DB.kurikulum === '2023' && h.o.nama && ['dosen', 'prodi', 'admin', 'developer'].includes(ctx.role) ? `<option value="__baru__" ${h.mk && h.mk._baru ? 'selected' : ''}>+ Buat MK baru (usulan) dari RPS ini</option>` : ''}${opsi.map(m => `<option value="${m.id}" ${h.mk && h.mk.id === m.id ? 'selected' : ''}>${m.prodi} · S${m.smt} · ${esc(m.kode)} · ${esc(m.nama)}</option>`).join('')}</select>${boleh.length || (h.mk && h.mk._baru) ? '' : `<div class="small" style="color:#b45309;margin-top:6px">Belum ada MK yang dapat dipilih. Prodi perlu menyiapkan MK (Excel Kurikulum 2023 atau menu Penyusunan) dan menugaskan dosen pada MK ini; setelah itu unggah ulang RPS-nya.</div>`}</div>
       <div class="small" style="margin:6px 0">${o.cpl.length} CPL · ${o.cpmk.length} CPMK · ${o.sub.length} Sub-CPMK · ${o.minggu.length + o.ujian.length} pertemuan ${sem ? '· ' + (sem.rps.pertemuan.reduce((a, p) => a + (+p.bobot || 0), 0)) + '% bobot' : ''}${ada ? `<br><span class="st near">MK ini sudah punya ${ada} CPMK. Menyimpan akan menggantikan ${can('susun', h.mk) ? 'CPMK, ' : ''}Sub-CPMK dan RPS yang ada.</span>` : ''}</div>`}
       ${(o.kepercayaan || []).length ? `<div class="filters" style="margin:4px 0">${o.kepercayaan.map(k => `<span class="st ${k.tingkat === 'yakin' ? 'ok' : k.tingkat === 'ragu' ? 'near' : 'bad'}" title="${esc(k.ket || '')}">${esc(k.bagian)}: ${k.tingkat === 'yakin' ? 'terbaca' : k.tingkat === 'ragu' ? 'periksa' : 'tidak terbaca'}</span>`).join(' ')}</div>` : ''}
       ${o.tabel ? `<details ${(o.kepercayaan || []).some(k => k.tingkat !== 'yakin') ? 'open' : ''}><summary class="small">Pemetaan kolom tabel pertemuan (koreksi bila ada yang salah)</summary><div class="tbl-wrap" style="max-height:30vh"><table class="tbl"><thead><tr>${o.tabel.kepala.map((k, c) => `<th><select class="inp" data-peta="${c}">${Object.entries(BIDANG).map(([f, t]) => { const v = f === 'abaikan' ? '' : f; return `<option value="${v}" ${(o.peta[c] || '') === v ? 'selected' : ''}>${esc(t)}</option>`; }).join('')}</select><div class="small muted" style="white-space:normal">${esc(k || '(tanpa judul)')}</div></th>`).join('')}</tr></thead><tbody>${o.tabel.contoh.map(r => `<tr>${r.map(c => `<td class="small" style="white-space:normal">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>` : ''}
@@ -188,7 +200,7 @@ function tinjau(hasil, draw) {
     <div id="tj">${hasil.map(kartu).join('')}</div>
     <div class="drawer-act"><div class="sp"></div><button class="btn ghost" data-close>Batal</button><button class="btn pri" id="tj-ok">${icon('check')} Simpan yang dicentang</button></div>`, (dr) => {
     dr.querySelectorAll('[data-peta]').forEach(sel => sel.onchange = () => { const k = +sel.closest('[data-k]').dataset.k, o = hasil[k].o, c = sel.dataset.peta; if (sel.value === 'm') Object.keys(o.peta).forEach(x => { if (o.peta[x] === 'm') o.peta[x] = ''; }); o.peta[c] = sel.value; terapkanPeta(o); tinjau(hasil, draw); });
-    dr.querySelectorAll('[data-mk]').forEach(sel => sel.onchange = () => { const k = +sel.closest('[data-k]').dataset.k, m = S.mk.find(x => x.id === sel.value); hasil[k].mk = m || null; hasil[k].cara = m ? 'pilihan manual' : ''; dr.querySelector('#tj').innerHTML = hasil.map(kartu).join(''); dr.querySelectorAll('[data-mk]').forEach(s2 => s2.onchange = sel.onchange); });
+    dr.querySelectorAll('[data-mk]').forEach(sel => sel.onchange = () => { const k = +sel.closest('[data-k]').dataset.k, m = sel.value === '__baru__' ? mkBaruDariRps(hasil[k].o, hasil[k].prodi) : S.mk.find(x => x.id === sel.value); hasil[k].mk = m || null; hasil[k].cara = m ? (m._baru ? 'MK baru usulan dari RPS' : 'pilihan manual') : ''; dr.querySelector('#tj').innerHTML = hasil.map(kartu).join(''); dr.querySelectorAll('[data-mk]').forEach(s2 => s2.onchange = sel.onchange); });
     dr.querySelector('#tj-ok').onclick = async () => {
       let n = 0;
       for (const [i, h] of hasil.entries()) {
@@ -196,12 +208,16 @@ function tinjau(hasil, draw) {
         const s = h.sem, mk = h.mk;
         if (!s.rps.pertemuan || !s.rps.pertemuan.length) continue;
         if (!bolehIsi(mk) && !s.cpmk.length) continue;
+        if (mk._baru) {
+          const baru = { ...mk }; delete baru._baru; await save('mk', baru, `MK usulan dari RPS: ${baru.nama} (${baru.prodi})`);
+          if (ctx.role === 'dosen' && ctx.dosen) await save('tugas', { id: uid('T-' + baru.id), mk: baru.id, prodi: baru.prodi, dosen: ctx.dosen, kelas: 1, porsiT: 1, porsiP: 1, sksT: baru.T, sksP: baru.P, koordinator: false, usulanDosen: true }, `Penugasan otomatis dosen pengunggah RPS: ${baru.nama}`);
+        }
         if (S.rps.find(r => r.mk === mk.id && r.status === 'disahkan') && ctx.role === 'dosen') continue;
         if (bolehIsi(mk) && s.cpmk.length && o_baru(h)) for (const c of S.cpmk.filter(x => x.mk === mk.id)) await remove('cpmk', c.id);
         if (s.sub.length) for (const c of S.sub.filter(x => x.mk === mk.id)) await remove('sub', c.id);
         if (!can('susun', mk) && bolehIsi(mk)) { s.cpmk.forEach(c => { c.dosenIsi = true; }); s.sub.forEach(x => { x.dosenIsi = true; }); }
         if (bolehIsi(mk) && s.cpmk.length && o_baru(h)) await saveMany('cpmk', s.cpmk);
-        const cp0 = s.cpmk[0] || S.cpmk.find(c => c.mk === mk.id); if (!cp0) { continue; }
+        const cp0 = s.cpmk[0] || S.cpmk.find(c => c.mk === mk.id); if (!cp0) { if (mk.usulanDosen) { await save('rps', s.rps); n++; } continue; }
         s.sub.forEach(x => { if (!x.cpmk) x.cpmk = cp0.id; });
         await saveMany('sub', s.sub); await save('rps', s.rps);
         if (can('susun', mk) && s.cplIds.length) { mk.cpl = Array.from(new Set([...(mk.cpl || []), ...s.cplIds])); await save('mk', mk); }

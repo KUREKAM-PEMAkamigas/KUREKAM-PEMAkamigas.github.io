@@ -669,7 +669,7 @@ export function kelengkapanCpl(S, pid) {
     lengkap: cpl.length >= (+mn.total || 0) && ranah.every(x => !x.kurang) };
 }
 /** MK akademik yang belum dibebani CPL: CPMK, Sub-CPMK, dan RPS belum boleh diisi. */
-export const mkTanpaCpl = (m) => !!m && !/magang|tugas akhir/i.test(m.kel || '') && !(m.cpl || []).length;
+export const mkTanpaCpl = (m) => !!m && !m.usulanDosen && !/magang|tugas akhir/i.test(m.kel || '') && !(m.cpl || []).length;
 export const PESAN_KUNCI_CPL = 'Mata kuliah ini belum dibebani CPL oleh prodi, sehingga CPMK, Sub-CPMK, dan RPS belum dapat diisi. Prodi menetapkan CPL pada mata kuliah ini di menu Mata Kuliah & SKS (kolom CPL), lalu pengisian dapat dilanjutkan.';
 
 /* ---------- CPMK tingkat prodi: satu CPMK dapat dipakai banyak MK (lembar 13 sampai 15 Excel OBE) ---------- */
@@ -737,4 +737,4 @@ export const dosenUtamaMk = (S, mkId) => {
 };
 /** RPS MK ini sudah pernah diunggah (dari berkas) oleh seseorang. */
 export const rpsSudahDiunggah = (S, mkId) => S.rps.some(r => r.mk === mkId && r.sumber);
-export const dosenTerkunci = (S, role, dosenId) => role === 'dosen' && !S.tugas.some(t => t.dosen === dosenId && gerbangTerbuka(S, (S.mk.find(m => m.id === t.mk) || {}).prodi));
+export const dosenTerkunci = (S, role, dosenId) => role === 'dosen' && DB.kurikulum !== '2023' && !S.tugas.some(t => t.dosen === dosenId && gerbangTerbuka(S, (S.mk.find(m => m.id === t.mk) || {}).prodi));

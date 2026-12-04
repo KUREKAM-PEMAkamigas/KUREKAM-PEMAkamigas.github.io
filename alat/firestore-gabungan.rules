@@ -113,7 +113,7 @@ service cloud.firestore {
     // Aturan Firestore bersifat ATAU, jadi aturan umum ini tidak mencakup koleksi sensitif di atas.
     function koleksiData(k) {
       return k in ['kur_prodi', 'kur_dosen', 'kur_pl', 'kur_cpl', 'kur_pi', 'kur_capaian', 'kur_tl', 'kur_capstone', 'kur_lulusan', 'kur_ab', 'kur_real',
-        'kur_bok', 'kur_bk', 'kur_mk', 'kur_cpmk', 'kur_sub', 'kur_rps', 'kur_tugas', 'kur_revisi', 'kur_lama', 'kur_ajar', 'kur_jadwal', 'kur_riset', 'kur_log', 'kur_settings',
+        'kur_bok', 'kur_bk', 'kur_mk', 'kur_cpmk', 'kur_sub', 'kur_rps', 'kur_tugas', 'kur_revisi', 'kur_lama', 'kur_ajar', 'kur_jadwal', 'kur_riset', 'kur_log', 'kur_settings', 'kur_aktivitas',
         'kur23_pl', 'kur23_cpl', 'kur23_pi', 'kur23_capaian', 'kur23_tl', 'kur23_capstone', 'kur23_lulusan', 'kur23_ab', 'kur23_real',
         'kur23_bok', 'kur23_bk', 'kur23_mk', 'kur23_cpmk', 'kur23_sub', 'kur23_rps', 'kur23_tugas', 'kur23_revisi', 'kur23_lama', 'kur23_ajar', 'kur23_jadwal', 'kur23_settings'];
     }

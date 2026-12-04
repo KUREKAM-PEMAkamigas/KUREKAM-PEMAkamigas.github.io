@@ -578,6 +578,7 @@ body.side-open #sideBg { opacity: 1; pointer-events: auto; }
   body.cetak-sel > *:not(#cetakLayer) { display: none !important; }
   body.cetak-sel #cetakLayer { display: block; }
   #cetakLayer .tbl-wrap { overflow: visible; max-height: none; }
+  #cetakLayer .report { max-width: none; margin: 0; }
 }
 
 /* Grafik lebar (alur prasyarat, jaringan CPL) bisa digeser di layar sempit */

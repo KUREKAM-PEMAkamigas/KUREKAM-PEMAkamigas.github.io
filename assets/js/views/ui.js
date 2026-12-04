@@ -185,3 +185,14 @@ export function loadXLSX() {
   if (!xlsxP) xlsxP = muat('assets/vendor/xlsx.full.min.js').catch(() => muat('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js')).catch(e => { xlsxP = null; throw e; });
   return xlsxP;
 }
+
+// Cetak hanya satu dokumen (misalnya RPS, SAP, ACP) tanpa isi halaman di belakangnya.
+export function cetakArea(el) {
+  if (!el) return;
+  const lap = document.createElement('div'); lap.id = 'cetakLayer';
+  const salin = el.cloneNode(true); salin.removeAttribute('id'); lap.appendChild(salin);
+  document.body.appendChild(lap); document.body.classList.add('cetak-sel');
+  const off = () => { document.body.classList.remove('cetak-sel'); lap.remove(); window.removeEventListener('afterprint', off); };
+  window.addEventListener('afterprint', off);
+  window.print(); setTimeout(off, 1500);
+}

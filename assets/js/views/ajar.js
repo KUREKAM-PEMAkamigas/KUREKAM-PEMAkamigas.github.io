@@ -18,7 +18,7 @@ import { detect, badge, ANJURAN_SMT, selisihRentang, kkoSemester } from '../bloo
 import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf, rpsLengkap, sapLengkap, durasi } from '../rules.js';
 import { TEKNIK, RUBRIK, teknikDari, kriteriaTeknik } from '../rubrik.js';
 import { pecahBahan, gabungBahan, pecahPustaka, gabungUtama, gabungPend, opsiPustaka, pecahMateri, gabungMateri, pecahBaris, pecahIndikator, pecahMetode, METODE_DEF, daringDef, tatapDef, jamDefault, kenaliSyarat } from '../rpsisi.js';
-import { unduh, tanya, head, formDrawer, ro, prodiName, short, statusTag, stTag, bar, pctColor, opts } from './ui.js';
+import { cetakArea, unduh, tanya, head, formDrawer, ro, prodiName, short, statusTag, stTag, bar, pctColor, opts } from './ui.js';
 import { rapikanEntri, normRiset, opsiRiset, riset, ringkasIntegrasi, teksRiset, jenisInteg, kecocokan, labelRiset, BENTUK } from '../riset.js';
 
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel);
@@ -269,15 +269,17 @@ export function rpsView(el) {
 }
 
 function cetakDok(judul, badan, buatWord, nama) {
-  openDrawer(`<div class="no-print filters"><button class="btn pri" onclick="window.print()">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="rep-doc">${icon('download')} Unduh Word</button><button class="btn ghost" data-close>Tutup</button></div>
+  openDrawer(`<div class="no-print filters"><button class="btn pri" id="rep-cetak">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="rep-doc">${icon('download')} Unduh Word</button><button class="btn ghost" data-close>Tutup</button></div>
   <div class="report rps-doc" id="rep" title="${esc(judul)}">${badan}</div>`, (dr) => {
+    dr.querySelector('#rep-cetak').onclick = () => cetakArea(dr.querySelector('#rep'));
     dr.querySelector('#rep-doc').onclick = async () => { try { unduh(await buatWord(), nama); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
   }, true);
 }
 
 function cetakRps(m, r) {
-  openDrawer(`<div class="no-print filters"><button class="btn pri" onclick="window.print()">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="rep-doc">${icon('download')} Unduh Word (format templat)</button><button class="btn ghost" data-close>Tutup</button></div>
+  openDrawer(`<div class="no-print filters"><button class="btn pri" id="rep-cetak">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="rep-doc">${icon('download')} Unduh Word (format templat)</button><button class="btn ghost" data-close>Tutup</button></div>
   <div class="report rps-doc" id="rep">${badanRps(m, r, true)}</div>`, (dr) => {
+    dr.querySelector('#rep-cetak').onclick = () => cetakArea(dr.querySelector('#rep'));
     dr.querySelector('#rep-doc').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m)); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
   }, true);
   void closeDrawer;

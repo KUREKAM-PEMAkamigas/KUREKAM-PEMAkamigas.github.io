@@ -196,3 +196,10 @@ export function cetakArea(el) {
   window.addEventListener('afterprint', off);
   window.print(); setTimeout(off, 1500);
 }
+
+/** Kerangka tampilan kosong: judul, langkah singkat, dan tabel berjudul kolom tanpa isi, agar pengguna melihat bentuk datanya sebelum ada isi. */
+export function kerangkaKosong(judul, kolom, langkah, baris = 3) {
+  return `<div class="card"><div class="muted small" style="margin-bottom:4px"><b>${judul}</b> · belum ada data</div>
+    <div class="small" style="line-height:1.6;margin-bottom:8px">${langkah}</div>
+    <div class="tbl-wrap" style="opacity:.85"><table class="tbl"><thead><tr>${kolom.map(k => `<th>${k}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: baris }, (_, i) => `<tr class="muted"><td>${i + 1}</td><td colspan="${Math.max(1, kolom.length - 1)}">belum ada data</td></tr>`).join('')}</tbody></table></div></div>`;
+}

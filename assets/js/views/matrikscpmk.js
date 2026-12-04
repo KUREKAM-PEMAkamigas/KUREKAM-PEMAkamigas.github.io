@@ -65,7 +65,7 @@ export function cpmkMatriksView(el) {
     <div class="filters"><span class="st ${tanpa.length ? 'bad' : 'ok'}">${tanpa.length ? `${tanpa.length} CPL belum punya CPMK: ${tanpa.map(c => c.kode).join(', ')}` : 'Semua CPL sudah punya CPMK'}</span><span class="st na">${grup.length} CPMK</span></div>
     <p class="note">Urutan kerja: (1) CPL, (2) matriks CPL dan mata kuliah di menu Mata Kuliah &amp; SKS, (3) CPMK diturunkan dari CPL di halaman ini dan dipetakan ke mata kuliah (satu CPMK boleh dipakai banyak mata kuliah), (4) dosen memilih CPMK yang sesuai, menyusun Sub-CPMK, indikator, dan RPS, (5) kaprodi dan SPM memvalidasi. Kode CPMK mengikuti urutan CPL: dimulai dari Sikap sampai Keterampilan khusus.</p></div>
     ${kartuUsulan}
-    ${cpl.map(bagian).join('') || '<div class="card empty">Belum ada CPL. Susun CPL di menu Capaian Pembelajaran Lulusan.</div>'}`;
+    ${cpl.map(bagian).join('') || `<div class="card"><div class="empty">Belum ada CPL. Susun CPL di menu Capaian Pembelajaran Lulusan, atau unggah Excel kurikulum prodi.</div><div class="tbl-wrap" style="opacity:.85"><table class="tbl"><thead><tr><th>CPL</th><th>CPMK prodi</th><th>Rumusan</th><th>MK pengampu</th><th>Sub-CPMK</th></tr></thead><tbody><tr class="muted"><td colspan="5">belum ada data</td></tr></tbody></table></div></div>`}`;
   if (ed) {
     const cp = (id) => S.cpmk.find(x => x.id === id);
     el.querySelectorAll('[data-us-ok]').forEach(b => b.onclick = async () => { const c = cp(b.dataset.usOk), n = { ...c }; delete n.dosenIsi; await save('cpmk', n, `Setujui usulan CPMK dosen ${c.kode}`); for (const x of S.sub.filter(x => x.cpmk === c.id && x.dosenIsi)) { const y = { ...x }; delete y.dosenIsi; await save('sub', y); } toast('Usulan disetujui.'); rerender(); });

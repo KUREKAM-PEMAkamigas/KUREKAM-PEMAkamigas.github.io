@@ -70,7 +70,7 @@ function kartuDosen(J) {
   const sa = dosenRps(S, '').find(d => d.id === ctx.dosen);
   const t3 = jadwalTanggal(S).find(t => t.id === 't3') || { awal: '', akhir: '' }, pr = sa ? { done: sa.ok, pct: sa.target ? Math.min(100, sa.terisi / sa.target * 100) : 100 } : null, st = statusTahap(t3, pr, hariIni());
   const mk = S.tugas.filter(t => t.dosen === ctx.dosen).map(t => S.mk.find(m => m.id === t.mk)).filter(m => m && !/magang|tugas akhir/i.test(m.kel));
-  if (!ctx.dosen || !sa) return `<div class="card" style="margin-top:14px">${head('Tugas saya', '', 'user', '#0ea5e9')}<div class="empty">Belum ada mata kuliah yang ditugaskan kepada Anda. Hubungi Prodi.</div></div>`;
+  if (!ctx.dosen || !sa) return `<div class="card" style="margin-top:14px">${head('Tugas saya', '', 'user', '#0ea5e9')}<div class="empty">Belum ada mata kuliah yang ditugaskan kepada Anda. Hubungi Prodi.</div><div class="tbl-wrap" style="opacity:.85"><table class="tbl"><thead><tr><th>Mata kuliah</th><th>Prodi</th><th>Smt</th><th>SKS</th><th>Status RPS</th></tr></thead><tbody><tr class="muted"><td colspan="5">belum ada data</td></tr></tbody></table></div></div>`;
   return `<div class="card" style="margin-top:14px">${head('Tugas saya', 'Isi RPS mata kuliah yang Anda ampu', 'user', '#0ea5e9', stTag(st.k, st.t))}
     <div class="grid g3 mini"><div><small>Target minimal</small><b>${sa.target} RPS</b></div><div><small>Sudah terisi (minimal ${J.rpsLengkap}%)</small><b>${sa.terisi}</b></div><div><small>Tenggat</small><b>${t3.akhir ? fmtTgl(t3.akhir) : 'belum ditetapkan'}</b></div></div>
     <div style="margin:10px 0">${bar(pr.pct, pctColor(pr.pct))}</div>

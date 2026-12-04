@@ -4,7 +4,7 @@ import { prodiBerjalan } from '../rules.js';
 import { S, ctx, can, save, saveMany, rerender, esc, icon, toast, uid } from '../app.js';
 import { DB } from '../db.js';
 import { fmt, byProdi, capaianCpl } from '../rules.js';
-import { head, ro, kpi, animateCounts, stTag, tanya, unduh, loadXLSX, short, bar } from './ui.js';
+import { kerangkaKosong, head, ro, kpi, animateCounts, stTag, tanya, unduh, loadXLSX, short, bar } from './ui.js';
 import { BUKTI, ST_PERT, periodeNow, periodeLabel, periodeDaftar, angkatanLazim, idReal, kriteria, persen, kelengkapan, rekapProdi } from '../realisasilogic.js';
 
 let tab = 'isi', sel = null, per = periodeNow(), fSmt = '', perAwal = false;
@@ -71,7 +71,7 @@ function tIsi(el, pid, p) {
   kiri.querySelector('#l-smt').onchange = (e) => { fSmt = e.target.value; rerender(); };
   kiri.querySelectorAll('.mkrow').forEach(r => r.onclick = () => { sel = r.dataset.id; rerender(); });
   const m = S.mk.find(x => x.id === sel), R = el.querySelector('#rl-r');
-  if (!m) { R.innerHTML = '<div class="card empty">Pilih mata kuliah.</div>'; return; }
+  if (!m) { R.innerHTML = S.mk.length ? '<div class="card empty">Pilih mata kuliah.</div>' : kerangkaKosong('Realisasi pembelajaran', ['Pertemuan', 'Sub-CPMK', 'Rencana', 'Realisasi', 'Materi terlaksana', 'Kendala dan tindak lanjut'], 'Belum ada mata kuliah pada kurikulum ini. Prodi menyiapkan MK (Excel Kurikulum 2023 atau menu Penyusunan) dan menugaskan dosen; di Kurikulum 2023 dosen juga dapat langsung <b>Unggah RPS (Word)</b> di menu RPS &amp; SAP.'); return; }
   form(R, m, pid);
 }
 

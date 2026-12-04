@@ -3,7 +3,7 @@
 import { S, ctx, can, esc, icon, toast } from '../app.js';
 import { DB } from '../db.js';
 import { param } from '../rules.js';
-import { head, stTag } from './ui.js';
+import { kerangkaKosong, head, stTag } from './ui.js';
 import { hitungSub, komponenSub } from '../evalsub.js';
 import { statusCapaian } from '../nilaicpl.js';
 
@@ -21,7 +21,7 @@ export default function evalSubView(el) {
   const isi = el.querySelector('#es-isi');
   const sel = el.querySelector('#es-mk'); if (sel) sel.onchange = () => { st.mk = sel.value; st.smt = ''; tampil(); };
   async function tampil() {
-    if (!st.mk) { isi.innerHTML = '<div class="empty small">Pilih mata kuliah.</div>'; return; }
+    if (!st.mk) { isi.innerHTML = S.mk.length ? '<div class="empty small">Pilih mata kuliah.</div>' : kerangkaKosong('Evaluasi per Sub-CPMK', ['Pertemuan', 'Sub-CPMK', 'CPMK', 'Rata-rata', 'Mencapai ambang', 'Penilaian'], 'Belum ada mata kuliah pada kurikulum ini. Prodi menyiapkan MK (Excel Kurikulum 2023 atau menu Penyusunan) dan menugaskan dosen; di Kurikulum 2023 dosen juga dapat langsung <b>Unggah RPS (Word)</b> di menu RPS &amp; SAP.'); return; }
     isi.innerHTML = '<div class="empty small"><span class="spin"></span> Membaca nilai tersimpan…</div>';
     let docs = []; try { docs = (await DB.dok.daftar('nilai')).filter(d => d.mk === st.mk); } catch (e) { isi.innerHTML = `<div class="ribbon bad">${icon('alert')} Nilai tidak terbaca: ${esc(e.message || e)}</div>`; return; }
     if (!docs.length) { isi.innerHTML = '<div class="empty small">Belum ada nilai tersimpan untuk mata kuliah ini. Simpan dulu lewat menu Nilai per Mata Kuliah.</div>'; return; }

@@ -61,7 +61,7 @@ export function periksaRps(m, r) {
   const cp = S.cpmk.filter(c => c.mk === m.id), subs = S.sub.filter(s => s.mk === m.id), hint = prakOf(m) ? 'P' : 'C';
   const peng = S.tugas.filter(t => t.mk === m.id);
   add(peng.length ? 'ok' : 'near', 'Dosen pengampu', peng.length ? `${peng.length} penugasan` : 'Belum ada penugasan dosen', 'Prodi menugaskan dosen di menu Penugasan dan Beban Dosen.', AC.rps, H('#beban', 'Menu Penugasan'));
-  add((m.cpl || []).length ? 'ok' : 'bad', 'CPL yang dibebankan', (m.cpl || []).length ? `${m.cpl.length} CPL` : 'Mata kuliah belum dibebani CPL', 'CPL ditetapkan Prodi di menu Mata Kuliah atau Matriks Keterlacakan.', AC.obe, H('#mk', 'Menu Mata Kuliah'));
+  add((m.cpl || []).length ? 'ok' : m.usulanDosen ? 'near' : 'bad', 'CPL yang dibebankan', (m.cpl || []).length ? `${m.cpl.length} CPL` : m.usulanDosen ? 'MK usulan dari unggahan, CPL menunggu prodi' : 'Mata kuliah belum dibebani CPL', 'CPL ditetapkan Prodi di menu Mata Kuliah atau Matriks Keterlacakan.', AC.obe, H('#mk', 'Menu Mata Kuliah'));
   /* CPMK */
   if (!cp.length) add('bad', 'CPMK', 'Belum ada CPMK', 'CPMK dirumuskan Prodi. Asisten dapat membuat usulan dari CPL dan tingkat semester.', AC.obe, H('#cpmk', 'Menu CPMK'));
   else {

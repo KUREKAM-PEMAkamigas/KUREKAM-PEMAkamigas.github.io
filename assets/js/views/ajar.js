@@ -5,6 +5,7 @@ import { APP } from '../config.js';
 import { DB } from '../db.js';
 import { unduhTemplat2023 } from '../templat2023.js';
 import { tombolUnggahRps } from '../rpsimpor.js';
+import { kosongkanRps } from '../kosongkan.js';
 import { templatDokMk, templatDokKosong, imporDokMk, mkBolehDok } from '../dokmkexcel.js';
 import { badanRps, berkasDocxRps, namaBerkasRps } from '../rpsdok.js';
 import { badanSap, berkasDocxSap, namaBerkasSap } from '../sapdok.js';
@@ -181,7 +182,7 @@ export function rpsView(el) {
       ${kartuVerif(m)}
       <div class="filters" style="margin-top:12px">
         ${ed ? `<button class="btn sm" id="ed-info">${icon('edit')} Jam tugas</button>` : ''}
-        <button class="btn sm vio" id="asis">${icon('spark')} Asisten RPS${(() => { const k = periksaRps(m, r).filter(c => c.k !== 'ok').length; return k ? ` · ${k} saran` : ''; })()}</button>
+        <button class="btn sm vio" id="asis">${icon('spark')} Asisten RPS${(() => { const k = periksaRps(m, r).filter(c => c.k !== 'ok').length; return k ? ` · ${k} saran` : ''; })()}</button>${ed && r && (r.status === 'draf' || !r.status || ctx.role !== 'dosen') && r.status !== 'disahkan' ? `<button class="btn sm danger" id="kos-rps" title="Kembalikan RPS ini ke kerangka kosong agar dapat diunggah atau diisi dari awal (titik pulih dibuat lebih dulu)">${icon('trash')} Kosongkan RPS</button>` : ''}
         <button class="btn sm vio" id="gen-dok">${icon('spark')} Generator SAP & ACP${(r.sapStatus === 'disahkan' ? '' : ' · SAP ' + (r.sapStatus || 'draf')) + (r.acpStatus === 'disahkan' ? '' : ' · ACP ' + (r.acpStatus || 'draf'))}</button>
         <button class="btn sm" id="print">${icon('download')} Unduh RPS</button>
         <button class="btn sm" id="print-sap">${icon('download')} Unduh SAP</button>
@@ -276,6 +277,7 @@ export function rpsView(el) {
     q('#print-acp').onclick = () => cetakDok('Analisis Capaian Pembelajaran (ACP)', badanAcp(m, r, true), () => berkasDocxAcp(m, r), namaBerkasAcp(m));
     q('#unduh-paket').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxSap(m, r), namaBerkasSap(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxAcp(m, r), namaBerkasAcp(m)); toast('Tiga berkas Word diunduh: RPS, SAP, dan ACP.'); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
     q('#asis').onclick = () => bukaAsistenRps(m, draw, blankRps);
+    const kr = q('#kos-rps'); if (kr) kr.onclick = async () => { const t = await kosongkanRps(m); if (t) toast(t); rerender(); };
     q('#gen-dok').onclick = () => bukaGeneratorDok(m, draw);
   };
   tombolUnggahRps(el, draw); tombolExcelDok(el.querySelector('#rps-unggah'));

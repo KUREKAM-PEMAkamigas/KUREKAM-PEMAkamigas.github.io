@@ -7,9 +7,10 @@ import { KELOMPOK } from './config.js';
 import { kodeBaruMk, awalPraktik } from './kode.js';
 import { detect, alasanOk } from './bloom.js';
 import { tanpaGerbang } from './gerbang.js';
-import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan } from './impor.js';
+import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan, saringLengkapi } from './impor.js';
 import { urutkanCpmk } from './views/matrikscpmk.js';
 import { nz, norm, spasi, pecah, bukaBuku, kolom, hapusContoh, tulisBuku } from './bokexcel.js';
+import { sinkronUsulanProdi } from './sinkronusulan.js';
 
 const khusus = (kel) => /magang|tugas akhir/i.test(kel || '');
 const kodeMkDari = (mk, t) => mk.find(m => norm(m.kode) === norm(t) || norm(m.nama) === norm(t));
@@ -82,6 +83,7 @@ export async function imporMk(file, pid) {
   if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'mata kuliah', baru: baru.map(d => `${d.nama} (semester ${d.smt})`), ubah: ubah.map(d => ({ label: `${d.kode} ${d.nama}`, detail: bedaRingkas(mk.find(x => x.id === d.id), d) })), tetap, lewat, catatan: (kunciN ? [`${kunciN} MK terkunci tidak diubah karena hanya admin yang boleh`] : []).concat(kodeAsing), boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatMk(pid, awalCadangan()); await hp.jalan(pid); }
+  if (mode === 'lengkapi') saringLengkapi(ubah, d => mk.find(x => x.id === d.id));
   const semua = [...ubah, ...baru]; if (semua.length) await saveMany('mk', semua, `Impor Excel: ${baru.length} MK baru, ${ubah.length} diperbarui (${pid})`);
   toast(`MK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hp.boleh.length} dihapus` : ''}.`); rerender();
 }
@@ -140,8 +142,10 @@ export async function imporCpmk(file, pid) {
   if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'CPMK', baru, ubah: ubah.map(k => ({ label: k, detail: 'rumusan atau pemuatan MK berubah' })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpmk(pid, awalCadangan()); await hp.jalan(); }
+  if (mode === 'lengkapi') saringLengkapi(ganti, d => S.cpmk.find(x => x.id === d.id));
   if (ganti.length) await saveMany('cpmk', ganti, `Impor Excel: ubah rumusan CPMK (${pid})`);
   if (buat.length) await saveMany('cpmk', buat, `Impor Excel: ${buat.length} pemuatan CPMK (${pid})`);
   await urutkanCpmk(pid);
-  toast(`CPMK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hp.boleh.length} dihapus` : ''}.`); rerender();
+  const sinkU = await sinkronUsulanProdi(pid);
+  toast(`CPMK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hp.boleh.length} dihapus` : ''}.${sinkU ? ' ' + sinkU : ''}`); rerender();
 }

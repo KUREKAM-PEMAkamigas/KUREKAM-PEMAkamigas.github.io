@@ -7,6 +7,8 @@ import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk, rpsSudahDiunggah 
 import { asesmenBersih } from './rubrik.js';
 import { pecahPustaka, gabungUtama, gabungPend, pecahBahan, gabungBahan } from './rpsisi.js';
 import { bacaRpsLama, terapkanPeta, BIDANG } from './rpslama.js';
+import { kosong } from './impor.js';
+import { titikOtomatis } from './pulih.js';
 
 const norm = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const rapi = (s) => String(s == null ? '' : s).replace(/ /g, ' ').replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, '\n').trim();
@@ -222,12 +224,17 @@ function tinjau(hasil, draw) {
       ${sem ? `<details><summary class="small">Lihat hasil bacaan</summary><div class="small" style="margin-top:6px"><b>Deskripsi:</b> ${esc((o.deskripsi || '').slice(0, 260))}…<br>${o.cpmk.map(c => `<b>${esc(c.kode)}</b> ${esc(c.teks)}`).join('<br>')}<br>${o.sub.map(s => `<b>${esc(s.kode)}</b> ${esc(s.teks)}`).join('<br>')}<br><b>Pertemuan:</b> ${sem.rps.pertemuan.map(p => `${p.m}${p.ujian ? ' ' + p.ujian : ''}: ${esc(String(p.materi || '').replace(/^Materi Inti[^\n]*\n?/i, '').replace(/\s*\n\s*/g, ' ').slice(0, 60))}`).join(' · ')}</div></details>` : ''}</div>`;
   };
   openDrawer(`<div class="card-h"><span class="ico-badge" style="--c:#10b981">${icon('upload')}</span><div><h3>Tinjau RPS yang dibaca</h3><div class="sub">${hasil.length} berkas. Periksa kecocokan MK dan peringatan, lalu simpan sebagai draf. Revisi lanjutan lewat menu CPMK & Sub-CPMK dan RPS.</div></div><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
+    <div class="card" style="margin-bottom:12px;padding:10px"><div class="small"><b>Cara simpan bila MK sudah punya RPS</b> (pertemuan dicocokkan menurut nomor, tidak ada data ganda):
+      <label style="display:block;margin:4px 0"><input type="radio" name="tj-mode" value="lengkapi"> <b>Isi yang kosong saja</b>: hanya bagian RPS yang masih kosong di aplikasi yang diisi dari Word.</label>
+      <label style="display:block;margin:4px 0"><input type="radio" name="tj-mode" value="tambah" checked> <b>Perbarui</b>: bagian yang terbaca dari Word menggantikan isian aplikasi; bagian yang tidak terbaca dibiarkan.</label>
+      <label style="display:block;margin:4px 0"><input type="radio" name="tj-mode" value="timpa"> <b>Timpa semua</b>: RPS dibuat sama persis dengan Word; isian aplikasi yang tidak ada di Word hilang. Titik pulih dibuat lebih dulu.</label></div></div>
     <div id="tj">${hasil.map(kartu).join('')}</div>
     <div class="drawer-act"><div class="sp"></div><button class="btn ghost" data-close>Batal</button><button class="btn pri" id="tj-ok">${icon('check')} Simpan yang dicentang</button></div>`, (dr) => {
     dr.querySelectorAll('[data-peta]').forEach(sel => sel.onchange = () => { const k = +sel.closest('[data-k]').dataset.k, o = hasil[k].o, c = sel.dataset.peta; if (sel.value === 'm') Object.keys(o.peta).forEach(x => { if (o.peta[x] === 'm') o.peta[x] = ''; }); o.peta[c] = sel.value; terapkanPeta(o); tinjau(hasil, draw); });
     dr.querySelectorAll('[data-mk]').forEach(sel => sel.onchange = () => { const k = +sel.closest('[data-k]').dataset.k, m = sel.value === '__baru__' ? mkBaruDariRps(hasil[k].o, hasil[k].prodi) : S.mk.find(x => x.id === sel.value); hasil[k].mk = m || null; hasil[k].cara = m ? (m._baru ? 'MK baru usulan dari RPS' : 'pilihan manual') : ''; dr.querySelector('#tj').innerHTML = hasil.map(kartu).join(''); dr.querySelectorAll('[data-mk]').forEach(s2 => s2.onchange = sel.onchange); });
     dr.querySelector('#tj-ok').onclick = async () => {
-      let n = 0;
+      let n = 0; const modeS = (dr.querySelector('input[name=tj-mode]:checked') || {}).value || 'tambah';
+      if (modeS === 'timpa' && hasil.some(h => h.mk && S.rps.some(r => r.mk === h.mk.id))) await titikOtomatis('Sebelum unggah RPS Word (Timpa semua)');
       for (const [i, h] of hasil.entries()) {
         const kt = dr.querySelector(`[data-k="${i}"]`); if (!kt || !kt.querySelector('[data-pakai]').checked || !h.mk || !h.sem) continue;
         const s = h.sem, mk = h.mk;
@@ -238,6 +245,9 @@ function tinjau(hasil, draw) {
           if (ctx.role === 'dosen' && ctx.dosen) await save('tugas', { id: uid('T-' + baru.id), mk: baru.id, prodi: baru.prodi, dosen: ctx.dosen, kelas: 1, porsiT: 1, porsiP: 1, sksT: baru.T, sksP: baru.P, koordinator: false, usulanDosen: true }, `Penugasan otomatis dosen pengunggah RPS: ${baru.nama}`);
         }
         if (S.rps.find(r => r.mk === mk.id && r.status === 'disahkan') && ctx.role === 'dosen') continue;
+        { const lamaR = S.rps.find(r => r.mk === mk.id); s.rps = gabungRps(lamaR, s.rps, modeS);
+          /* Isi yang kosong saja: CPMK dan Sub-CPMK yang sudah ada tidak diganti */
+          if (modeS === 'lengkapi' && (S.cpmk.some(c => c.mk === mk.id) || S.sub.some(x => x.mk === mk.id))) { const ada = new Set(S.sub.filter(x => x.mk === mk.id).map(x => x.id)); (s.rps.pertemuan || []).forEach(p => { p.sub = (p.sub || []).filter(id => ada.has(id)); }); await save('rps', s.rps); n++; continue; } }
         if (bolehIsi(mk) && s.cpmk.length && o_baru(h)) for (const c of S.cpmk.filter(x => x.mk === mk.id)) await remove('cpmk', c.id);
         if (s.sub.length) for (const c of S.sub.filter(x => x.mk === mk.id)) await remove('sub', c.id);
         if (!can('susun', mk) && bolehIsi(mk)) { s.cpmk.forEach(c => { c.dosenIsi = true; }); s.sub.forEach(x => { x.dosenIsi = true; }); }
@@ -253,6 +263,24 @@ function tinjau(hasil, draw) {
     };
   }, true);
   void prodiTag; void ctx;
+}
+
+/**
+ * Gabungkan RPS hasil baca Word dengan RPS yang ada menurut cara simpan:
+ * 'timpa' = sama persis dengan berkas; 'tambah' (Perbarui) = bagian yang terbaca menggantikan, yang tidak terbaca dibiarkan;
+ * 'lengkapi' (Isi yang kosong saja) = hanya bagian yang masih kosong di aplikasi yang diisi. Pertemuan dicocokkan menurut nomor.
+ */
+export function gabungRps(lama, baru, mode) {
+  if (!lama || mode === 'timpa') return baru;
+  const lk = mode === 'lengkapi', pakai = (v, kini) => !kosong(v) && (!lk || kosong(kini)), r = JSON.parse(JSON.stringify(lama));
+  const tetapKunci = new Set(['id', 'mk', 'prodi', 'pertemuan', 'bahanList', 'status']);
+  Object.keys(baru).forEach(k => { if (tetapKunci.has(k)) return; if (['oleh', 'tgl', 'sumber', 'unggahDosen'].includes(k)) { r[k] = baru[k]; return; } if (pakai(baru[k], lama[k])) { r[k] = baru[k]; if (k === 'bahan') r.bahanList = baru.bahanList || []; } });
+  (baru.pertemuan || []).forEach(pb => {
+    const p = (r.pertemuan || []).find(x => x.m === pb.m); if (!p) { (r.pertemuan = r.pertemuan || []).push(pb); return; }
+    Object.keys(pb).forEach(k => { if (k === 'm' || k === 'ujian') return; if (k === 'sap' && pb.sap) { p.sap = p.sap || {}; Object.keys(pb.sap).forEach(f => { if (pakai(pb.sap[f], p.sap[f])) p.sap[f] = pb.sap[f]; }); return; } if (k === 'bobot' ? (+pb.bobot && (!lk || !(+p.bobot))) : pakai(pb[k], p[k])) p[k] = pb[k]; });
+  });
+  r.status = 'draf';
+  return r;
 }
 
 /* untuk uji otomatis (alat/uji-sinkron.cjs) */

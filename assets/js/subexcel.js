@@ -5,8 +5,9 @@
 import { S, ctx, can, save, saveMany, remove, rerender, toast, uid } from './app.js';
 import { byProdi, kodeBerikut, mkTanpaCpl, rpsOf } from './rules.js';
 import { detect, kkoSemester } from './bloom.js';
-import { pratinjauImpor, awalCadangan } from './impor.js';
+import { pratinjauImpor, awalCadangan, isiKosong } from './impor.js';
 import { nz, norm, spasi, bukaBuku, kolom, hapusContoh, tulisBuku } from './bokexcel.js';
+import { sinkronUsulanProdi } from './sinkronusulan.js';
 import { blankRps } from './views/ajar.js';
 
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel || '');
@@ -123,7 +124,8 @@ export async function imporSub(file, pid) {
   if (!baru.length && !ubah.length && !hapusSub.length && !bagi.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'Sub-CPMK', baru, ubah, tetap, lewat, catatan, boleh: hapusSub.map(s => `${s.kode} (${kMk(s.mk)})`), tahan: [] }); if (!mode) return;
   if (mode === 'ganti') await templatSub(pid, [...mkDisebut], awalCadangan());
-  const simpan = [...rec.values()].filter(x => x.baru || x.ubah).map(x => x.d).concat(bagi.filter(o => !rec.has(o.id)));
+  const lk = mode === 'lengkapi', lamaSub = (d) => S.sub.find(s => s.id === d.id);
+  const simpan = [...rec.values()].filter(x => x.baru || x.ubah).map(x => lk && x.ubah ? isiKosong(lamaSub(x.d), x.d) : x.d).concat(bagi.filter(o => !rec.has(o.id)).map(o => lk ? isiKosong(lamaSub(o), o) : o)).filter(Boolean);
   if (simpan.length) await saveMany('sub', simpan, `Impor Excel Sub-CPMK: ${baru.length} baru, ${ubah.length} diperbarui (${pid})`);
   if (mode === 'ganti') for (const s of hapusSub) await remove('sub', s.id, `Impor Excel (ganti semua): hapus ${s.kode} (${pid})`);
   /* pemetaan ke pertemuan RPS */
@@ -139,10 +141,11 @@ export async function imporSub(file, pid) {
     (rr.pertemuan || []).forEach(p => {
       const sebelum = (p.sub || []).join('|'); let ids = (p.sub || []).filter(id => !hapusId.has(id));
       if (p.ujian) baruMk.forEach(id => { if (!ids.includes(id)) ids.push(id); });
-      else petaMk.forEach(([id, ws]) => { ids = ids.filter(x => x !== id); if (ws.includes(p.m)) ids.push(id); });
+      else if (!(lk && sebelum)) petaMk.forEach(([id, ws]) => { ids = ids.filter(x => x !== id); if (ws.includes(p.m)) ids.push(id); });
       if (ids.join('|') !== sebelum) { p.sub = ids; ubahR = true; }
     });
     if (ubahR) { await save('rps', rr, `Impor Excel Sub-CPMK: pemetaan pertemuan ${m.nama}`); rpsUbah++; }
   }
-  toast(`Sub-CPMK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hapusSub.length} dihapus` : ''}${rpsUbah ? `; RPS diperbarui ${rpsUbah} MK` : ''}${pertKunci.length ? `. Pemetaan pertemuan tidak diubah pada RPS yang sudah diajukan atau disahkan (${pertKunci.slice(0, 4).join(', ')}${pertKunci.length > 4 ? ', …' : ''}); ubah lewat menu RPS & SAP` : ''}.`); rerender();
+  const sinkU = await sinkronUsulanProdi(pid);
+  toast(`Sub-CPMK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}${mode === 'ganti' ? `, ${hapusSub.length} dihapus` : ''}${rpsUbah ? `; RPS diperbarui ${rpsUbah} MK` : ''}${pertKunci.length ? `. Pemetaan pertemuan tidak diubah pada RPS yang sudah diajukan atau disahkan (${pertKunci.slice(0, 4).join(', ')}${pertKunci.length > 4 ? ', …' : ''}); ubah lewat menu RPS & SAP` : ''}.${sinkU ? ' ' + sinkU : ''}`); rerender();
 }

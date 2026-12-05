@@ -11,6 +11,7 @@ import { head, stTag, ro, tanya, loadXLSX } from './ui.js';
 import { imporObeUI } from './induk.js';
 import { unduhTemplat2023 } from '../templat2023.js';
 import { DB } from '../db.js';
+import { kosongkanTahap, bolehKosongkan, alasanTakBoleh } from '../kosongkan.js';
 
 let hasilObe = '';
 
@@ -55,7 +56,7 @@ const fmtTgl = (t) => { try { return new Date(t).toLocaleString('id-ID', { day: 
 export default function imporView(el) {
   const pid = ctx.prodi, p = S.prodi.find(x => x.id === pid), ed = can('susun', { prodi: pid });
   if (!p) { el.innerHTML = '<div class="card empty">Pilih prodi terlebih dahulu.</div>'; return; }
-  const L = langkah(pid);
+  const L = langkah(pid), alasanKos = alasanTakBoleh(pid);
   el.innerHTML = `
   <div class="ribbon info">${icon('info')} <span>Isi kurikulum <b>bertahap sesuai urutan</b>. Tiap tahap punya templat Excel sendiri yang sudah memuat data yang ada, jadi siklusnya: unduh, lengkapi, unggah, periksa pratinjau, simpan. Tahap berikutnya terbuka setelah tahap yang dibutuhkannya terisi. Untuk penyusunan sekaligus dalam satu berkas, pakai <a href="#obe">Tabel OBE</a> (paket multi-lembar). Penugasan dosen ada di <a href="#induk">Data Induk</a>.</span></div>
   <div class="card" style="margin-top:14px">${head('Impor kurikulum lengkap (Excel OBE)', 'Semua lembar sekaligus: profil, CPL, bahan kajian, MK, CPMK, Sub-CPMK, bobot', 'upload', '#f472b6', ed ? '' : ro())}
@@ -70,7 +71,7 @@ export default function imporView(el) {
       return `<tr style="cursor:default"><td><b>${s.no}. ${esc(s.nama)}</b><div class="small muted" style="white-space:normal">${esc(s.ket)}</div>${kunci ? `<div class="small" style="color:#b42335;margin-top:2px">${icon('alert')} ${esc(s.syarat)}</div>` : ''}</td>
         <td>${s.hitung ? stTag('ok', `${s.hitung} ${esc(s.satuan)}`) : stTag('na', 'Belum ada')}</td>
         <td class="small">${lg ? `${esc(fmtTgl(lg.t))}<div class="muted">${esc(String(lg.aksi).split(' · ').slice(3).join(' · '))}</div>` : '<span class="muted">Belum pernah lewat halaman ini</span>'}</td>
-        <td style="white-space:nowrap"><button class="btn sm" data-tpl="${s.id}" ${ed && !adaDok ? '' : 'disabled'}>${icon('download')} Templat</button> <button class="btn sm pri" data-imp="${s.id}" ${ed && !kunci && !adaDok ? '' : 'disabled'}>${icon('upload')} Unggah</button> <a class="btn sm ghost" href="${s.buka}">Buka menu</a></td></tr>`; }).join('')}
+        <td style="white-space:nowrap"><button class="btn sm" data-tpl="${s.id}" ${ed && !adaDok ? '' : 'disabled'}>${icon('download')} Templat</button> <button class="btn sm pri" data-imp="${s.id}" ${ed && !kunci && !adaDok ? '' : 'disabled'}>${icon('upload')} Unggah</button> ${bolehKosongkan(s.id) ? `<button class="btn sm danger" data-kos="${s.id}" ${ed && s.hitung && !alasanKos ? '' : 'disabled'} title="${esc(alasanKos || 'Hapus semua data tahap ini milik prodi agar dapat diunggah dari awal (titik pulih dibuat lebih dulu)')}">${icon('trash')} Kosongkan</button> ` : ''}<a class="btn sm ghost" href="${s.buka}">Buka menu</a></td></tr>`; }).join('')}
     </tbody></table></div>
     <input type="file" id="im-file" accept=".xlsx,.xls" hidden>
   </div>`;
@@ -95,6 +96,7 @@ export default function imporView(el) {
   };
   const fi = el.querySelector('#im-file'); let aktif = null;
   el.querySelectorAll('[data-tpl]').forEach(b => b.onclick = async () => { const s = L.find(x => x.id === b.dataset.tpl); try { await s.tpl(); } catch (e) { console.error(e); toast('Templat gagal dibuat: ' + (e.message || e)); } });
+  el.querySelectorAll('[data-kos]').forEach(b => b.onclick = async () => { try { const t = await kosongkanTahap(b.dataset.kos, pid); if (t) toast(t); } catch (e) { console.error(e); toast('Gagal mengosongkan: ' + (e.message || e)); } rerender(); });
   el.querySelectorAll('[data-imp]').forEach(b => b.onclick = () => { aktif = L.find(x => x.id === b.dataset.imp); fi.value = ''; fi.click(); });
   fi.onchange = async () => {
     const f = fi.files[0]; if (!f || !aktif) return; const s = aktif, sebelum = s.hitung, l0 = ((S.log || [])[0] || {}).id;

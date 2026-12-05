@@ -13,6 +13,7 @@ import { unduhTemplat2023 } from '../templat2023.js';
 import { templatPengguna, imporPengguna } from '../penggunaexcel.js';
 import { cocokkanDosen, bangunTemplatePenugasan } from '../tugasexcel.js';
 import { bokStandarProdi } from '../rules.js';
+import { pertahankanIsianDosen } from '../sinkronusulan.js';
 
 let tab = 'prodi', fH = '', hasil = '';
 const TABS = [['prodi', 'Prodi & kelas'], ['dosen', 'Dosen'], ['param', 'Parameter'], ['impor', 'Impor & ekspor'], ['db', 'Basis data'], ['akun', 'Pengguna & peran'], ['log', 'Log aktivitas']];
@@ -411,16 +412,19 @@ async function imporMatriks(X, wb) {
 export async function imporObeUI(X, wb) {
   const pid = ctx.prodi; if (!pid || !S.prodi.find(x => x.id === pid)) throw new Error('Pilih prodi terlebih dahulu.');
   const h = imporObe(X, wb, pid), r = h.ringkas;
-  if (!(await tanya(`Prodi ${pid} akan diganti dengan isi berkas: ${r.pl} profil, ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, dan ${r.rps} kerangka RPS. PI, penugasan dosen, dan RPS lama prodi ini ikut dihapus. Lanjutkan?`, 'Ganti data'))) return '<b>Impor dibatalkan.</b>';
-  const keep = (arr) => (arr || []).filter(x => x.prodi !== pid);
+  const longgar = DB.kurikulum === '2023';
+  if (!(await tanya(`Prodi ${pid} akan diganti dengan isi berkas: ${r.pl} profil, ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, dan ${r.rps} kerangka RPS. ${longgar ? 'RPS yang sudah diisi dosen dan penugasan dosen DIPERTAHANKAN: dipindah ke MK berkode sama dan Sub-CPMK-nya disesuaikan dengan Sub-CPMK prodi.' : 'PI, penugasan dosen, dan RPS lama prodi ini ikut dihapus.'} Lanjutkan?`, 'Ganti data'))) return '<b>Impor dibatalkan.</b>';
+  const keep = (arr) => (arr || []).filter(x => x.prodi !== pid), milik = (arr) => (arr || []).filter(x => x.prodi === pid);
   const d = {}; Object.keys(S).forEach(k => { d[k] = k === 'settings' ? [{ ...S.settings, demo: S.settings.demo }] : S[k]; });
   ['pl', 'cpl', 'bk', 'mk', 'cpmk', 'sub', 'rps'].forEach(k => { d[k] = keep(S[k]).concat(k === 'rps' ? h.rps : h.data[k]); });
   d.tugas = keep(S.tugas); d.pi = keep(S.pi);
+  /* Kurikulum 2023: kerja dosen tidak hilang saat prodi mengunggah kurikulum yang benar */
+  const ps = longgar ? pertahankanIsianDosen(d, { mk: milik(S.mk), cpmk: milik(S.cpmk), sub: milik(S.sub), rps: milik(S.rps), tugas: milik(S.tugas) }, pid) : null;
   if (!(S.bok || []).some(b => b.prodi === pid)) d.bok = (S.bok || []).concat(bokStandarProdi(pid));
   await titikOtomatis('Sebelum impor Excel OBE ' + pid);
   await replaceData(d);
   await addLog(`Impor Tabel OBE prodi ${pid}: ${r.cpl} CPL, ${r.mk} MK, ${r.cpmk} CPMK`);
-  return `<b>Impor Tabel OBE ${esc(pid)} selesai.</b> ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, ${r.rps} kerangka RPS.<br>${h.laporan.length ? `<b>${h.laporan.length} catatan pada berkas:</b><br>` + h.laporan.slice(0, 15).map(esc).join('<br>') + (h.laporan.length > 15 ? `<br>… dan ${h.laporan.length - 15} lainnya` : '') + '<br>' : ''}Lanjutkan di menu <b>Tabel OBE</b> dan <b>Pemeriksa Kurikulum</b> untuk melihat bagian yang masih perlu dilengkapi.`;
+  return `<b>Impor Tabel OBE ${esc(pid)} selesai.</b> ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, ${r.rps} kerangka RPS.<br>${h.laporan.length ? `<b>${h.laporan.length} catatan pada berkas:</b><br>` + h.laporan.slice(0, 15).map(esc).join('<br>') + (h.laporan.length > 15 ? `<br>… dan ${h.laporan.length - 15} lainnya` : '') + '<br>' : ''}${ps ? `<b>Isian dosen dipertahankan:</b> ${ps.rps} RPS, ${ps.tugas} penugasan, ${ps.subCocok} Sub-CPMK dosen cocok dengan Sub-CPMK prodi${ps.subUsulan ? `, ${ps.subUsulan} tetap menjadi usulan untuk ditinjau di menu CPMK` : ''}${ps.usulanMk ? `, ${ps.usulanMk} MK usulan dosen tetap ada` : ''}.${ps.perluCek.length ? ` RPS yang perlu dicek ulang dosen (Asisten RPS): ${ps.perluCek.slice(0, 8).map(esc).join(', ')}${ps.perluCek.length > 8 ? ', …' : ''}.` : ''}<br>` : ''}Lanjutkan di menu <b>Tabel OBE</b> dan <b>Pemeriksa Kurikulum</b> untuk melihat bagian yang masih perlu dilengkapi.`;
 }
 
 async function imporLama(X, wb) {

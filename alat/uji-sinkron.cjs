@@ -286,6 +286,113 @@ o.close()`, src, tmp]);
     lapor(a.st.mk === 1 && a.st.usulan && a.st.tugas === 1 && a.st.cpmk === 2 && a.st.sub === 4 && !a.st.tanpaSub.length && a.st.ujianSub === '4,4' && a.st.metodeKosong === 0 && a.st.bahan > 0 && !/0/.test(a.st.cpl), `Excel dokumen MK dengan MK baru (2023, dosen): ${JSON.stringify(a.st)}`);
     lapor(z.st.mk === 1 && z.st.cpmk === 2 && z.st.sub === 4 && z.st.tugas === 1 && /Tidak ada perubahan/.test(z.t || ''), `Unggah ulang berkas yang sama: "${(z.t || '').slice(0, 90)}" ${JSON.stringify({ mk: z.st.mk, cpmk: z.st.cpmk, sub: z.st.sub, tugas: z.st.tugas })}`);
   }
+  /* B6: kasus lapangan 2023: MK prodi belum punya CPMK/Sub (prodi belum unggah kurikulum benar).
+     Prodi menugaskan dosen lewat lembar PENGAMPU; dosen mengisi CPMK_SUB, bahan kajian berkode Sub-CPMK, RPS, SAP;
+     Asisten RPS tidak boleh banyak temuan; lalu prodi unggah Tabel OBE: RPS dan penugasan dosen tetap, Sub-CPMK disinkronkan. */
+  {
+    const KD = 'AK2002', DSN = 'D-TP-01';
+    const unggah = async (b64, nama) => pg.evaluate(async ([b64, nama]) => {
+      document.querySelectorAll('.toast').forEach(t => t.remove());
+      const D = await import('/assets/js/dokmkexcel.js'); const f = new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], nama);
+      const p = D.imporDokMk(f, 'TI'); let modal = '';
+      for (let i = 0; i < 60; i++) { const y = document.querySelector('.modal-bg [data-y]'); if (y) { modal = document.querySelector('.modal-bg').textContent.replace(/\s+/g, ' ').slice(0, 400); y.click(); break; } if (document.querySelector('.toast')) break; await new Promise(r => setTimeout(r, 100)); }
+      await p; await new Promise(r => setTimeout(r, 200));
+      return { modal, toast: [...document.querySelectorAll('.toast')].map(t => t.textContent).filter(t => !/^Berhasil/.test(t)).join(' / ') };
+    }, [b64, nama]);
+    const templat = async () => { await pg.evaluate(async (kd) => { window.__dl = []; const A = await import('/assets/js/app.js'), D = await import('/assets/js/dokmkexcel.js'); const m = A.S.mk.find(x => x.prodi === 'TI' && x.kode === kd); await D.templatDokMk('TI', [m.id], 'Template', kd); }, KD); return fs.readFileSync(await ambil(pg, `Template_DokumenMK_${KD}.xlsx`)).toString('base64'); };
+    const ubahBuku = (b64, fn, arg) => pg.evaluate(async ([b64, fn, arg]) => { const U = await import('/assets/js/views/ui.js'); const X = await U.loadXLSX(); const wb = X.read(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { type: 'array' }); const L = (n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }); const T = (n, aoa) => { wb.Sheets[n] = X.utils.aoa_to_sheet(aoa); }; const lembar = wb.SheetNames.slice(); (new Function('L', 'T', 'arg', 'lembar', fn))(L, T, arg); const u = new Uint8Array(X.write(wb, { bookType: 'xlsx', type: 'array' })); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }, [b64, fn, arg]);
+    await pg.selectOption('#roleSel', 'prodi'); await pg.waitForTimeout(500); if (await pg.$('#prodiSel')) { await pg.selectOption('#prodiSel', 'TI'); await pg.waitForTimeout(300); }
+    /* simpan Sub-CPMK prodi (2027) MK ini sebagai acuan, lalu kosongkan CPMK/Sub/RPS/penugasan agar sama dengan kondisi lapangan */
+    const acuan = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd); const cp = S.cpmk.filter(c => c.mk === m.id), sb = S.sub.filter(c => c.mk === m.id);
+      const out = { cpl: (m.cpl || []).map(id => (S.cpl.find(c => c.id === id) || {}).kode).filter(Boolean), sub: sb.map(x => ({ kode: x.kode, teks: x.teks })), cpmk: cp.map(c => ({ kode: c.kode, teks: c.teks })) };
+      for (const x of sb) await A.remove('sub', x.id); for (const x of cp) await A.remove('cpmk', x.id); for (const t of S.tugas.filter(t => t.mk === m.id)) await A.remove('tugas', t.id); const r = S.rps.find(x => x.mk === m.id); if (r) await A.remove('rps', r.id); return out; }, KD);
+    /* 1. Prodi: templat memuat lembar PENGAMPU dan baris isian CPMK_SUB */
+    let t1 = await templat();
+    const isiT = await pg.evaluate(async (b64) => { const U = await import('/assets/js/views/ui.js'); const X = await U.loadXLSX(); const wb = X.read(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { type: 'array' }); const L = (n) => wb.Sheets[n] ? X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }) : null; return { lembar: wb.SheetNames.join(','), pengampu: L('PENGAMPU'), cs: L('CPMK_SUB') }; }, t1);
+    lapor(/PENGAMPU/.test(isiT.lembar) && isiT.pengampu.length === 2 && isiT.pengampu[0].includes('Nama dosen') && isiT.cs.length === 3 && /rumusan/.test(isiT.cs[1][3]) && isiT.cs[1][6] === acuan.cpl.join('; '), `Templat 2023 (MK belum ber-CPMK): lembar ${isiT.lembar}; PENGAMPU ${JSON.stringify(isiT.pengampu[1])}; CPMK_SUB isian ${JSON.stringify(isiT.cs.slice(1).map(r => r[2] + '/' + r[4]))}`);
+    const namaD = await pg.evaluate(async (id) => { const A = await import('/assets/js/app.js'); return A.S.dosen.find(d => d.id === id).nama; }, DSN);
+    t1 = await ubahBuku(t1, `const P = L('PENGAMPU'); P[1][3] = arg; P[1][5] = 'Koordinator'; P[1][6] = 2; T('PENGAMPU', P);`, namaD);
+    const u1 = await unggah(t1, 'pengampu.xlsx');
+    const tg1 = await pg.evaluate(async ([kd, d]) => { const A = await import('/assets/js/app.js'); const m = A.S.mk.find(x => x.prodi === 'TI' && x.kode === kd); return A.S.tugas.filter(t => t.mk === m.id).map(t => ({ dosen: t.dosen, kelas: t.kelas, porsiT: t.porsiT, porsiP: t.porsiP, koor: t.koordinator })); }, [KD, DSN]);
+    lapor(tg1.length === 1 && tg1[0].dosen === DSN && tg1[0].kelas === 2 && tg1[0].koor && tg1[0].porsiT === 1, `Prodi unggah lembar PENGAMPU → penugasan ${JSON.stringify(tg1)} (pratinjau: ${u1.modal.slice(0, 120)})`);
+    const u1b = await unggah(t1, 'pengampu.xlsx');
+    lapor(/Tidak ada perubahan/.test(u1b.toast), `Unggah ulang PENGAMPU yang sama: "${u1b.toast.slice(0, 80)}"`);
+    /* 2. Dosen: isi CPMK_SUB (2 Sub sama rumusannya dengan acuan prodi, 2 berbeda), bahan kajian berkode, RPS 16 pertemuan, SAP */
+    await pg.selectOption('#roleSel', 'dosen'); await pg.waitForTimeout(600);
+    let t2 = await templat();
+    const A2 = acuan.sub.slice(0, 2);
+    t2 = await ubahBuku(t2, `
+      const cpl = arg.cpl.join('; ');
+      T('CPMK_SUB', [L('CPMK_SUB')[0],
+        ['${KD}', 'x', 'CPMK01', 'Menerapkan konsep mekanika dan termodinamika dasar pada peralatan migas', 'SUB-CPMK0101', arg.s[0].teks, cpl],
+        ['${KD}', 'x', 'CPMK01', 'Menerapkan konsep mekanika dan termodinamika dasar pada peralatan migas', 'SUB-CPMK0102', arg.s[1].teks, cpl],
+        ['${KD}', 'x', 'CPMK02', 'Menganalisis gejala listrik dan gelombang pada sistem industri', 'SUB-CPMK0201', 'Mampu menganalisis rangkaian listrik arus searah pada peralatan ukur', cpl],
+        ['${KD}', 'x', 'CPMK02', 'Menganalisis gejala listrik dan gelombang pada sistem industri', 'SUB-CPMK0202', 'Mampu menganalisis rambatan gelombang bunyi pada pengukuran level', cpl]]);
+      const D = L('DESKRIPSI'); D[1][2] = 'Fisika Dasar membekali mahasiswa dengan konsep mekanika, termodinamika, listrik, dan gelombang. Mata kuliah ini menekankan penerapan pada peralatan migas. Mahasiswa berlatih menghitung dan menganalisis.'; D[1][3] = 'mekanika; termodinamika; listrik; gelombang; pengukuran'; D[1][4] = 'Halliday, D., Resnick, R., 2021, Fundamentals of Physics, Wiley'; D[1][7] = 'Kinematika dan dinamika [0101]\\nTermodinamika dasar [SUB-CPMK0102]\\nListrik arus searah [0201]\\nGelombang dan bunyi [0202]'; T('DESKRIPSI', D);
+      const R = L('RPS'); const kode = ['0101','0101','0101','0102','0102','0102','0102',null,'0201','0201','0201','0201','0202','0202','0202',null];
+      for (let i = 1; i < R.length; i++) { const w = +R[i][2], k = kode[w - 1]; if (!k) { R[i][9] = w === 8 ? 20 : 25; continue; } R[i][3] = k; R[i][4] = 'Pokok bahasan pertemuan ' + w; R[i][5] = w + '.1 Ketepatan menghitung\\n' + w + '.2 Ketelitian menganalisis\\n' + w + '.3 Kemampuan mengaitkan dengan industri'; R[i][6] = 'Bentuk: Kuliah\\nMetode: ' + (w % 2 ? 'Case method' : 'Diskusi kelompok'); R[i][8] = w % 2 ? 'Kuis' : 'Tugas tertulis'; R[i][9] = w === 15 ? 3 : 4; }
+      T('RPS', R);
+      const P = L('SAP'); for (let i = 1; i < P.length; i++) { P[i][3] = 'Topik ' + P[i][2]; P[i][4] = 'Apersepsi'; P[i][5] = 'Penjelasan konsep dan latihan'; P[i][6] = 'Rangkuman'; P[i][7] = 'Proyektor'; } T('SAP', P);
+    `, { cpl: acuan.cpl, s: A2 });
+    const u2 = await unggah(t2, 'dosen.xlsx');
+    console.log('    pratinjau dosen:', u2.modal.slice(0, 300));
+    const as2 = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'), As = await import('/assets/js/views/asisten.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd), r = S.rps.find(x => x.mk === m.id); const sb = S.sub.filter(s => s.mk === m.id); const ck = As.periksaRps(m, r); return { sub: sb.map(s => s.kode + ':' + s.bobot), usulan: sb.every(s => s.dosenIsi), bahan: (r.bahanList || []).map(b => b.sub.length), bad: ck.filter(c => c.k === 'bad').map(c => c.butir + ': ' + c.temuan), near: ck.filter(c => c.k === 'near').map(c => c.butir + ': ' + c.temuan), ok: ck.filter(c => c.k === 'ok').length }; }, KD);
+    const totB = as2.sub.reduce((a, x) => a + +x.split(':')[1], 0);
+    lapor(as2.sub.length === 4 && as2.usulan && Math.abs(totB - 100) < 0.2 && as2.bahan.join(',') === '1,1,1,1' && !as2.bad.length && !as2.near.filter(t => !/Tingkat kognitif|Integrasi|Pembelajaran aktif/.test(t)).length, `Dosen unggah Excel lengkap (MK belum ber-CPMK) → Sub ${as2.sub.join(' ')} · bahan terpetakan ${as2.bahan.join(',')} · Asisten: ${as2.ok} sesuai, perlu perhatian [${as2.near.join(' | ') || '-'}], belum sesuai [${as2.bad.join(' | ') || '-'}]`);
+    const u2b = await unggah(t2, 'dosen.xlsx');
+    lapor(/Tidak ada perubahan/.test(u2b.toast), `Unggah ulang Excel dosen yang sama: "${u2b.toast.slice(0, 80)}"`);
+    const rpsDosen = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd), r = S.rps.find(x => x.mk === m.id); return { materi: r.pertemuan.map(p => p.materi).join('|'), lain: S.rps.filter(x => x.prodi === 'TI' && !x.kerangka && (x.pertemuan || []).some(p => !p.ujian && p.materi)).length, tugas: S.tugas.filter(t => t.prodi === 'TI').length, usulanMk: S.mk.filter(x => x.usulanDosen && x.prodi === 'TI').map(x => x.kode).sort().join(',') }; }, KD);
+    /* 3. Prodi mengunggah kurikulum yang benar (Tabel OBE): isian dosen tetap, Sub-CPMK disinkronkan */
+    await pg.selectOption('#roleSel', 'prodi'); await pg.waitForTimeout(500); if (await pg.$('#prodiSel')) { await pg.selectOption('#prodiSel', 'TI'); await pg.waitForTimeout(300); }
+    const h3 = await pg.evaluate(async (b64) => { const Ind = await import('/assets/js/views/induk.js'), U = await import('/assets/js/views/ui.js'); const X = await U.loadXLSX(); const wb = X.read(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { type: 'array' }); const p = Ind.imporObeUI(X, wb); let tanya = ''; for (let i = 0; i < 40 && !document.querySelector('.modal-bg [data-y]'); i++) await new Promise(r => setTimeout(r, 100)); const y = document.querySelector('.modal-bg [data-y]'); if (y) { tanya = document.querySelector('.modal-bg').textContent.replace(/\s+/g, ' '); y.click(); } return { tanya, hasil: String(await p).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ') }; }, obeB64);
+    const st3 = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'), As = await import('/assets/js/views/asisten.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd), r = S.rps.find(x => x.mk === m.id); const sb = S.sub.filter(s => s.mk === m.id); const ck = As.periksaRps(m, r);
+      const dipakai = [...new Set(r.pertemuan.filter(p => !p.ujian).flatMap(p => p.sub))].map(id => { const s = sb.find(x => x.id === id); return s ? (s.dosenIsi ? 'usulan:' : 'prodi:') + s.kode : 'HILANG:' + id; });
+      return { materi: r.pertemuan.map(p => p.materi).join('|'), status: r.status, dipakai, prodiSub: sb.filter(s => !s.dosenIsi).length, usulanSub: sb.filter(s => s.dosenIsi).length, bahan: (r.bahanList || []).map(b => b.sub.map(id => (sb.find(x => x.id === id) || { kode: 'HILANG' }).kode).join('+')).join(', '), tugas: S.tugas.filter(t => t.mk === m.id).map(t => t.dosen + (t.koordinator ? '*' : '')).join(','), tugasTI: S.tugas.filter(t => t.prodi === 'TI').length, lain: S.rps.filter(x => x.prodi === 'TI' && !x.kerangka && (x.pertemuan || []).some(p => !p.ujian && p.materi)).length, usulanMk: S.mk.filter(x => x.usulanDosen && x.prodi === 'TI').map(x => x.kode).sort().join(','), bad: ck.filter(c => c.k === 'bad').map(c => c.butir + ': ' + c.temuan) }; }, KD);
+    console.log('    impor OBE prodi:', h3.hasil.slice(h3.hasil.indexOf('Isian dosen'), h3.hasil.indexOf('Isian dosen') + 260));
+    lapor(/DIPERTAHANKAN/.test(h3.tanya) && st3.materi === rpsDosen.materi && st3.tugas === DSN + '*' && st3.tugasTI === rpsDosen.tugas && st3.lain === rpsDosen.lain && st3.usulanMk === rpsDosen.usulanMk && !st3.dipakai.some(x => /HILANG/.test(x)) && st3.dipakai.filter(x => /^prodi/.test(x)).length === 2 && st3.usulanSub === 2 && !/HILANG/.test(st3.bahan),
+      `2023 prodi unggah Tabel OBE setelah dosen mengisi → RPS ${KD} tetap (materi sama), penugasan ${st3.tugas} (TI ${st3.tugasTI}/${rpsDosen.tugas}), RPS dosen lain ${st3.lain}/${rpsDosen.lain}, MK usulan ${st3.usulanMk}; Sub di pertemuan ${st3.dipakai.join(' ')}; bahan ${st3.bahan}; Sub prodi ${st3.prodiSub}, usulan tersisa ${st3.usulanSub}; status ${st3.status}`);
+    console.log('      temuan Asisten setelah sinkron (untuk verifikasi dosen):', st3.bad.join(' || ') || '-');
+    /* 4. Prodi menyamakan rumusan satu usulan dengan Sub-CPMK prodi lalu menekan Sinkronkan */
+    const st4 = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'), Sn = await import('/assets/js/sinkronusulan.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd); const us = S.sub.filter(s => s.mk === m.id && s.dosenIsi), pr = S.sub.filter(s => s.mk === m.id && !s.dosenIsi); const bebas = pr.find(p => !S.rps.find(r => r.mk === m.id).pertemuan.some(q => !q.ujian && q.sub.includes(p.id))); if (!us.length || !bebas) return { err: 'tidak ada pasangan', us: us.length, pr: pr.length };
+      await A.save('sub', { ...us[0], teks: bebas.teks }); const t = await Sn.sinkronUsulanProdi('TI'); const r = S.rps.find(x => x.mk === m.id); return { t, usulan: S.sub.filter(s => s.mk === m.id && s.dosenIsi).length, dipakaiBebas: r.pertemuan.some(q => !q.ujian && q.sub.includes(bebas.id)), hilang: r.pertemuan.some(q => q.sub.some(id => !S.sub.some(s => s.id === id))) }; }, KD);
+    lapor(!st4.err && st4.usulan === 1 && st4.dipakaiBebas && !st4.hilang, `Tombol Sinkronkan dengan Sub-CPMK prodi: ${JSON.stringify(st4)}`);
+  }
+  /* B7: cara simpan saat unggah (Isi yang kosong saja, Perbarui, Timpa semua) dan Kosongkan RPS */
+  {
+    const KD = 'AK2002';
+    await pg.selectOption('#roleSel', 'dosen'); await pg.waitForTimeout(500);
+    const ambilT = async () => { await pg.evaluate(async (kd) => { window.__dl = []; const A = await import('/assets/js/app.js'), D = await import('/assets/js/dokmkexcel.js'); const m = A.S.mk.find(x => x.prodi === 'TI' && x.kode === kd); await D.templatDokMk('TI', [m.id], 'Template', kd + '_mode'); }, KD); return fs.readFileSync(await ambil(pg, `Template_DokumenMK_${KD}_mode.xlsx`)).toString('base64'); };
+    const ubahB = (b64, fn) => pg.evaluate(async ([b64, fn]) => { const U = await import('/assets/js/views/ui.js'); const X = await U.loadXLSX(); const wb = X.read(Uint8Array.from(atob(b64), c => c.charCodeAt(0)), { type: 'array' }); const L = (n) => X.utils.sheet_to_json(wb.Sheets[n], { header: 1, defval: '' }); const T = (n, aoa) => { wb.Sheets[n] = X.utils.aoa_to_sheet(aoa); }; (new Function('L', 'T', fn))(L, T); const u = new Uint8Array(X.write(wb, { bookType: 'xlsx', type: 'array' })); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); }, [b64, fn]);
+    const unggahM = (b64, mode) => pg.evaluate(async ([b64, mode]) => { document.querySelectorAll('.toast').forEach(t => t.remove()); const D = await import('/assets/js/dokmkexcel.js'); await D.imporDokMk(new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], 'mode.xlsx'), 'TI', mode); await new Promise(r => setTimeout(r, 200)); return [...document.querySelectorAll('.toast')].map(t => t.textContent).filter(t => !/^Berhasil/.test(t)).join(' / '); }, [b64, mode]);
+    const pert = () => pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd), r = S.rps.find(x => x.mk === m.id); return { p1: r.pertemuan[0].materi, p3: r.pertemuan[2].materi, p4: r.pertemuan[3].materi, p4ind: r.pertemuan[3].indikator, p4sub: (r.pertemuan[3].sub || []).length, desk: (r.deskripsi || '').slice(0, 20) }; }, KD);
+    /* Timpa semua dengan templat apa adanya: tidak ada perubahan */
+    let t = await ambilT();
+    const tt = await unggahM(t, 'timpa');
+    lapor(/Tidak ada perubahan/.test(tt), `Timpa semua dengan templat yang baru diunduh (tanpa diubah): "${tt.slice(0, 70)}"`);
+    /* Isi yang kosong saja: kosongkan materi pertemuan 1 di aplikasi, berkas mengisi pertemuan 1 dan mengubah pertemuan 3 */
+    await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd), r = JSON.parse(JSON.stringify(S.rps.find(x => x.mk === m.id))); r.pertemuan[0].materi = ''; await A.save('rps', r); }, KD);
+    const awal = await pert();
+    const fL = await ubahB(t, `const R = L('RPS'); R.forEach((x, i) => { if (+x[2] === 1) x[4] = 'Materi dari Excel P1'; if (+x[2] === 3) x[4] = 'Materi diubah P3'; }); T('RPS', R);`);
+    await unggahM(fL, 'lengkapi'); const sL = await pert();
+    lapor(sL.p1 === 'Materi dari Excel P1' && sL.p3 === awal.p3, `Isi yang kosong saja → P1 terisi "${sL.p1}", P3 tetap "${sL.p3}"`);
+    await unggahM(fL, 'tambah'); const sT = await pert();
+    lapor(sT.p3 === 'Materi diubah P3' && sT.p4 === awal.p4, `Perbarui → P3 diganti "${sT.p3}", P4 tetap`);
+    const fT = await ubahB(fL, `const R = L('RPS'); R.forEach(x => { if (+x[2] === 4) { x[3] = ''; x[4] = ''; x[5] = ''; } }); T('RPS', R);`);
+    await unggahM(fT, 'tambah'); const sT2 = await pert();
+    await unggahM(fT, 'timpa'); const sX = await pert();
+    lapor(sT2.p4 === awal.p4 && sX.p4 === '' && sX.p4ind === '' && sX.p4sub === 0 && sX.desk === awal.desk, `Sel kosong: Perbarui membiarkan P4 ("${String(sT2.p4).slice(0, 25)}"), Timpa semua mengosongkan P4 (materi "${sX.p4}", indikator "${sX.p4ind}", Sub ${sX.p4sub})`);
+    const ulang = await unggahM(fT, 'timpa');
+    lapor(/Tidak ada perubahan/.test(ulang), `Timpa semua diulang dengan berkas yang sama: "${ulang.slice(0, 60)}"`);
+    /* RPS Word: penggabungan menurut cara simpan */
+    const g = await pg.evaluate(async () => { const I = await import('/assets/js/rpsimpor.js'); const lama = { id: 'x', mk: 'x', deskripsi: 'Lama', pertemuan: [{ m: 1, materi: 'A', bobot: 5 }, { m: 2, materi: '', bobot: 0 }] }, baru = { id: 'x', mk: 'x', deskripsi: 'Baru', pertemuan: [{ m: 1, materi: 'B', bobot: 6 }, { m: 2, materi: 'C', bobot: 7 }] };
+      const f = (md) => { const r = I.gabungRps(lama, baru, md); return `${r.deskripsi}|${r.pertemuan.map(p => p.materi + p.bobot).join(',')}`; }; return { lengkapi: f('lengkapi'), tambah: f('tambah'), timpa: f('timpa') }; });
+    lapor(g.lengkapi === 'Lama|A5,C7' && g.tambah === 'Baru|B6,C7' && g.timpa === 'Baru|B6,C7', `RPS Word: cara simpan ${JSON.stringify(g)}`);
+    /* Kosongkan RPS (dosen) */
+    const k = await pg.evaluate(async (kd) => { const A = await import('/assets/js/app.js'), K = await import('/assets/js/kosongkan.js'); const S = A.S, m = S.mk.find(x => x.prodi === 'TI' && x.kode === kd);
+      const p = K.kosongkanRps(m); for (let i = 0; i < 40 && !document.querySelector('.modal-bg [data-y]'); i++) await new Promise(r => setTimeout(r, 50)); document.querySelector('.modal-bg [data-y]').click(); const t = await p;
+      const r = S.rps.find(x => x.mk === m.id); return { t, materi: r.pertemuan.filter(p => !p.ujian && p.materi).length, desk: r.deskripsi, usulan: S.sub.filter(x => x.mk === m.id && x.dosenIsi).length, prodiSub: S.sub.filter(x => x.mk === m.id && !x.dosenIsi).length, tugas: S.tugas.filter(x => x.mk === m.id).length, pert: r.pertemuan.length }; }, KD);
+    lapor(k.materi === 0 && !k.desk && k.usulan === 0 && k.prodiSub > 0 && k.tugas > 0 && k.pert === 16, `Kosongkan RPS ${KD}: ${JSON.stringify(k)}`);
+  }
   /* B5: nilai untuk MK usulan dosen 2023 */
   const n23 = await pg.evaluate(async () => {
     const A = await import('/assets/js/app.js'), R = await import('/assets/js/rpsnilai.js'), C = await import('/assets/js/nilaicpl.js'); const S = A.S, out = [];
@@ -293,6 +400,17 @@ o.close()`, src, tmp]);
     return out;
   });
   n23.forEach(t => lapor(!/tanpa CPMK: [^-]/.test(t) && !/ber-CPL 0/.test(t), 'Nilai 2023 ' + t));
+  /* B8: Kosongkan per tahap (prodi, Kurikulum 2023) */
+  {
+    await pg.selectOption('#roleSel', 'prodi'); await pg.waitForTimeout(500); if (await pg.$('#prodiSel')) { await pg.selectOption('#prodiSel', 'TI'); await pg.waitForTimeout(300); }
+    const k8 = await pg.evaluate(async () => { const A = await import('/assets/js/app.js'), K = await import('/assets/js/kosongkan.js'); const S = A.S;
+      const klik = async (p) => { for (let i = 0; i < 40 && !document.querySelector('.modal-bg [data-y]'); i++) await new Promise(r => setTimeout(r, 50)); const y = document.querySelector('.modal-bg [data-y]'); if (y) y.click(); return p; };
+      const sebelum = { sub: S.sub.filter(x => x.prodi === 'TI').length, cpmk: S.cpmk.filter(x => x.prodi === 'TI').length };
+      const t = await klik(K.kosongkanTahap('sub', 'TI'));
+      const hilang = S.rps.filter(r => r.prodi === 'TI').some(r => r.pertemuan.some(p => (p.sub || []).some(id => !S.sub.some(s => s.id === id))));
+      return { t, sebelum, sesudah: { sub: S.sub.filter(x => x.prodi === 'TI').length, cpmk: S.cpmk.filter(x => x.prodi === 'TI').length }, rujukanHilang: hilang }; });
+    lapor(k8.sesudah.sub === 0 && k8.sesudah.cpmk === k8.sebelum.cpmk && !k8.rujukanHilang, `Kosongkan Sub-CPMK prodi TI: ${JSON.stringify(k8)}`);
+  }
   if (pg.errs.length) lapor(false, 'galat halaman 2023: ' + pg.errs.slice(0, 3).join(' | '));
   await b.close();
   console.log(`\nSelesai: ${gagal} gagal.`); process.exit(gagal ? 1 : 0);

@@ -55,7 +55,7 @@ export async function imporPengguna(file) {
   const nanti = S.pengguna.filter(u => !ubah.some(x => x.d.id === u.id)).concat(ubah.map(x => x.d), baru);
   if (!adaAdmin(nanti)) { toast('Dibatalkan: daftar hasil unggahan tidak memiliki akun admin.'); return; }
   if (DB.mode === 'firebase' && baru.length) catatan.push('akun masuk pengguna baru dibuat otomatis dengan kata sandi awal sama dengan email');
-  const mode = await pratinjauImpor({ jenis: 'pengguna', baru: baru.map(d => `${d.email} · ${d.peran.map(p => PERAN[p].nama).join(', ')}`), ubah: ubah.map(x => ({ label: x.d.email, detail: x.beda.join(', ') + ' berubah' })), tetap, lewat, catatan }); if (!mode) return;
+  const mode = await pratinjauImpor({ jenis: 'pengguna', baru: baru.map(d => `${d.email} · ${d.peran.map(p => PERAN[p].nama).join(', ')}`), ubah: ubah.map(x => ({ label: x.d.email, detail: x.beda.join(', ') + ' berubah' })), tetap, lewat, catatan, pilihan: [{ v: 'tambah', judul: 'Perbarui', ket: 'pengguna baru ditambahkan dan pengguna yang ada diperbarui; pengguna yang tidak ada di Excel dibiarkan.' }] }); if (!mode) return;
   let akunBaru = 0, akunAda = 0, gagal = 0;
   for (const d of baru) {
     if (DB.mode === 'firebase') { try { const h = await DB.buatAkun(d.email, d.email); if (h === 'baru') { d.sandiAwal = new Date().toISOString(); akunBaru++; } else akunAda++; } catch (e) { gagal++; catatan.push(`${d.email}: akun masuk gagal dibuat (${e.message})`); } }

@@ -8,7 +8,7 @@ import { BUTIR_IABEE } from './config.js';
 import { detect } from './bloom.js';
 import { unduh, loadXLSX } from './views/ui.js';
 import { tebakRanah } from './obeimpor.js';
-import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan } from './impor.js';
+import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan, saringLengkapi } from './impor.js';
 
 const RANAH = { S: 'Sikap', P: 'Pengetahuan', KU: 'Keterampilan umum', KK: 'Keterampilan khusus' };
 const HINT = { S: 'A', P: 'C', KU: 'C', KK: 'C' };
@@ -80,6 +80,7 @@ export async function imporCpl(file, pid) {
   if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'CPL', baru: baru.map(d => `${d.ranah}: ${d.teks.slice(0, 80)}`), ubah: ubah.map(d => ({ label: `${d.kode} ${d.teks.slice(0, 60)}`, detail: bedaRingkas(cpl.find(x => x.id === d.id), d) })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpl(pid, awalCadangan()); await hp.jalan(pid); }
+  if (mode === 'lengkapi') saringLengkapi(ubah, d => cpl.find(x => x.id === d.id));
   if (ubah.length) await saveMany('cpl', ubah, `Impor Excel: perbarui ${ubah.length} CPL (${pid})`);
   for (const d of baru) { d.kode = kodeBerikut(S, 'cpl', pid); d.id = idCplBaru(S, pid, d.kode); await save('cpl', d, `Impor Excel: CPL baru ${d.kode} (${pid})`); }
   const r2 = rencanaSelaras(S, pid); if (r2.cpl.length) await saveMany('cpl', r2.cpl, `Urutkan kode CPL menurut ranah (${pid})`); if (r2.pi.length) await saveMany('pi', r2.pi);

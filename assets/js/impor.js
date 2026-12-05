@@ -16,36 +16,58 @@ export function bedaRingkas(lama, baru) {
 }
 const LENCANA = { baru: ['Baru', '#16a34a'], ubah: ['Diperbarui', '#2563eb'], tetap: ['Tidak berubah', '#64748b'], lewat: ['Dilewati', '#ca8a04'], hapus: ['Akan dihapus', '#dc2626'], tahan: ['Dipertahankan', '#ea580c'] };
 
-/** Pratinjau impor: satu tabel dengan lencana status per baris dan pilihan mode.
-    Mengembalikan 'tambah', 'ganti', atau null (batal). */
-export function pratinjauImpor({ jenis, baru = [], ubah = [], tetap = 0, lewat = [], catatan = [], boleh = [], tahan = [] }) {
+/** Kosong: null, '', spasi, atau daftar kosong (angka 0 dianggap terisi). */
+export const kosong = (v) => v == null || (Array.isArray(v) ? !v.length : typeof v === 'object' ? !Object.keys(v).length : String(v).trim() === '');
+/** Mode "Isi yang kosong saja": hanya kolom yang kosong di data lama diisi dari data baru. Hasil: dokumen gabungan, atau null bila tidak ada yang terisi. */
+export function isiKosong(lama, baru) {
+  if (!lama) return baru; let ubah = false; const o = { ...lama };
+  Object.keys(baru).forEach(k => { if (k === 'id' || k.startsWith('_')) return; if (kosong(lama[k]) && !kosong(baru[k])) { o[k] = baru[k]; ubah = true; } });
+  return ubah ? o : null;
+}
+
+/** Terapkan mode lengkapi pada daftar dokumen yang akan diperbarui (di tempat). lamaOf(d) = dokumen lama. */
+export const saringLengkapi = (ubah, lamaOf) => { const u = ubah.map(d => isiKosong(lamaOf(d), d)).filter(Boolean); ubah.splice(0, ubah.length, ...u); return ubah; };
+
+/** Pratinjau impor: satu tabel dengan lencana status per baris dan tiga cara simpan.
+    - lengkapi ("Isi yang kosong saja"): data baru ditambah; isian yang sudah ada tidak diubah, hanya yang kosong diisi.
+    - tambah ("Perbarui", bawaan): isian di berkas menggantikan isian di aplikasi; yang tidak ada di berkas dibiarkan.
+    - ganti / timpa ("Timpa semua"): hasil sama persis dengan berkas; titik pulih dibuat otomatis lebih dulu.
+    pilihan: daftar {v, judul, ket, kata, bahaya} pengganti bawaan. rencana(mode): {baru, ubah, tetap, hapus} agar tabel sesuai mode.
+    Mengembalikan kode mode terpilih, atau null (batal). */
+export function pratinjauImpor({ jenis, baru = [], ubah = [], tetap = 0, lewat = [], catatan = [], boleh = [], tahan = [], pilihan = null, rencana = null, awal = 'tambah' }) {
   return new Promise(res => {
     const ada = boleh.length || tahan.length;
+    const P = pilihan || [
+      { v: 'lengkapi', judul: 'Isi yang kosong saja', ket: 'baris baru ditambahkan; isian yang sudah ada di aplikasi tidak diubah, hanya kolom yang masih kosong yang diisi dari Excel.' },
+      { v: 'tambah', judul: 'Perbarui', ket: 'isian di Excel menggantikan isian di aplikasi; data yang tidak ada di Excel dibiarkan.' },
+      ...(ada ? [{ v: 'ganti', judul: 'Timpa semua', ket: `hasilnya sama persis dengan Excel: ${boleh.length} data yang tidak ada di Excel dihapus${tahan.length ? `, ${tahan.length} dipertahankan (RPS sudah diajukan atau disahkan)` : ''}. Data turunannya ikut dihapus.`, kata: 'GANTI', bahaya: true }] : [])];
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal card wide" role="dialog" aria-modal="true"><h3 style="margin:0 0 8px">Pratinjau impor ${esc(jenis)}</h3><div class="modal-isi">
-      <p class="small">${baru.length} baru, ${ubah.length} diperbarui, ${tetap} tidak berubah${lewat.length ? `, ${lewat.length} dilewati` : ''}.</p>
-      ${ada ? `<div class="small" style="margin:6px 0"><b>${boleh.length + tahan.length}</b> data di aplikasi tidak ada di Excel. Pilih perlakuannya:
-        <label style="display:block;margin:4px 0"><input type="radio" name="md" value="tambah" checked> <b>Perbarui dan tambah</b>: data itu dibiarkan.</label>
-        <label style="display:block;margin:4px 0"><input type="radio" name="md" value="ganti"> <b>Ganti semua</b>: ${boleh.length} dihapus${tahan.length ? `, ${tahan.length} dipertahankan (RPS sudah diajukan atau disahkan)` : ''}. Data turunannya ikut dihapus. Titik pulih dibuat otomatis sebelum menghapus.</label></div>` : ''}
+      <p class="small" id="pv-ring"></p>
+      <div class="small" style="margin:6px 0"><b>Cara simpan</b> (data dicocokkan menurut kode, jadi tidak ada data ganda):
+        ${P.map(o => `<label style="display:block;margin:4px 0"><input type="radio" name="md" value="${o.v}" ${o.v === awal ? 'checked' : ''}> <b>${esc(o.judul)}</b>: ${esc(o.ket)}${o.bahaya ? ' Titik pulih dibuat otomatis lebih dulu.' : ''}</label>`).join('')}</div>
       <div class="tbl-wrap" style="max-height:46vh;overflow:auto"><table class="tbl"><thead><tr><th style="width:130px">Status</th><th>Data</th><th>Keterangan</th></tr></thead><tbody id="pv-isi"></tbody></table></div>
       ${catatan.length ? `<p class="small muted" style="margin-top:6px">Catatan: ${esc(catatan.slice(0, 3).join('; '))}${catatan.length > 3 ? `, dan ${catatan.length - 3} lainnya` : ''}.</p>` : ''}
-      <div id="pv-kt" hidden style="margin-top:8px"><p class="small">Ketik <b>GANTI</b> untuk menyetujui penghapusan.</p><input id="kt-ganti" class="inp" autocomplete="off" placeholder="GANTI" style="width:100%"></div></div>
+      <div id="pv-kt" hidden style="margin-top:8px"><p class="small">Ketik <b id="kt-kata"></b> untuk menyetujui.</p><input id="kt-ganti" class="inp" autocomplete="off" style="width:100%"></div></div>
       <div class="drawer-act"><div class="sp"></div><button class="btn ghost" data-n>Batal</button><button class="btn pri" data-y>Simpan</button></div></div>`;
     const done = (v) => { bg.remove(); res(v); }, y = bg.querySelector('[data-y]'), kt = bg.querySelector('#pv-kt'), inp = bg.querySelector('#kt-ganti');
-    const mode = () => { const r = bg.querySelector('input[name=md]:checked'); return r ? r.value : 'tambah'; };
+    const mode = () => { const r = bg.querySelector('input[name=md]:checked'); return r ? r.value : awal; }, opsi = () => P.find(o => o.v === mode()) || {};
     const lb = (k) => `<span class="tag" style="--c:${LENCANA[k][1]}">${LENCANA[k][0]}</span>`, MAKS = 150;
     const baris = () => {
-      const g = mode() === 'ganti', r = [];
-      baru.forEach(t => r.push([lb('baru'), t, '']));
-      ubah.forEach(u => r.push([lb('ubah'), u.label, u.detail || '']));
-      if (g) { boleh.forEach(t => r.push([lb('hapus'), t, 'tidak ada di Excel'])); tahan.forEach(u => r.push([lb('tahan'), u.label, u.alasan])); }
+      const o = opsi(), g = mode() === 'ganti', rc = (rencana && rencana(mode())) || {}, B = rc.baru || baru, U = rc.ubah || ubah, T = rc.tetap != null ? rc.tetap : tetap, H = rc.hapus || (g ? boleh : []), r = [];
+      B.forEach(t => r.push([lb('baru'), t, '']));
+      U.forEach(u => r.push([lb('ubah'), u.label, u.detail || '']));
+      H.forEach(t => r.push([lb('hapus'), t.label || t, t.detail || 'tidak ada di Excel'])); if (g) tahan.forEach(u => r.push([lb('tahan'), u.label, u.alasan]));
       lewat.forEach(t => { const m = /^(.*?): (.*)$/.exec(t); r.push([lb('lewat'), m ? m[1] : t, m ? m[2] : '']); });
+      bg.querySelector('#pv-ring').textContent = `${B.length} baru, ${U.length} diperbarui, ${T} tidak berubah${H.length ? `, ${H.length} dihapus` : ''}${lewat.length ? `, ${lewat.length} dilewati` : ''}.${mode() === 'lengkapi' && !rencana ? ' Pada baris yang diperbarui hanya kolom yang masih kosong di aplikasi yang diisi.' : ''}`;
       bg.querySelector('#pv-isi').innerHTML = (r.length ? r.slice(0, MAKS).map(x => `<tr><td>${x[0]}</td><td>${esc(x[1])}</td><td class="small">${esc(x[2])}</td></tr>`).join('') : '<tr><td colspan="3" class="muted">Tidak ada perubahan.</td></tr>') + (r.length > MAKS ? `<tr><td colspan="3" class="muted">… dan ${r.length - MAKS} baris lainnya</td></tr>` : '');
-      kt.hidden = !g; y.className = g ? 'btn danger' : 'btn pri'; y.textContent = g ? `Simpan dan hapus ${boleh.length}` : 'Simpan';
-      y.disabled = g && inp.value.trim() !== 'GANTI';
+      const perluKata = o.bahaya && o.kata && (H.length || mode() !== 'ganti');
+      kt.hidden = !perluKata; bg.querySelector('#kt-kata').textContent = o.kata || ''; inp.placeholder = o.kata || '';
+      y.className = o.bahaya ? 'btn danger' : 'btn pri'; y.textContent = o.bahaya ? (H.length ? `${o.judul} (hapus ${H.length})` : o.judul) : 'Simpan';
+      y.disabled = perluKata && inp.value.trim().toUpperCase() !== o.kata;
     };
     bg.querySelectorAll('input[name=md]').forEach(i => { i.onchange = baris; }); inp.oninput = baris; baris();
-    y.onclick = async () => { const m = mode(); if (m === 'ganti') { y.disabled = true; y.textContent = 'Menyimpan titik pulih…'; await titikOtomatis('Sebelum impor Ganti semua ' + jenis); } done(m); };
+    y.onclick = async () => { const m = mode(); if (opsi().bahaya) { y.disabled = true; y.textContent = 'Menyimpan titik pulih…'; await titikOtomatis(`Sebelum impor ${opsi().judul} ${jenis}`); } done(m); };
     bg.querySelector('[data-n]').onclick = () => done(null);
     document.body.appendChild(bg); y.focus();
   });

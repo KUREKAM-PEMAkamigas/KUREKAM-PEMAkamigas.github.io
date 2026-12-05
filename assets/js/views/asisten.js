@@ -74,8 +74,11 @@ export function periksaRps(m, r) {
   /* Sub-CPMK */
   if (!subs.length) add('bad', 'Sub-CPMK', 'Belum ada Sub-CPMK', 'Uraikan tiap CPMK menjadi kemampuan akhir per tahap belajar. Asisten dapat membuat usulan.', AC.rps, H('#cpmk', 'Menu CPMK'));
   else {
-    const tot = subs.reduce((a, s) => a + (+s.bobot || 0), 0);
-    add(Math.abs(tot - 100) > 0.5 ? 'bad' : 'ok', 'Bobot Sub-CPMK', `Total ${fmt(tot, 1)}%`, Math.abs(tot - 100) > 0.5 ? 'Jumlah bobot Sub-CPMK harus 100%.' : '', AC.pedoman, H('#cpmk', 'Menu CPMK'));
+    /* Kurikulum 2023: bila prodi sudah punya Sub-CPMK, usulan dosen yang tersisa ditinjau prodi dan tidak ikut dihitung bobotnya */
+    const usul = subs.filter(s => s.dosenIsi), resmi = subs.filter(s => !s.dosenIsi), dasar = resmi.length && usul.length ? resmi : subs;
+    const tot = dasar.reduce((a, s) => a + (+s.bobot || 0), 0);
+    add(Math.abs(tot - 100) > 0.5 ? 'bad' : 'ok', 'Bobot Sub-CPMK', `Total ${fmt(tot, 1)}%${dasar !== subs ? ' (Sub-CPMK prodi)' : ''}`, Math.abs(tot - 100) > 0.5 ? 'Jumlah bobot Sub-CPMK harus 100%.' : '', AC.pedoman, H('#cpmk', 'Menu CPMK'));
+    if (resmi.length && usul.length) add('near', 'Usulan Sub-CPMK dosen', `${usul.length} usulan belum ditinjau prodi: ${usul.map(s => s.kode).join(', ')}`, 'Prodi meninjau di menu CPMK (Setujui, Gabungkan, Ubah, Tolak) atau menekan Sinkronkan. Dosen dapat memindahkan pertemuan ke Sub-CPMK prodi yang sesuai.', AC.obe, H('#cpmk', 'Menu CPMK'));
   }
   if (!r) { add('bad', 'Rencana pertemuan', 'RPS belum dibuat', 'Buat RPS 16 pertemuan, unggah RPS lama dari Word, atau pakai isi otomatis.', AC.rps); return out; }
   const per = r.pertemuan || [], non = per.filter(p => !p.ujian);

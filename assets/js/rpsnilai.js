@@ -6,7 +6,7 @@ import { loadXLSX, unduh } from './views/ui.js';
 const bersih = (t) => String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, '');
 const pertama = (t) => String(t || '').split(/[;\n,]/)[0].trim().slice(0, 32);
 
-/** Komponen penilaian dari RPS: [{nama, bobot, bagi:[{cpmk,persen}], cpmk}] (CPMK satu bila tunggal). */
+/** Komponen penilaian dari RPS: [{nama, bobot, bagi:[{cpmk,persen}], cpmk, sub:[id]}] (CPMK satu bila tunggal; sub = Sub-CPMK yang diukur). */
 export function komponenRps(S, mkId) {
   const r = S.rps.find(x => x.mk === mkId); if (!r || !r.pertemuan) return [];
   const sub = (id) => S.sub.find(s => s.id === id);
@@ -14,10 +14,10 @@ export function komponenRps(S, mkId) {
   r.pertemuan.filter(p => +p.bobot > 0).forEach(p => {
     const nama = p.ujian || pertama(p.asesmen) || `Penilaian P${p.m}`;
     /* penilaian bernama sama (mis. Kuis, Tugas) digabung menjadi satu kolom: bobot dijumlah, CPMK dibobot */
-    let c = idx[nama]; if (!c) { c = idx[nama] = { nama, m: p.m, bobot: 0, w: {} }; out.push(c); }
+    let c = idx[nama]; if (!c) { c = idx[nama] = { nama, m: p.m, bobot: 0, w: {}, sub: [] }; out.push(c); }
     c.bobot = Math.round((c.bobot + +p.bobot) * 100) / 100;
     const subs = (p.sub || []).map(sub).filter(s => s && s.cpmk), tot = subs.reduce((a, s) => a + (+s.bobot || 1), 0) || 1;
-    subs.forEach(s => { c.w[s.cpmk] = (c.w[s.cpmk] || 0) + (+p.bobot) * (+s.bobot || 1) / tot; });
+    subs.forEach(s => { c.w[s.cpmk] = (c.w[s.cpmk] || 0) + (+p.bobot) * (+s.bobot || 1) / tot; if (!c.sub.includes(s.id)) c.sub.push(s.id); });
   });
   out.forEach(c => {
     const ks = Object.keys(c.w), tot = Object.values(c.w).reduce((a, b) => a + b, 0);
@@ -40,7 +40,7 @@ export function petaDariRps(S, mkId, kolom) {
   kolom.forEach(k => {
     const c = cocokKomponen(k.nama, komp.filter(x => !dipakai.has(x.nama))); if (!c || !(c.cpmk || c.bagi.length)) return;
     dipakai.add(c.nama);
-    hasil[k.nama] = c.bagi.length ? { cpmk: c.bagi[0].cpmk, bobot: c.bobot, bagi: c.bagi.map(b => ({ ...b })) } : { cpmk: c.cpmk, bobot: c.bobot };
+    hasil[k.nama] = c.bagi.length ? { cpmk: c.bagi[0].cpmk, bobot: c.bobot, bagi: c.bagi.map(b => ({ ...b })), sub: c.sub.slice() } : { cpmk: c.cpmk, bobot: c.bobot, sub: c.sub.slice() };
   });
   return hasil;
 }

@@ -1,16 +1,17 @@
 /* KUREKAM · Nilai per Mata Kuliah: tempel atau buka nilai, petakan komponen ke CPMK, hitung capaian CPL, simpan agregat dan data per mahasiswa.
    Pengukuran dari CPMK. Agregat per kelas, angkatan, dan CPL disimpan di koleksi capaian (kur_capaian);
    data per mahasiswa (NIM, nama, nilai) disimpan per kelas di koleksi kur_nilai yang hanya dibuka bagi dosen, prodi, dan admin. */
-import { S, ctx, can, saveMany, remove, rerender, esc, icon, toast, addLog } from '../app.js';
+import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, addLog } from '../app.js';
 import { DB } from '../db.js';
-import { param, fmt, gerbangTerbuka } from '../rules.js';
+import { param, fmt, gerbangTerbuka, dosenUtamaMk } from '../rules.js';
 import { head, stTag, tanya, short, loadXLSX, unduh } from './ui.js';
 import { chart } from '../charts.js';
 import { komponenRps, petaDariRps, templatNilaiRps } from '../rpsnilai.js';
 import { predikat, rataSkor, narasi, lintasMk, htmlRapor, BATAS_KUAT } from '../rapor.js';
 import { SKPI_DEF } from '../skpilogic.js';
 import { berkasDocxSkpiWord } from '../skpiword.js';
-import { bacaTempel, kenaliTabel, tebakPeta, hitungCpl, statusCapaian, periksaPeta } from '../nilaicpl.js';
+import { bacaTempel, kenaliTabel, tebakPeta, hitungCpl, statusCapaian, periksaPeta, subPilihan, rapikanSub } from '../nilaicpl.js';
+import { modelKelas, drafAnalisis, drafTindakLanjut, laporanMkWord, idTlMk, namaBerkasLaporan } from '../laporanmk.js';
 
 const st = { mk: '', smt: '', kelas: '', teks: '', tabel: null, peta: {}, hasil: null, galat: '', membaca: false, kelasLihat: '' };
 const smtBawaan = () => { const d = new Date(), y = d.getFullYear(), m = d.getMonth() + 1, awal = m >= 7 ? y : y - 1, gj = (S.settings.paritas || 'ganjil') === 'ganjil'; return `${gj ? 'Ganjil' : 'Genap'} ${awal}/${awal + 1}`; };
@@ -63,7 +64,7 @@ export default function nilaiView(el) {
   <div id="n-peta"></div><div id="n-hasil"></div>
   <div class="card" style="margin-top:14px">${head('Hasil yang sudah tersimpan', 'Per mata kuliah, semester, dan kelas. Menyimpan ulang kombinasi yang sama mengganti hasil lama. Kelas berbeda digabung otomatis pada rekap.', 'loop', '#10b981')}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mata kuliah</th><th>Semester</th><th>Kelas</th><th>CPL terukur</th><th>Mahasiswa</th><th>Disimpan</th><th></th></tr></thead><tbody>
-    ${daftarGrup.map((g, i) => { const m = S.mk.find(x => x.id === g.mk) || {}, n = Math.max(...g.baris.map(r => +r.n || 0)); return `<tr><td><b>${esc(m.kode || g.mk)}</b> ${esc(m.nama || '')}</td><td>${esc(g.smt)}</td><td>${esc(g.kelas || 'Semua')}</td><td class="small">${esc(Array.from(new Set(g.baris.map(r => kodeCpl(r.cpl)))).join(', '))}</td><td class="num">${n}</td><td class="small">${esc(g.tgl || '')}</td><td style="white-space:nowrap">${bisa.some(x => x.id === g.mk) ? `<button class="btn sm" data-buka="${i}">Buka data</button> <button class="btn sm" data-hapus="${i}" title="Hapus">${icon('trash')}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Belum ada hasil tersimpan.</td></tr>'}
+    ${daftarGrup.map((g, i) => { const m = S.mk.find(x => x.id === g.mk) || {}, n = Math.max(...g.baris.map(r => +r.n || 0)); return `<tr><td><b>${esc(m.kode || g.mk)}</b> ${esc(m.nama || '')}</td><td>${esc(g.smt)}</td><td>${esc(g.kelas || 'Semua')}</td><td class="small">${esc(Array.from(new Set(g.baris.map(r => kodeCpl(r.cpl)))).join(', '))}</td><td class="num">${n}</td><td class="small">${esc(g.tgl || '')}</td><td style="white-space:nowrap">${bisa.some(x => x.id === g.mk) ? `<button class="btn sm" data-buka="${i}">Buka data</button> <button class="btn sm" data-lap="${i}" title="Laporan Word per kelas (lampiran BKD)">${icon('download')} Word</button> <button class="btn sm" data-hapus="${i}" title="Hapus">${icon('trash')}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="empty">Belum ada hasil tersimpan.</td></tr>'}
     </tbody></table></div></div>`;
 
   const petaEl = el.querySelector('#n-peta'), hasilEl = el.querySelector('#n-hasil');
@@ -71,15 +72,17 @@ export default function nilaiView(el) {
 
   function gambarPeta() {
     if (!st.tabel) { petaEl.innerHTML = ''; hasilEl.innerHTML = ''; return; }
-    const c = cpmkMk(), t = st.tabel;
+    const c = cpmkMk(), t = st.tabel, subMk = S.sub.filter(x => x.mk === st.mk).sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true }));
+    t.kolom.forEach(k => { const p = st.peta[k.nama]; if (p && !p.subManual) rapikanSub(p, subMk); else if (p) { const ids = new Set(subPilihan(p, subMk).map(x => x.id)); p.sub = (p.sub || []).filter(id => ids.has(id)); } });
     const opsi = (pilih) => `<option value="">Abaikan kolom ini</option>${c.map(x => `<option value="${esc(x.id)}" ${x.id === pilih ? 'selected' : ''}>${esc(x.kode || '')} · ${esc(short(x.teks || '', 70))} (${esc((x.cpl || []).map(kodeCpl).join(', ') || 'tanpa CPL')})</option>`).join('')}`;
     petaEl.innerHTML = `<div class="card" style="margin-top:14px">${head('2 · Petakan kolom nilai ke CPMK', 'Pilih CPMK yang diukur tiap kolom. Satu kolom boleh mengukur beberapa CPMK: pilih "+ CPMK lain" lalu atur persen pembagian (awalnya rata). Bobot dipakai bila beberapa kolom mengukur CPMK yang sama.', 'link', '#6366f1')}
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kolom</th><th>Contoh nilai</th><th>CPMK yang diukur</th><th>Bobot</th></tr></thead><tbody>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kolom</th><th>Contoh nilai</th><th>CPMK yang diukur</th><th>Sub-CPMK yang diukur <span class="small muted" style="font-weight:400">(untuk laporan)</span></th><th>Bobot</th></tr></thead><tbody>
       ${t.kolom.map((k, j) => { const p = st.peta[k.nama] || { cpmk: '', bobot: 1 }, bagi = p.bagi || [], kn = esc(k.nama);
         const sel = (v, attr) => `<select class="inp" ${attr} style="max-width:420px">${opsi(v)}</select>`;
         const sel2 = bagi.length ? bagi.map((x, i) => `<div style="display:flex;gap:6px;align-items:center;margin:2px 0">${sel(x.cpmk, `data-bk="${kn}" data-i="${i}"`)}<input class="inp pnum" type="number" min="0" max="100" step="any" data-bp="${kn}" data-i="${i}" value="${x.persen}" style="width:70px" title="Persen"><span class="small">%</span><button class="btn sm" data-bx="${kn}" data-i="${i}" title="Hapus">×</button></div>`).join('') + `<div class="small muted">Total ${Math.round(bagi.reduce((a, x) => a + (+x.persen || 0), 0) * 10) / 10}% · <a href="#" data-bt="${kn}">+ CPMK lain</a> · <a href="#" data-br="${kn}">bagi rata</a> · <a href="#" data-b1="${kn}">satu CPMK saja</a></div>` : sel(p.cpmk, `data-k="${kn}"`) + (p.cpmk ? ` <a href="#" class="small" data-bt="${kn}">+ CPMK lain</a>` : '');
         return `<tr><td><b>${kn}</b></td><td class="small">${esc(t.mhs.slice(0, 3).map(m => m.v[j] == null ? '-' : m.v[j]).join(', '))}</td>
         <td>${sel2}</td>
+        <td class="small">${(() => { const ps = subPilihan(p, subMk); return ps.length ? ps.map(x => `<label style="display:inline-flex;gap:4px;align-items:center;margin:0 8px 2px 0;white-space:nowrap" title="${esc(x.teks || '')}"><input type="checkbox" data-sk="${kn}" value="${esc(x.id)}" ${(p.sub || []).includes(x.id) ? 'checked' : ''}>${esc(x.kode || x.id)}</label>`).join('') : '<span class="muted">pilih CPMK dulu</span>'; })()}</td>
         <td><input class="inp pnum" type="number" min="0" step="any" data-b="${kn}" value="${p.bobot == null ? '' : p.bobot}" style="width:80px"></td></tr>`; }).join('')}
       </tbody></table></div>
       ${(() => { const w = periksaPeta(t.kolom, st.peta, c); return w.length ? `<div class="ribbon info" style="margin-top:8px">${icon('alert')} <div>${w.map(esc).join('<br>')}</div></div>` : ''; })()}
@@ -94,6 +97,7 @@ export default function nilaiView(el) {
     petaEl.querySelectorAll('[data-bp]').forEach(x => x.oninput = () => { pk(x.dataset.bp).bagi[+x.dataset.i].persen = +x.value || 0; });
     petaEl.querySelectorAll('[data-bp]').forEach(x => x.onchange = () => gambarPeta());
     petaEl.querySelectorAll('[data-bx]').forEach(x => x.onclick = () => { const p = pk(x.dataset.bx); p.bagi.splice(+x.dataset.i, 1); if (p.bagi.length <= 1) { p.cpmk = (p.bagi[0] || {}).cpmk || ''; delete p.bagi; } else rata(p.bagi); gambarPeta(); });
+    petaEl.querySelectorAll('[data-sk]').forEach(x => x.onchange = () => { const p = pk(x.dataset.sk); p.subManual = true; p.sub = Array.from(petaEl.querySelectorAll(`[data-sk="${CSS.escape(x.dataset.sk)}"]:checked`)).map(y => y.value); });
     petaEl.querySelectorAll('[data-b]').forEach(i => i.oninput = () => { (st.peta[i.dataset.b] = st.peta[i.dataset.b] || { cpmk: '' }).bobot = i.value === '' ? 1 : +i.value; });
     petaEl.querySelector('#n-hitung').onclick = () => { hitung(); hasilEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
     gambarHasil();
@@ -127,7 +131,7 @@ export default function nilaiView(el) {
     const lihat = h.mahasiswa.map((m, i) => [m, i]).filter(([m]) => !st.kelasLihat || m.kelas === st.kelasLihat);
     const cplAll = Array.from(new Set(cpmkMk().flatMap(c => c.cpl || []))).sort((a, b) => kodeCpl(a).localeCompare(kodeCpl(b), 'id', { numeric: true }));
     const sel = (v) => v == null ? '<td class="kosong" title="Belum diisi">–</td>' : `<td class="num" style="font-weight:700;color:${v >= ambang ? '#0f8a5f' : '#b42335'}">${fmt(v, 1)}</td>`;
-    hasilEl.innerHTML = `<div class="card" style="margin-top:14px">${head('3 · Hasil capaian CPL', `${esc((mk() || {}).nama || '')} · ${esc(st.smt)} · ${h.mhs} mahasiswa${banyakKelas ? ' · ' + h.kelas.length + ' kelas' : ''} · ambang ${fmt(ambang)}, target ${fmt(target)}%`, 'target', '#10b981', `<button class="btn sm" id="n-xlsx">${icon('download')} Unduh Excel</button>${can('rps', { mk: st.mk, prodi: (mk() || {}).prodi }) ? `<button class="btn pri sm" id="n-simpan">${icon('check')} Simpan hasil</button>` : ''}`)}
+    hasilEl.innerHTML = `<div class="card" style="margin-top:14px">${head('3 · Hasil capaian CPL', `${esc((mk() || {}).nama || '')} · ${esc(st.smt)} · ${h.mhs} mahasiswa${banyakKelas ? ' · ' + h.kelas.length + ' kelas' : ''} · ambang ${fmt(ambang)}, target ${fmt(target)}%`, 'target', '#10b981', `<button class="btn sm" id="n-lap" title="Laporan per kelas untuk lampiran BKD">${icon('download')} Laporan Word</button><button class="btn sm" id="n-xlsx">${icon('download')} Unduh Excel</button>${can('rps', { mk: st.mk, prodi: (mk() || {}).prodi }) ? `<button class="btn pri sm" id="n-simpan">${icon('check')} Simpan hasil</button>` : ''}`)}
       ${asing ? `<div class="ribbon" style="background:#fef3c7;border-color:#f59e0b;margin:8px 0">${icon('alert')} Sebagian NIM tidak cocok dengan aturan angkatan (digit ke-${P.nimPos}, ${P.nimLen} digit). Baris itu masuk angkatan "?" dan tidak ikut rekap. Periksa aturan di Data Induk, Parameter.</div>` : ''}
       ${h.takTerpetakan.length ? `<div class="small muted" style="margin:6px 0">Kolom diabaikan: ${esc(h.takTerpetakan.join(', '))}</div>` : ''}
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start">
@@ -148,6 +152,7 @@ export default function nilaiView(el) {
     </div>`;
     const bs = hasilEl.querySelector('#n-simpan'); if (bs) bs.onclick = simpan;
     hasilEl.querySelector('#n-xlsx').onclick = () => unduhExcel(h);
+    hasilEl.querySelector('#n-lap').onclick = () => bukaLaporan(mk(), st.smt.trim(), st.kelasLihat || h.kelas[0] || '');
     hasilEl.querySelectorAll('[data-rp]').forEach(tr => tr.onclick = () => bukaRapor(+tr.dataset.rp));
     const kl = hasilEl.querySelector('#n-kl'); if (kl) kl.onchange = () => { st.kelasLihat = kl.value; gambarHasil(); };
     const rad = hasilEl.querySelector('#n-rad');
@@ -217,11 +222,77 @@ export default function nilaiView(el) {
     tampil2(); document.body.appendChild(bg);
   }
 
+  /* ---------- laporan Word per kelas (lampiran BKD) ---------- */
+  async function kumpulanKelas(m, smt) {
+    const out = {};
+    let docs = []; try { docs = (await DB.dok.daftar('nilai')).filter(d => d.mk === m.id && d.smt === smt); } catch (e) { /* hanya data yang sedang dibuka */ }
+    docs.forEach(d => { out[d.kelas || ''] = { kelas: d.kelas || '', kolom: d.kolom || [], peta: d.peta || {}, mhs: d.mhs || [] }; });
+    if (st.tabel && st.mk === m.id && st.smt.trim() === smt) {
+      const kb = st.kelas.trim(), g = {};
+      st.tabel.mhs.forEach(x => { const k = x.kelas || kb; (g[k] = g[k] || []).push(x); });
+      Object.entries(g).forEach(([k, mhs]) => { out[k] = { kelas: k, kolom: st.tabel.kolom.map(c => c.nama), peta: st.peta, mhs }; });
+    }
+    return Object.values(out).filter(k => k.mhs.length).sort((a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true }));
+  }
+  async function bukaLaporan(m, smt, kelasAwal) {
+    if (!m || !smt) { toast('Pilih mata kuliah dan isi semester dulu.'); return; }
+    const kel = await kumpulanKelas(m, smt);
+    if (!kel.length) { toast('Data nilai per mahasiswa untuk semester ini belum ada. Hitung atau buka data nilai dulu.'); return; }
+    const bolehSimpan = can('rps', { mk: m.id, prodi: m.prodi }), model = {};
+    const mod = (k) => model[k.kelas] || (model[k.kelas] = modelKelas({ mk: m, smt, ...k }));
+    const tlAda = (M) => S.tl.find(t => t.id === idTlMk(m.id, smt, M.kelas));
+    const tlOf = (M) => { const x = tlAda(M); return x ? { analisis: x.temuan || '', tindakan: x.tindakan || '' } : { analisis: drafAnalisis(M), tindakan: drafTindakLanjut(M) }; };
+    const dsn = S.dosen.find(d => d.id === (ctx.role === 'dosen' ? ctx.dosen : dosenUtamaMk(S, m.id))) || {};
+    let pilih = kel.some(k => k.kelas === kelasAwal) ? kelasAwal : kel[0].kelas;
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    const tutup = () => bg.remove();
+    function tampil() {
+      const semua = pilih === '*', M = semua ? null : mod(kel.find(k => k.kelas === pilih)), tl = M ? tlOf(M) : null;
+      const ta = 'width:100%;max-width:100%;box-sizing:border-box;margin-top:4px';
+      bg.innerHTML = `<div class="modal card wide" role="dialog" aria-modal="true" style="max-width:860px;width:96vw"><h3 style="margin:0">Laporan capaian pembelajaran (Word)</h3>
+        <div class="small muted">${esc(m.kode || m.id)} ${esc(m.nama)} · ${esc(smt)} · lampiran BKD bidang pengajaran</div>
+        <div class="modal-isi" style="max-height:70vh;overflow:auto;margin-top:10px">
+        <label class="small">Kelas <select class="inp" id="lp-kls" style="width:auto">${kel.map(k => `<option value="${esc(k.kelas)}" ${k.kelas === pilih ? 'selected' : ''}>Kelas ${esc(k.kelas || '-')} (${k.mhs.length} mahasiswa)</option>`).join('')}${kel.length > 1 ? `<option value="*" ${semua ? 'selected' : ''}>Semua kelas dalam satu berkas</option>` : ''}</select></label>
+        ${semua ? `<p class="small" style="margin-top:10px">${kel.length} kelas, masing-masing mulai di halaman baru dengan perbandingan antarkelas. Analisis dan tindak lanjut tiap kelas diambil dari catatan yang sudah disimpan, atau draf otomatis bila belum ada. Untuk menyunting, pilih kelasnya satu per satu.</p>` : `
+        <div class="small" style="margin:8px 0">${M.n} mahasiswa · ${M.cplRows.filter(r => r.status === 'ok').length} dari ${M.cplRows.length} CPL tercapai · ${M.mhsRows.filter(x => x.st.ok === false).length} mahasiswa perlu tindak lanjut · ${M.subRows.length ? M.subRows.length + ' Sub-CPMK terukur' : 'Sub-CPMK belum dipetakan ke komponen penilaian (laporan sampai CPMK)'}</div>
+        <label class="small" style="display:block">Analisis hasil ${tlAda(M) ? '(tersimpan)' : '(draf otomatis, silakan sunting)'}<textarea class="inp" id="lp-an" rows="6" style="${ta}">${esc(tl.analisis)}</textarea></label>
+        <label class="small" style="display:block;margin-top:8px">Rencana tindak lanjut (satu tindakan per baris)<textarea class="inp" id="lp-tl" rows="6" style="${ta}">${esc(tl.tindakan)}</textarea></label>
+        <div class="small" style="margin-top:4px"><a href="#" id="lp-draf">Isi ulang dengan draf otomatis</a></div>
+        ${bolehSimpan ? `<label class="small" style="display:flex;gap:6px;align-items:flex-start;margin-top:8px"><input type="checkbox" id="lp-simpan" checked> <span>Simpan analisis dan tindak lanjut ke catatan Tindak Lanjut prodi agar terpantau prodi dan SPM. Jangan tulis nama mahasiswa di dua isian ini.</span></label>` : ''}`}
+        <div class="small muted" style="margin-top:8px">Berkas Word memuat NIM dan nama mahasiswa. Gunakan hanya untuk BKD dan penjaminan mutu.</div></div>
+        <div class="drawer-act" style="margin-top:10px"><button class="btn sm" id="lp-x">Batal</button><button class="btn pri sm" id="lp-unduh">${icon('download')} Unduh Word</button></div></div>`;
+      bg.querySelector('#lp-x').onclick = tutup;
+      bg.querySelector('#lp-kls').onchange = (e) => { pilih = e.target.value; tampil(); };
+      const dr = bg.querySelector('#lp-draf'); if (dr) dr.onclick = (e) => { e.preventDefault(); bg.querySelector('#lp-an').value = drafAnalisis(M); bg.querySelector('#lp-tl').value = drafTindakLanjut(M); };
+      bg.querySelector('#lp-unduh').onclick = async (ev) => {
+        const bt = ev.currentTarget; bt.disabled = true; bt.textContent = 'Menyusun…';
+        try {
+          let daftar;
+          if (semua) daftar = kel.map(k => { const X = mod(k); return { model: X, tl: tlOf(X) }; });
+          else {
+            const t = { analisis: bg.querySelector('#lp-an').value.trim(), tindakan: bg.querySelector('#lp-tl').value.trim() };
+            daftar = [{ model: M, tl: t }];
+            const cb = bg.querySelector('#lp-simpan');
+            if (cb && cb.checked && (t.analisis || t.tindakan)) {
+              const lama = tlAda(M) || {};
+              await save('tl', { ...lama, id: idTlMk(m.id, smt, M.kelas), prodi: m.prodi, mk: m.id, smt, kelas: M.kelas, cpl: lama.cpl || '', angkatan: lama.angkatan || '', temuan: t.analisis, tindakan: t.tindakan, pj: lama.pj || dsn.nama || '', status: lama.status || 'rencana', revisi: lama.revisi || '', tgl: lama.tgl || new Date().toISOString().slice(0, 10), sumber: 'laporan-mk' }, `Tindak lanjut ${m.kode || m.id} ${smt} kelas ${M.kelas || '-'}`);
+            }
+          }
+          unduh(await laporanMkWord({ daftar, pembanding: kel.map(mod).filter(X => !daftar.some(d => d.model === X)), pengesah: { nama: dsn.nama || '', nip: dsn.nip || dsn.nidn || '' } }), namaBerkasLaporan(m, smt, semua ? '' : M.kelas));
+          await addLog(`Unduh laporan capaian ${m.kode || m.id} ${smt}${semua ? ' semua kelas' : ' kelas ' + (M.kelas || '-')}`);
+          tutup(); toast('Laporan Word diunduh.');
+        } catch (e) { bt.disabled = false; bt.textContent = 'Unduh Word'; toast('Laporan gagal dibuat: ' + (e.message || e)); }
+      };
+    }
+    bg.onclick = (e) => { if (e.target === bg) tutup(); };
+    tampil(); document.body.appendChild(bg);
+  }
+
   async function simpan() {
     const m = mk(), smt = st.smt.trim(), h = st.hasil;
     if (!m || !smt || !h) return;
     if (h.angkatan.includes('?') && !(await tanya('Sebagian mahasiswa tidak terbaca angkatannya dan tidak ikut rekap, tetapi datanya tetap tersimpan per mahasiswa. Lanjutkan?', 'Simpan'))) return;
-    const peta = {}; st.tabel.kolom.forEach(k => { const p = st.peta[k.nama]; if (p && (p.cpmk || (p.bagi || []).length)) peta[k.nama] = { cpmk: p.cpmk || ((p.bagi || [])[0] || {}).cpmk || '', bobot: +p.bobot || 1, ...((p.bagi || []).length ? { bagi: p.bagi.filter(x => x.cpmk).map(x => ({ cpmk: x.cpmk, persen: +x.persen || 0 })) } : {}) }; });
+    const peta = {}; st.tabel.kolom.forEach(k => { const p = st.peta[k.nama]; if (p && (p.cpmk || (p.bagi || []).length)) peta[k.nama] = { cpmk: p.cpmk || ((p.bagi || [])[0] || {}).cpmk || '', bobot: +p.bobot || 1, ...((p.bagi || []).length ? { bagi: p.bagi.filter(x => x.cpmk).map(x => ({ cpmk: x.cpmk, persen: +x.persen || 0 })) } : {}), ...((p.sub || []).length ? { sub: p.sub.slice() } : {}), ...(p.subManual ? { subManual: true } : {}) }; });
     const tgl = new Date().toISOString().slice(0, 10), pre = `CN-${m.id}-${kunci(smt)}-`, kelasSet = new Set(h.kelas);
     const baru = h.baris.filter(b => b.angkatan !== '?').map(b => ({ id: `${pre}${kunci(b.kelas) || 'semua'}-${b.angkatan}-${b.cpl}`, prodi: m.prodi, angkatan: b.angkatan, cpl: b.cpl, pi: '', mk: m.id, smt, kelas: b.kelas, n: b.n, lulus: b.lulus, rata: +b.rata.toFixed(1), ambang, peta: Object.fromEntries(Object.entries(peta).map(([k, v]) => [k.slice(0, 40), v])), catatan: `Dari nilai ${m.nama}, ${smt}${b.kelas ? ', kelas ' + b.kelas : ''}`, tgl }));
     if (!baru.length) { toast('Tidak ada angkatan yang terbaca dari NIM.'); return; }
@@ -248,7 +319,7 @@ export default function nilaiView(el) {
     st.tabel = t; st.teks = '';
     const simpanan = S.capaian.find(r => r.mk === st.mk && r.peta), tebak = tebakPeta(t.kolom, cpmkMk()), dariRps = petaDariRps(S, st.mk, t.kolom);
     st.dariRps = [];
-    st.peta = {}; t.kolom.forEach(k => { const s = simpanan && simpanan.peta[k.nama.slice(0, 40)]; if (s) st.peta[k.nama] = JSON.parse(JSON.stringify(s)); else if (dariRps[k.nama]) { st.peta[k.nama] = JSON.parse(JSON.stringify(dariRps[k.nama])); st.dariRps.push(k.nama); } else st.peta[k.nama] = tebak[k.nama]; });
+    st.peta = {}; t.kolom.forEach(k => { const s = simpanan && simpanan.peta[k.nama.slice(0, 40)]; if (s) st.peta[k.nama] = JSON.parse(JSON.stringify(s)); else if (dariRps[k.nama]) { st.peta[k.nama] = JSON.parse(JSON.stringify(dariRps[k.nama])); st.dariRps.push(k.nama); } else st.peta[k.nama] = tebak[k.nama]; if (st.peta[k.nama] && !st.peta[k.nama].sub && dariRps[k.nama] && dariRps[k.nama].sub) st.peta[k.nama].sub = dariRps[k.nama].sub.slice(); });
     ulang();
   }
 
@@ -280,6 +351,7 @@ export default function nilaiView(el) {
       st.peta = d.peta || {}; st.hasil = null; st.auto = true; ulang();
     } catch (e) { toast('Data tidak terbaca: ' + (e.message || e)); }
   });
+  el.querySelectorAll('[data-lap]').forEach(b => b.onclick = () => { const g = daftarGrup[+b.dataset.lap], m = S.mk.find(x => x.id === g.mk); if (m) bukaLaporan(m, g.smt, g.kelas); });
   el.querySelectorAll('[data-hapus]').forEach(b => b.onclick = async () => {
     const g = daftarGrup[+b.dataset.hapus]; if (!(await tanya(`Hapus hasil dan data mahasiswa ${g.smt}${g.kelas ? ' kelas ' + g.kelas : ''} untuk mata kuliah ini?`, 'Hapus'))) return;
     for (const r of g.baris) await remove('capaian', r.id);

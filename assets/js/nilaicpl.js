@@ -111,3 +111,31 @@ export function hitungCpl({ tabel, cpmk, bobotCpmk, peta, ambang, nimPos, nimLen
 
 /** Status per CPL: 'ok' bila persen ≥ target, 'near' bila selisih ≤ 10 poin, selain itu 'bad'. */
 export const statusCapaian = (persen, target) => persen == null ? 'na' : persen >= target ? 'ok' : persen >= target - 10 ? 'near' : 'bad';
+
+/** Sub-CPMK yang boleh dipilih untuk satu kolom: Sub-CPMK milik CPMK yang dipetakan ke kolom itu. */
+export const subPilihan = (p, sub) => { const cs = new Set(bagianKolom(p).map(x => x.cpmk)); return sub.filter(s => cs.has(s.cpmk)); };
+/** Rapikan pemetaan Sub-CPMK satu kolom: buang Sub-CPMK di luar CPMK kolom; bila belum ada dan CPMK-nya hanya punya satu Sub-CPMK, pakai itu. */
+export function rapikanSub(p, sub) {
+  if (!p) return p;
+  const boleh = subPilihan(p, sub), ids = new Set(boleh.map(s => s.id));
+  p.sub = (p.sub || []).filter(id => ids.has(id));
+  if (!p.sub.length) { const cs = Array.from(new Set(bagianKolom(p).map(x => x.cpmk))); cs.forEach(c => { const ss = boleh.filter(s => s.cpmk === c); if (ss.length === 1) p.sub.push(ss[0].id); }); }
+  return p;
+}
+/** Skor Sub-CPMK per mahasiswa dari kolom yang dipetakan ke Sub-CPMK (peta[kolom].sub). Skor = rata-rata berbobot kolom yang mengukurnya.
+    Hasil: { ids: [Sub-CPMK terukur], skor: [{idSub: skor}] sejajar dengan tabel.mhs }. */
+export function hitungSub({ tabel, peta, sub }) {
+  const ids = sub.map(s => s.id).filter(id => tabel.kolom.some(k => ((peta[k.nama] || {}).sub || []).includes(id)));
+  const skor = tabel.mhs.map(m => {
+    const o = {};
+    ids.forEach(id => { let s = 0, b = 0; tabel.kolom.forEach((k, j) => { const p = peta[k.nama]; if (!p || !(p.sub || []).includes(id) || m.v[j] == null) return; const w = +p.bobot > 0 ? +p.bobot : 1; s += w * m.v[j]; b += w; }); if (b) o[id] = s / b; });
+    return o;
+  });
+  return { ids, skor };
+}
+/** Statistik deret skor: n, rata, min, maks, simpangan baku (populasi), jumlah dan persen yang mencapai ambang. */
+export function statistik(arr, ambang) {
+  const a = arr.filter(v => v != null && Number.isFinite(v)); if (!a.length) return { n: 0, rata: null, min: null, maks: null, sd: null, lulus: 0, persen: null };
+  const n = a.length, rata = a.reduce((s, v) => s + v, 0) / n, sd = Math.sqrt(a.reduce((s, v) => s + (v - rata) ** 2, 0) / n), lulus = a.filter(v => v >= ambang).length;
+  return { n, rata, min: Math.min(...a), maks: Math.max(...a), sd, lulus, persen: lulus / n * 100 };
+}

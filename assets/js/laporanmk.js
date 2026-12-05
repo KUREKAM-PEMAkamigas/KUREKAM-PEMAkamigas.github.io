@@ -202,7 +202,7 @@ function bandingKelas(mk, smt, models) {
 export async function laporanMkWord({ daftar, pengesah, pembanding = [] }) {
   const M0 = daftar[0].model, maksKol = Math.max(...daftar.map(d => d.model.cplIds.length + d.model.cpmkAda.length));
   const landscape = maksKol > 8, W = landscape ? 15200 : 10300;
-  const logo = await muatBerkas('assets/img/logo-pem-akamigas.png'), images = {}, B = [];
+  const logo = await muatBerkas('assets/img/logo-rps.png'), images = {}, B = [];
   const banding = bandingKelas(M0.mk, M0.smt, pembanding.concat(daftar.map(d => d.model)));
   for (let i = 0; i < daftar.length; i++) {
     const { model: M, tl } = daftar[i];

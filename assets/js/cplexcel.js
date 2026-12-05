@@ -77,7 +77,7 @@ export async function imporCpl(file, pid) {
     if (ada) { const sama = ada.ranah === d.ranah && String(ada.sn || '') === d.sn && nz(ada.teks).replace(/\s+/g, ' ') === d.teks && JSON.stringify(ada.pl || []) === JSON.stringify(d.pl) && JSON.stringify(iabeeOf(ada)) === JSON.stringify(d.iabee); if (!sama) ubah.push({ ...ada, ...d }); else tetap++; } else baru.push({ ...d, prodi: pid });
   }
   const hp = rencanaHapus('cpl', cpl.filter(x => !disebut.has(norm(x.kode))));
-  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: semua baris sama dengan data di aplikasi.' : 'Tidak ada baris data terbaca.'); return; }
+  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'CPL', baru: baru.map(d => `${d.ranah}: ${d.teks.slice(0, 80)}`), ubah: ubah.map(d => ({ label: `${d.kode} ${d.teks.slice(0, 60)}`, detail: bedaRingkas(cpl.find(x => x.id === d.id), d) })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpl(pid, awalCadangan()); await hp.jalan(pid); }
   if (ubah.length) await saveMany('cpl', ubah, `Impor Excel: perbarui ${ubah.length} CPL (${pid})`);

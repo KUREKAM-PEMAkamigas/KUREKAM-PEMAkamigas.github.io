@@ -75,33 +75,49 @@ export async function bacaRps(file) {
     if (!j.length) continue;
     if (!o.prodiTeks) { const x = j.find(c => /program studi/i.test(c)); if (x) o.prodiTeks = satu(x.match(/program studi[^\n]*/i)[0]); }
     if (r[0] && /^mata kuliah \(mk\)/i.test(r[0]) && R[i + 1]) {
-      const d = R[i + 1].filter(c => c !== ''); o.nama = satu(d[0] || ''); o.kode = (d.find(c => /^[A-Za-z]{2,4}\d{3,5}$/.test(satu(c))) || '').trim(); o.rumpun = satu(d[2] || '');
+      /* baris isi = baris pertama sesudah judul yang memuat kode MK (baris "Teori | Praktikum" dilewati) */
+      const isi = R.slice(i + 1, i + 4).find(x => x.some(c => /^[A-Za-z]{2,4}\d{3,5}$/.test(satu(c)))) || R[i + 1];
+      const d = isi.filter(c => c !== ''); o.nama = satu(d[0] || ''); o.kode = (d.find(c => /^[A-Za-z]{2,4}\d{3,5}$/.test(satu(c))) || '').trim(); o.rumpun = satu(d[2] || '');
       const idx = d.findIndex(c => /^[A-Za-z]{2,4}\d{3,5}$/.test(satu(c))); const ang = d.slice(idx + 2).filter(c => /^\d+([.,]\d+)?$/.test(satu(c)));
       o.T = angka(ang[0]); o.P = angka(ang[1]); o.smt = angka(ang[2]); o.tgl = satu(d[d.length - 1] || '');
     }
-    const kj = j.findIndex(c => /^cpl-?\s*\d+$/i.test(satu(c))); if (kj >= 0 && j[kj + 1] && j[kj + 1].length > 15) o.cpl.push({ kode: satu(j[kj]).toUpperCase(), teks: satu(j[kj + 1]) });
+    const kj = j.findIndex(c => /^cpl-?\s*\d+(-\s*[a-z]{1,2}\d+)*$/i.test(satu(c))); if (kj >= 0 && j[kj + 1] && j[kj + 1].length > 15) o.cpl.push({ kode: satu(j[kj]).toUpperCase().replace(/\s+/g, ''), teks: satu(j[kj + 1]) });
     const kc = j.findIndex(c => /^cpmk-?\s*\d+$/i.test(satu(c))); if (kc >= 0 && j[kc + 1] && j[kc + 1].length > 25) o.cpmk.push({ kode: satu(j[kc]).toUpperCase(), teks: satu(j[kc + 1]) });
-    const ks = j.findIndex(c => /^sub-?\s*cpmk-?\s*\d+$/i.test(satu(c))); if (ks >= 0 && j[ks + 1] && j[ks + 1].length > 25) o.sub.push({ kode: satu(j[ks]).replace(/\s+/g, '').replace(/^sub-?cpmk-?/i, 'Sub-CPMK-'), teks: satu(j[ks + 1]) });
+    const ks = j.findIndex(c => /^sub-?\s*cpmk-?\s*\d+$/i.test(satu(c))); if (ks >= 0 && j[ks + 1] && j[ks + 1].length > 25) o.sub.push({ kode: satu(j[ks]).replace(/\s+/g, '').replace(/^sub-?cpmk-?/i, 'Sub-CPMK-'), teks: satu(j[ks + 1]).replace(/\s*\((?:[CPA]\d(?:,\s*)?)+\)(\s*\.?)$/, '$1') });
     /* korelasi CPMK terhadap Sub-CPMK */
     if (r.filter(c => /^sub-?\s*cpmk-?\s*\d+$/i.test(satu(c))).length >= 2) o._kh = r.map(c => (satu(c).match(/^sub-?\s*cpmk-?\s*(\d+)$/i) || [])[1] || null);
     else if (o._kh && j.length > 1 && /^cpmk-?\s*\d+$/i.test(satu(j[0])) && r.some(c => /[✓✔vV√]/.test(c))) o.korelasi.push({ cpmk: satu(j[0]).toUpperCase().replace(/^CPMK-?/, ''), sub: r.map((c, x) => /[✓✔√]/.test(c) && o._kh[x] ? o._kh[x] : null).filter(Boolean) });
-    if (/^dis?kripsi/i.test(r[0])) o.deskripsi = rapi(r[1] || '');
-    if (/^bahan kajian/i.test(r[0])) o.bahan = rapi(r[1] || '');
-    if (/^dosen pengampu/i.test(r[0])) o.pengampu = satu(r[1] || '');
-    if (/^mata ?kuliah syarat/i.test(r[0])) o.syarat = satu(r[1] || '');
-    if (/^pustaka/i.test(r[0])) o._pus = true;
-    else if (o._pus && !/^dosen pengampu/i.test(r[0])) { const t = j.join('\n'); if (/^(utama|pendukung):?$/i.test(satu(t))) o.pustaka += (o.pustaka ? '\n' : '') + satu(t).replace(':', '') + ':\n'; else o.pustaka += rapi(t) + '\n'; }
+    /* tabel portofolio penilaian (unduhan KUREKAM): kolom CPL dan CPMK menunjukkan CPL yang didukung tiap CPMK */
+    if (/^mg$/i.test(satu(r[0])) && /^cpl$/i.test(satu(r[1] || '')) && /^cpmk$/i.test(satu(r[2] || ''))) { o._pf = { cpl: '' }; continue; }
+    if (o._pf) { if (!/^\d{1,2}$/.test(satu(r[0]))) o._pf = null; else { if (satu(r[1])) o._pf.cpl = satu(r[1]); const kc = (satu(r[2] || '').match(/^cpmk-?\s*0*(\d+)$/i) || [])[1]; if (kc && o._pf.cpl) { o.cpmkCpl = o.cpmkCpl || {}; (o.cpmkCpl[+kc] = o.cpmkCpl[+kc] || []).includes(o._pf.cpl) || o.cpmkCpl[+kc].push(o._pf.cpl); } continue; } }
+    const isiSel = (x) => /^\.{3,}$/.test(satu(x)) ? '' : rapi(x || '');
+    if (/^d[ei]s?kripsi/i.test(r[0])) o.deskripsi = isiSel(r[1]);
+    if (/^bahan kajian/i.test(r[0])) o.bahan = isiSel(r[1]);
+    if (/^dosen pengampu/i.test(r[0])) o.pengampu = satu(isiSel(r[1]));
+    if (/^mata ?kuliah syarat/i.test(r[0])) o.syarat = satu(r[1] || '').replace(/^-$/, '');
+    /* pustaka: isi di sel sebelah judul (format unduhan KUREKAM) atau di baris-baris sesudah judul (format lama) */
+    if (/^pustaka/i.test(r[0])) {
+      o._pus = true; const v = isiSel(r[1]);
+      if (v && !/^(utama|pendukung):?$/i.test(satu(v))) o.pustaka += (/pendukung/i.test(r[0]) ? 'Pendukung:\n' : /utama/i.test(r[0]) ? 'Utama:\n' : '') + v + '\n';
+    } else if (o._pus && !/^dosen pengampu/i.test(r[0])) { const t = j.join('\n'); if (/^(utama|pendukung):?$/i.test(satu(t))) o.pustaka += (o.pustaka ? '\n' : '') + satu(t).replace(':', '') + ':\n'; else o.pustaka += rapi(t) + '\n'; }
     if (/^dosen pengampu/i.test(r[0])) o._pus = false;
     /* tabel 16 pertemuan */
-    if (/^\d{1,2}$/.test(satu(r[0])) && r.length >= 7 && /sub-?\s*cpmk/i.test(r[1] || '')) {
+    const ujianBaris = /^\d{1,2}$/.test(satu(r[0])) && /^\s*(\*\*)?(uts|uas|ujian|evaluasi tengah|evaluasi akhir)\b/i.test(r[1] || '');
+    if (ujianBaris) {
+      const t = rapi(r[1]), tek = (t.match(/Teknik:\s*([^\n·]+)(?:·\s*([^\n]+))?/i) || []);
+      o.ujian.push({ m: +satu(r[0]), jenis: /tengah|uts/i.test(t.split('\n')[0]) ? 'UTS' : 'UAS', teks: satu(tek[1] || t).replace(/^-$/, ''), metode: satu(tek[2] || ''), materi: satu((t.split('\n')[0].match(/^(?:uts|uas)\s*:\s*(.+)$/i) || [])[1] || ''), bobot: angka(r[r.length - 1]) });
+    } else if (/^\d{1,2}$/.test(satu(r[0])) && r.length >= 7 && /sub-?\s*cpmk/i.test(r[1] || '')) {
       const b = rapi(r[4] || ''), dg = rapi(r[5] || '');
       const bentuk = (b.match(/Bentuk:\s*([^\n]+)/i) || [])[1] || '', metode = (b.match(/Metode:\s*([\s\S]*?)(?=\n\s*(?:\[|Tugas|Bentuk:)|$)/i) || [])[1] || '';
-      o.minggu.push({ m: +satu(r[0]), subKode: (satu(r[1]).match(/sub-?\s*cpmk-?\s*(\d+)/i) || [])[1] || '', capaian: rapi(r[1]).split('\n').slice(1).join(' '), indikator: rapi(r[2] || ''), asesmen: satu(r[3] || ''), tatap: b, daring: dg, bentuk: satu(bentuk), metode: satu(metode), materi: rapi(r[6] || ''), bobot: angka(r[r.length - 1]) });
+      /* Sub-CPMK: semua kode di sel (satu pertemuan boleh memuat beberapa); indikator: nomor "3.1" dari unduhan dibuang; baris Integrasi pada sel tatap muka bukan isian tatap muka */
+      const kodeSub = (satu(r[1]).match(/sub-?\s*cpmk-?\s*\d+/gi) || []).map(k => k.replace(/\D/g, ''));
+      const tatap = b.split('\n').filter(l => !/^integrasi\b/i.test(l.trim())).join('\n');
+      o.minggu.push({ m: +satu(r[0]), subKode: kodeSub[0] || '', subKodeSemua: kodeSub, capaian: rapi(r[1]).split('\n').slice(1).join(' '), indikator: rapi(r[2] || '').split('\n').map(l => l.replace(/^\d+\.\d+\s+/, '')).join('\n'), asesmen: satu(r[3] || ''), asesmenTeknik: satu((rapi(r[3] || '').match(/Teknik\s*:\s*([^\n]+)/i) || [])[1] || ''), tatap: /^metode:/i.test(tatap) && !/\n/.test(tatap) ? '' : tatap, daring: dg, bentuk: satu(bentuk), metode: satu(metode), materi: rapi(r[6] || ''), bobot: angka(r[r.length - 1]) });
     } else if (/^\d{1,2}$/.test(satu(r[0])) && r.length <= 4 && /(evaluasi|ujian|uts|uas)/i.test(r[1] || '')) {
       o.ujian.push({ m: +satu(r[0]), jenis: /tengah|uts/i.test(r[1]) ? 'UTS' : 'UAS', teks: satu(r[1]), bobot: angka(r[r.length - 1]) });
     }
   }
-  delete o._kh; delete o._pus; o.pustaka = o.pustaka.trim();
+  delete o._kh; delete o._pus; delete o._pf; o.pustaka = o.pustaka.trim();
   if (!o.nama) o.peringatan.push('Nama dan kode mata kuliah tidak terbaca. Pastikan memakai format RPS baku.');
   if (!o.minggu.length) o.peringatan.push('Tabel pertemuan tidak terbaca.');
   return o;
@@ -137,25 +153,34 @@ const bolehIsi = (mk) => can('susun', mk) || dosenBolehIsiCpmk(mk) || !!(mk && m
 function susun(o, mk) {
   const penuh = bolehIsi(mk), ada = S.cpmk.filter(c => c.mk === mk.id);
   const cplP = S.cpl.filter(c => c.prodi === mk.prodi), pes = [];
-  const petaCpl = (k) => { const n = parseInt(String(k).replace(/\D/g, ''), 10); const x = cplP.find(c => norm(c.kode) === norm(k)) || cplP[n - 1]; return x ? x.id : null; };
+  /* kode CPL pada berkas boleh berupa "CPL01", "CPL-1", atau "CPL01-S01" (kode + unsur SN Dikti): dicocokkan menurut nomor CPL */
+  const noCpl = (k) => parseInt((String(k).match(/cpl\D{0,2}0*(\d+)/i) || [])[1], 10);
+  const petaCpl = (k) => { const n = noCpl(k); const x = cplP.find(c => norm(c.kode) === norm(k)) || cplP.find(c => noCpl(c.kode) === n) || cplP[n - 1]; return x ? x.id : null; };
   const cplIds = Array.from(new Set(o.cpl.map(c => petaCpl(c.kode)).filter(Boolean)));
   o.cpl.forEach(c => { if (!petaCpl(c.kode)) pes.push(`${c.kode} tidak ditemukan pada CPL prodi ${mk.prodi}. Hubungkan manual di menu CPMK.`); });
-  const cpmk = (!penuh || !o.cpmk.length) ? ada : (() => { const pk = []; return o.cpmk.map((c, i) => { const nt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(), ex = S.cpmk.find(x => x.prodi === mk.prodi && x.mk === mk.id && nt(x.teks) === nt(c.teks)); const kd = ex ? ex.kode : kodeBerikut(S, 'cpmk', mk.prodi, { pakai: pk }); pk.push(kd); return { id: `${mk.id}-C${i + 1}`, mk: mk.id, prodi: mk.prodi, kode: kd, _n: parseInt(String(c.kode).replace(/\D/g, ''), 10), teks: c.teks, cpl: cplIds }; }); })();
-  const noCp = (kodeSub) => { const k = o.korelasi.find(x => x.sub.includes(String(parseInt(kodeSub, 10)).padStart(2, '0')) || x.sub.includes(String(parseInt(kodeSub, 10)))); const c = k && cpmk.find(x => String(x._n != null ? x._n : parseInt(String(x.kode).replace(/\D/g, ''), 10)) === String(parseInt(k.cpmk, 10))); return (c || cpmk[0] || {}).id; };
-  const tot = {}; o.minggu.forEach(w => { const n = parseInt(w.subKode, 10); tot[n] = (tot[n] || 0) + w.bobot; }); const jum = Object.values(tot).reduce((a, b) => a + b, 0) || 1;
+  const cpmk = (!penuh || !o.cpmk.length) ? ada : (() => { const pk = []; return o.cpmk.map((c, i) => { const nt = (t) => norm(t), ex = S.cpmk.find(x => x.prodi === mk.prodi && x.mk === mk.id && nt(x.teks) === nt(c.teks)); const kd = ex ? ex.kode : kodeBerikut(S, 'cpmk', mk.prodi, { pakai: pk }); pk.push(kd); const nf = parseInt(String(c.kode).replace(/\D/g, ''), 10), cl = ((o.cpmkCpl || {})[nf] || []).map(petaCpl).filter(Boolean); return { id: ex ? ex.id : `${mk.id}-C${i + 1}`, mk: mk.id, prodi: mk.prodi, kode: kd, _n: nf, teks: c.teks, cpl: cl.length ? Array.from(new Set(cl)) : cplIds }; }); })();
+  const nCp = (x) => x._n != null ? x._n : parseInt(String(x.kode).replace(/\D/g, ''), 10);
+  /* CPMK induk Sub-CPMK: dari tabel korelasi; bila tidak ada, dari kode baku SUB-CPMK + nomor CPMK + urut (0501 -> CPMK05) */
+  const noCp = (kodeSub) => { const ns = parseInt(kodeSub, 10), k = o.korelasi.find(x => x.sub.some(v => parseInt(v, 10) === ns)); let c = k && cpmk.find(x => nCp(x) === parseInt(k.cpmk, 10)); if (!c && String(kodeSub).length >= 4) c = cpmk.find(x => nCp(x) === parseInt(String(kodeSub).slice(0, -2), 10)); return (c || cpmk[0] || {}).id; };
+  const tot = {}; o.minggu.forEach(w => { const ks = (w.subKodeSemua || [w.subKode]).filter(Boolean); ks.forEach(k => { const n = parseInt(k, 10); tot[n] = (tot[n] || 0) + w.bobot / ks.length; }); }); const jum = Object.values(tot).reduce((a, b) => a + b, 0) || 1;
   /* Sub-CPMK adalah rancangan prodi: bila sudah ada dan pengunggah dosen, tidak ditimpa; pertemuan RPS hanya dikaitkan ke Sub-CPMK yang ada menurut nomornya. */
   const exSub = S.sub.filter(x => x.mk === mk.id).sort((x, y) => String(x.kode).localeCompare(String(y.kode), 'id', { numeric: true })), tetap = !penuh && exSub.length > 0;
-  const pakaiS = [], sub = tetap ? [] : o.sub.map((s, i) => { const n = parseInt(s.kode.replace(/\D/g, ''), 10), cid = noCp(s.kode.replace(/\D/g, '')), par = cpmk.find(x => x.id === cid); const nt = (t) => String(t || '').toLowerCase().replace(/\s+/g, ' ').trim(), ex = S.sub.find(x => x.mk === mk.id && nt(x.teks) === nt(s.teks)); const kd = ex ? ex.kode : par ? kodeBerikut(S, 'sub', mk.prodi, { cpmk: par, pakai: pakaiS }) : s.kode; pakaiS.push(kd); return { id: `${mk.id}-S${i + 1}`, cpmk: cid, mk: mk.id, prodi: mk.prodi, kode: kd, teks: s.teks, bobot: Math.round((tot[n] || 0) / jum * 1000) / 10, _n: n }; });
+  const pakaiS = [], sub = tetap ? [] : o.sub.map((s, i) => { const n = parseInt(s.kode.replace(/\D/g, ''), 10), cid = noCp(s.kode.replace(/\D/g, '')), par = cpmk.find(x => x.id === cid); const nt = (t) => norm(t), ex = S.sub.find(x => x.mk === mk.id && nt(x.teks) === nt(s.teks)); const kd = ex ? ex.kode : par ? kodeBerikut(S, 'sub', mk.prodi, { cpmk: par, pakai: pakaiS }) : s.kode; pakaiS.push(kd); return { id: ex ? ex.id : `${mk.id}-S${i + 1}`, cpmk: cid, mk: mk.id, prodi: mk.prodi, kode: kd, teks: s.teks, bobot: Math.round((tot[n] || 0) / jum * 1000) / 10, _n: n }; });
   if (penuh && !can('susun', mk)) pes.push('Kurikulum 2023: CPMK dan Sub-CPMK dari RPS ini disimpan sebagai usulan dosen dan akan ditinjau prodi (setujui, gabungkan, atau ubah).');
   if (!penuh) pes.push(ada.length ? 'Peran Dosen: CPL, CPMK, dan Sub-CPMK rancangan prodi tidak diubah; yang diperbarui hanya isi RPS (pertemuan, deskripsi, pustaka). Bila Sub-CPMK belum dirancang prodi, Sub-CPMK dari file dipakai dan dikaitkan ke CPMK yang ada.' : 'MK ini belum punya CPMK. Minta Tim Kurikulum Prodi menyusun atau mengunggah RPS-nya terlebih dahulu.');
   else if (!cpmk.length) pes.push('CPMK tidak terbaca.');
   if (tetap) pes.push('Sub-CPMK sudah dirancang prodi dan tidak diubah. Pertemuan RPS dikaitkan ke Sub-CPMK prodi menurut urutan nomornya (Sub-CPMK 1 = Sub-CPMK pertama prodi).'); else if (!sub.length) pes.push('Sub-CPMK tidak terbaca.');
   const sumB = sub.reduce((a, s) => a + s.bobot, 0); if (sub.length && Math.abs(sumB - 100) > 0.5) { const d = Math.round((100 - sumB) * 10) / 10; sub[sub.length - 1].bobot = Math.round((sub[sub.length - 1].bobot + d) * 10) / 10; }
-  const semua = tetap ? exSub.map(s => s.id) : sub.map(s => s.id), subById = (n) => tetap ? (exSub[parseInt(n, 10) - 1] || {}).id : (sub.find(s => s._n === parseInt(n, 10)) || {}).id;
-  if (tetap) { const tak = Array.from(new Set(o.minggu.filter(w => !subById(w.subKode)).map(w => 'Sub-CPMK ' + w.subKode))); if (tak.length) pes.push(`Nomor ${tak.join(', ')} pada file tidak ada di Sub-CPMK prodi; pertemuan terkait dibiarkan tanpa Sub-CPMK, silakan pilih manual.`); }
+  /* Sub-CPMK prodi yang sudah ada dicocokkan menurut kode lengkap (0501 = SUB-CPMK0501), lalu menurut nomor urut (1 = Sub-CPMK pertama). */
+  const noSub = (x) => parseInt(String(x.kode).replace(/\D/g, ''), 10);
+  const subFile = o.sub.map(x => ({ n: parseInt(String(x.kode).replace(/\D/g, ''), 10), teks: x.teks }));
+  const subTetap = (v) => { const f = subFile.findIndex(x => x.n === v), t = f >= 0 ? norm(subFile[f].teks) : ''; return (t && exSub.find(s => norm(s.teks) === t)) || exSub.find(s => noSub(s) === v) || (f >= 0 && subFile.length === exSub.length ? exSub[f] : null) || exSub[v - 1]; };
+  const semua = tetap ? exSub.map(s => s.id) : sub.map(s => s.id), subById = (n) => { const v = parseInt(n, 10); return tetap ? (subTetap(v) || {}).id : (sub.find(s => s._n === v) || {}).id; };
+  const subMinggu = (w) => Array.from(new Set((w.subKodeSemua && w.subKodeSemua.length ? w.subKodeSemua : [w.subKode]).map(subById).filter(Boolean)));
+  if (tetap) { const tak = Array.from(new Set(o.minggu.filter(w => w.subKode && !subMinggu(w).length).map(w => 'Sub-CPMK ' + w.subKode))); if (tak.length) pes.push(`Nomor ${tak.join(', ')} pada file tidak ada di Sub-CPMK prodi; pertemuan terkait dibiarkan tanpa Sub-CPMK, silakan pilih manual.`); }
   const per = [];
-  o.minggu.forEach(w => per.push({ m: w.m, sub: subById(w.subKode) ? [subById(w.subKode)] : [], materi: w.materi, metode: [w.bentuk, w.metode].filter(Boolean).join('; '), asesmen: asesmenBersih(w.asesmen), bobot: w.bobot, indikator: w.indikator, tatap: w.tatap, daring: w.daring, integ: '', integUraian: '', sap: {} }));
-  o.ujian.forEach(u => per.push({ m: u.m, ujian: u.jenis, sub: semua, materi: u.jenis === 'UTS' ? 'Ujian Tengah Semester' : 'Ujian Akhir Semester', metode: 'Ujian', asesmen: u.teks, bobot: u.bobot, sap: {} }));
+  o.minggu.forEach(w => per.push({ m: w.m, sub: subMinggu(w), materi: w.materi, metode: [w.bentuk, w.metode].filter(Boolean).join('; '), asesmen: w.asesmenTeknik || asesmenBersih(w.asesmen), bobot: w.bobot, indikator: w.indikator, tatap: w.tatap, daring: w.daring, integ: '', integUraian: '', sap: {} }));
+  o.ujian.forEach(u => per.push({ m: u.m, ujian: u.jenis, sub: semua, materi: u.materi || (u.jenis === 'UTS' ? 'Ujian Tengah Semester' : 'Ujian Akhir Semester'), metode: u.metode || 'Ujian', asesmen: u.teks, bobot: u.bobot, sap: {} }));
   per.sort((a, b) => a.m - b.m);
   if (per.length && per.length !== 16) pes.push(`RPS memuat ${per.length} pertemuan (Pedoman umumnya 16 termasuk UTS dan UAS). Dibaca apa adanya.`);
   const bobotTot = per.reduce((a, p) => a + (+p.bobot || 0), 0); if (per.length && Math.abs(bobotTot - 100) > 0.5) pes.push(`Total bobot penilaian ${bobotTot}% (seharusnya 100%).`);
@@ -229,3 +254,6 @@ function tinjau(hasil, draw) {
   }, true);
   void prodiTag; void ctx;
 }
+
+/* untuk uji otomatis (alat/uji-sinkron.cjs) */
+export { susun as susunRps, cariMkAtauBaru as cariMkRps };

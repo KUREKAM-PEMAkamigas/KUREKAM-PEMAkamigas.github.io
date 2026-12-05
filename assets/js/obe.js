@@ -100,8 +100,8 @@ export function tabelObe(S, pid) {
     cek: [ck(cpl.every(c => mk.some(m => (m.cpl || []).includes(c.id) && (m.bk || []).length)), 'Setiap CPL memiliki MK yang memuat BK', 'Ada CPL yang tidak menemukan MK sekaligus BK', 'near')] });
 
   /* 11 */ const totSks = mk.reduce((a, m) => a + sksOf(m), 0);
-  tambah({ no: '11', sheet: '11. Susunan Mata Kuliah', judul: 'Susunan Mata Kuliah', kolom: ['Kode MK', 'Nama MK', 'SKS', 'Teori', 'Praktik', 1, 2, 3, 4, 5, 6, 7, 8].map(String),
-    baris: [...mk.map(m => [m.kode, m.nama, String(sksOf(m)), String(+m.T || 0), String(+m.P || 0), ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => V(+m.smt === s))]), ['', 'Jumlah SKS', String(totSks), String(mk.reduce((a, m) => a + (+m.T || 0), 0)), String(mk.reduce((a, m) => a + (+m.P || 0), 0)), '', '', '', '', '', '', '', '']],
+  tambah({ no: '11', sheet: '11. Susunan Mata Kuliah', judul: 'Susunan Mata Kuliah', kolom: ['Kode MK', 'Nama MK', 'SKS', 'Teori', 'Praktik', 1, 2, 3, 4, 5, 6, 7, 8, 'Kelompok'].map(String),
+    baris: [...mk.map(m => [m.kode, m.nama, String(sksOf(m)), String(+m.T || 0), String(+m.P || 0), ...[1, 2, 3, 4, 5, 6, 7, 8].map(s => V(+m.smt === s)), m.kel || '']), ['', 'Jumlah SKS', String(totSks), String(mk.reduce((a, m) => a + (+m.T || 0), 0)), String(mk.reduce((a, m) => a + (+m.P || 0), 0)), '', '', '', '', '', '', '', '', '']],
     cek: [ck(totSks >= P.totalSksMin, `${totSks} SKS (minimal ${P.totalSksMin})`, `${totSks} SKS, kurang dari ${P.totalSksMin}`)] });
 
   /* 12 */ const smts = [8, 7, 6, 5, 4, 3, 2, 1];

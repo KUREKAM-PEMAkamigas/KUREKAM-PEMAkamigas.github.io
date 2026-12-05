@@ -120,7 +120,7 @@ export async function imporSub(file, pid) {
   /* mode ganti semua: Sub-CPMK pada MK yang ada di berkas, tetapi tidak disebut, dihapus (hanya Kaprodi) */
   const hapusSub = kaprodi ? S.sub.filter(s => mkDisebut.has(s.mk) && !subDisebut.has(s.id) && !rec.has(s.id)) : [];
   const kMk = (id) => (S.mk.find(x => x.id === id) || {}).kode || '';
-  if (!baru.length && !ubah.length && !hapusSub.length && !bagi.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: semua baris sama dengan data di aplikasi.' : 'Tidak ada baris data terbaca.'); return; }
+  if (!baru.length && !ubah.length && !hapusSub.length && !bagi.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'Sub-CPMK', baru, ubah, tetap, lewat, catatan, boleh: hapusSub.map(s => `${s.kode} (${kMk(s.mk)})`), tahan: [] }); if (!mode) return;
   if (mode === 'ganti') await templatSub(pid, [...mkDisebut], awalCadangan());
   const simpan = [...rec.values()].filter(x => x.baru || x.ubah).map(x => x.d).concat(bagi.filter(o => !rec.has(o.id)));

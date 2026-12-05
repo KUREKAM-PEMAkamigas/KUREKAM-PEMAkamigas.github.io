@@ -75,13 +75,26 @@ export function imporObe(X, wb, pid) {
 
   /* 11, 12. Mata kuliah: kode asli, semester, SKS teori dan praktik, dan kelompok */
   const mk = [], mkBy = {};
-  l11.forEach(r => {
-    const no = s(r[0]).toUpperCase(); if (!/^MK\d+$/.test(no)) return;
-    const smt = [4, 5, 6, 7, 8, 9, 10, 11].findIndex(i => ya(r[i])) + 1, T = num(r[15]), Pp = num(r[16]), sks = num(r[3]);
-    const m = { id: P(no), prodi: pid, no, kode: s(r[1]) || no, nama: s(r[2]), smt: smt || 1, T, P: Pp, kel: KEL.kompetensi, kat: '', prasyarat: [], lokasi: Pp > T ? 'Laboratorium' : 'Kampus', bk: [], cpl: [], kunci: '' };
+  /* Dua tata letak dikenali: templat impor (No MK | Kode | Nama | SKS | Smt 1-8 | ... | SKS Teori | SKS Praktik) dan
+     unduhan Tabel OBE KUREKAM (Kode MK | Nama MK | SKS | Teori | Praktik | 1-8 | Kelompok). Kolom dicari menurut judulnya. */
+  const h11 = l11.findIndex(r => r.some(c => /^kode ?mk$/i.test(s(c))) && r.some(c => /^nama ?mk$/i.test(s(c))));
+  const K11 = { no: 0, kode: 1, nama: 2, sks: 3, T: 15, P: 16, kel: -1, smt: [4, 5, 6, 7, 8, 9, 10, 11] };
+  if (h11 >= 0) {
+    const h = l11[h11].map(s), cari = (re) => h.findIndex(c => re.test(c));
+    K11.no = cari(/^no ?mk$/i); K11.kode = cari(/^kode ?mk$/i); K11.nama = cari(/^nama ?mk$/i); K11.sks = cari(/^sks$/i); K11.T = cari(/teori/i); K11.P = cari(/praktik/i); K11.kel = cari(/^kelompok/i);
+    K11.smt = [1, 2, 3, 4, 5, 6, 7, 8].map(n => h.findIndex(c => new RegExp('^(smt|semester)?\\s*' + n + '$', 'i').test(c)));
+  }
+  const RE_KODE = /^[A-Z]{2,4}\d{3,5}$/;
+  l11.forEach((r, ri) => {
+    if (h11 >= 0 && ri <= h11) return;
+    const kodeAsli = s(r[K11.kode]).toUpperCase(), no = K11.no >= 0 && /^MK\d+$/i.test(s(r[K11.no])) ? s(r[K11.no]).toUpperCase() : (RE_KODE.test(kodeAsli) ? kodeAsli : '');
+    if (!no || !s(r[K11.nama])) return;
+    const smt = K11.smt.findIndex(i => i >= 0 && ya(r[i])) + 1, T = num(r[K11.T]), Pp = num(r[K11.P]), sks = K11.sks >= 0 ? num(r[K11.sks]) : T + Pp;
+    const kelTeks = K11.kel >= 0 ? s(r[K11.kel]) : '', kel = / - /.test(kelTeks) ? kelTeks : /^mku|wajib|umum/i.test(kelTeks) ? KEL.wajib : /^mbs|sains/i.test(kelTeks) ? KEL.sains : /^mbe|basic/i.test(kelTeks) ? KEL.basic : KEL.kompetensi;
+    const m = { id: P(no), prodi: pid, no, kode: kodeAsli || no, nama: s(r[K11.nama]), smt: smt || 1, T, P: Pp, kel, kat: '', prasyarat: [], lokasi: Pp > T ? 'Laboratorium' : 'Kampus', bk: [], cpl: [], kunci: '' };
     if (!smt) lap.push(`${m.kode} ${m.nama}: semester tidak terbaca.`);
     if (T + Pp !== sks) lap.push(`${m.kode} ${m.nama}: SKS ${sks} tidak sama dengan teori ${T} ditambah praktik ${Pp}.`);
-    mk.push(m); mkBy[no] = m;
+    mk.push(m); mkBy[no] = m; if (kodeAsli && !mkBy[kodeAsli]) mkBy[kodeAsli] = m;
   });
   if (l12) {
     const hi = cariBaris(l12, /^smt/i); if (hi >= 0) {
@@ -98,8 +111,8 @@ export function imporObe(X, wb, pid) {
 
   if (bk.length) lap.push('Bahan kajian dikaitkan ke BoK menurut kata kunci pada namanya (lembar 6 tidak memuat BoK). Periksa di menu BoK dan Bahan Kajian.');
   /* 8. BK terhadap MK, 9. CPL terhadap MK */
-  if (l8) { const hi = cariBaris(l8, /^kode mk/i); if (hi >= 0) { const h = l8[hi].map(x => s(x).toUpperCase()); l8.slice(hi + 1).forEach(r => { const m = mkBy[s(r[0]).toUpperCase()]; if (!m) return; h.forEach((x, i) => { if (/^BK\d+$/.test(x) && ya(r[i]) && bkBy[x]) m.bk.push(bkBy[x].id); }); }); } }
-  if (l9) { const hi = cariBaris(l9, /^mk\s*\/\s*cpl/i, 1) >= 0 ? cariBaris(l9, /^mk\s*\/\s*cpl/i, 1) : cariBaris(l9, /^mk/i, 0); if (hi >= 0) { const h = l9[hi].map(x => s(x).toUpperCase()); l9.slice(hi + 1).forEach(r => { const m = mkBy[s(r[0]).toUpperCase()]; if (!m) return; h.forEach((x, i) => { if (/^CPL\d+$/.test(x) && ya(r[i]) && cplBy[x]) m.cpl.push(cplBy[x].id); }); }); } }
+  if (l8) { const hi = cariBaris(l8, /^(kode )?mk\s*[\/\\]|^kode mk/i); if (hi >= 0) { const h = l8[hi].map(x => s(x).toUpperCase()); l8.slice(hi + 1).forEach(r => { const m = mkBy[s(r[0]).toUpperCase()]; if (!m) return; h.forEach((x, i) => { if (/^BK\d+$/.test(x) && ya(r[i]) && bkBy[x]) m.bk.push(bkBy[x].id); }); }); } }
+  if (l9) { const hi = cariBaris(l9, /^mk\s*[\/\\]\s*cpl/i, 1) >= 0 ? cariBaris(l9, /^mk\s*[\/\\]\s*cpl/i, 1) : cariBaris(l9, /^mk/i, 0); if (hi >= 0) { const h = l9[hi].map(x => s(x).toUpperCase()); l9.slice(hi + 1).forEach(r => { const m = mkBy[s(r[0]).toUpperCase()]; if (!m) return; h.forEach((x, i) => { if (/^CPL\d+$/.test(x) && ya(r[i]) && cplBy[x]) m.cpl.push(cplBy[x].id); }); }); } }
 
   /* 13, 14. CPMK: uraian dari lembar 13, kaitan MK dan CPL dari lembar 14 */
   const cpmkTeks = {}, cpmkCpl = {};
@@ -111,16 +124,23 @@ export function imporObe(X, wb, pid) {
     if (cplId && !c.cpl.includes(cplId)) c.cpl.push(cplId);
     return c;
   };
-  if (l14) { const hi = cariBaris(l14, /^mk\s*\/\s*cpl/i); if (hi >= 0) { const h = l14[hi].map(x => s(x).toUpperCase()); l14.slice(hi + 1).forEach(r => { const no = s(r[0]).toUpperCase(); if (!mkBy[no]) return; h.forEach((x, i) => { if (!/^CPL\d+$/.test(x) || !cplBy[x]) return; s(r[i]).split(/[,;\s]+/).map(q => q.toUpperCase()).filter(q => /^CPMK\d+$/.test(q)).forEach(q => ambilCpmk(no, q, cplBy[x].id)); }); }); } }
+  if (l14) { const hi = cariBaris(l14, /^mk\s*[\/\\]\s*cpl/i); if (hi >= 0) { const h = l14[hi].map(x => s(x).toUpperCase()); l14.slice(hi + 1).forEach(r => { const no = (mkBy[s(r[0]).toUpperCase()] || {}).no; if (!no) return; h.forEach((x, i) => { if (!/^CPL\d+$/.test(x) || !cplBy[x]) return; s(r[i]).split(/[,;\s]+/).map(q => q.toUpperCase()).filter(q => /^CPMK\d+$/.test(q)).forEach(q => ambilCpmk(no, q, cplBy[x].id)); }); }); } }
   else lap.push('Lembar 14 (CPL-MK-CPMK) belum ada: CPMK tidak dapat dikaitkan ke MK.');
 
   /* 15. Sub-CPMK */
   const sub = [];
-  (l15 || []).forEach(r => {
-    const no = s(r[0]).toUpperCase(), kc = s(r[2]).toUpperCase(), ks = s(r[3]).toUpperCase(); if (!mkBy[no] || !/^CPMK\d+$/.test(kc) || !ks) return;
-    const c = ambilCpmk(no, kc, null);
-    sub.push({ id: `${c.id}-${ks}`, prodi: pid, cpmk: c.id, mk: P(no), kode: ks, teks: s(r[4]), bobot: 0 });
-  });
+  { /* templat: MK | Nama MK | CPMK | Sub-CPMK | Uraian; unduhan KUREKAM: MK | CPMK | Sub-CPMK | Uraian (MK dan CPMK hanya pada baris pertama kelompoknya) */
+    const L = l15 || [], hi = L.findIndex(r => r.some(c => /^uraian/i.test(s(c))) && r.some(c => /^cpmk$/i.test(s(c)))), h = hi >= 0 ? L[hi].map(s) : [];
+    const k = hi >= 0 ? { mk: h.findIndex(c => /^(kode )?mk$/i.test(c)), cp: h.findIndex(c => /^cpmk$/i.test(c)), sb: h.findIndex(c => /^sub-?cpmk$/i.test(c)), ur: h.findIndex(c => /^uraian/i.test(c)) } : { mk: 0, cp: 2, sb: 3, ur: 4 };
+    let noL = '', kcL = '';
+    L.forEach((r, ri) => {
+      if (hi >= 0 && ri <= hi) return;
+      const no0 = s(r[k.mk]).toUpperCase(), kc0 = s(r[k.cp]).toUpperCase(); if (no0) { noL = no0; kcL = ''; } if (kc0) kcL = kc0;
+      const no = mkBy[noL] ? mkBy[noL].no : '', kc = kcL, ks = s(r[k.sb]).toUpperCase(); if (!no || !/^CPMK\d+$/.test(kc) || !ks) return;
+      const c = ambilCpmk(no, kc, null);
+      sub.push({ id: `${c.id}-${ks}`, prodi: pid, cpmk: c.id, mk: P(no), kode: ks, teks: s(r[k.ur]), bobot: 0 });
+    });
+  }
   cpmk.forEach(c => { if (!c.cpl.length && cpmkCpl[c.kode]) c.cpl.push(...cpmkCpl[c.kode]); });
   cpmk.forEach(c => { if (!c.teks) lap.push(`${c.kode} pada ${c.mk.replace(pid + '-', '')}: uraian CPMK tidak ada di lembar 13.`); if (!c.cpl.length) lap.push(`${c.kode} pada ${c.mk.replace(pid + '-', '')}: tidak terkait CPL pada lembar 14.`); });
 
@@ -150,17 +170,21 @@ export function imporObe(X, wb, pid) {
   /* 17, 18. Teknik, minggu, dan bobot penilaian -> kerangka RPS */
   const teknik = {};
   (l17 || []).forEach(r => {
-    const no = s(r[1]).toUpperCase(), kc = s(r[2]).toUpperCase(); if (!mkBy[no]) return;
+    const no = (mkBy[s(r[1]).toUpperCase()] || {}).no, kc = s(r[2]).toUpperCase(); if (!no) return;
     const tahap = s(r[3]).split(/\n+/).map(s).filter(Boolean), tek = s(r[4]).split(/\n+/).map(s).filter(Boolean);
     const a = teknik[no] = teknik[no] || {};
     tek.forEach((t, i) => { const b = (BUCKET.find(x => x[1].test(t)) || [])[0]; if (!b) return; const w = (/minggu/i.test(tahap[i] || '') ? (tahap[i].match(/\d+/g) || []).map(Number) : null); a[b] = a[b] || { minggu: w, cpmk: new Set() }; a[b].cpmk.add(kc); if (!a[b].minggu && w) a[b].minggu = w; });
   });
   const bobot = {};
   if (l18) {
-    const hi = cariBaris(l18, /^cpl/i); if (hi >= 0) l18.slice(hi + 1).forEach(r => {
-      const no = s(r[1]).toUpperCase(); if (!mkBy[no]) return;
-      const tot = (bobot[no] = bobot[no] || {}); let jr = 0; KOL18.forEach((b, i) => { const w = num(r[4 + i]); if (w) { tot[b] = (tot[b] || 0) + w; jr += w; } });
-      const tt = num(r[11]); if (tt && Math.abs(tt - jr) > 0.05) lap.push(`${mkBy[no].kode} ${s(r[2])}: jumlah bobot teknik ${jr} tidak sama dengan kolom TOTAL ${tt} pada lembar 18.`);
+    const hi = cariBaris(l18, /^cpl/i);
+    /* kolom teknik dibaca menurut judulnya (templat impor maupun unduhan Tabel OBE KUREKAM); MBKM hanya penanda */
+    const h18 = hi >= 0 ? l18[hi].map(s) : [], iTot = h18.findIndex(c => /^total$/i.test(c));
+    const kol18 = h18.map((c, i) => [i < 3 || i === iTot || /mbkm|magang/i.test(c) ? '' : /laporan|tugas|observasi/i.test(c) && !/unjuk/i.test(c) ? 'obs' : /presentasi/i.test(c) ? 'unjuk' : (BUCKET.find(x => x[1].test(c)) || [])[0] || '', i]).filter(x => x[0] && KOL18.includes(x[0]));
+    if (hi >= 0) l18.slice(hi + 1).forEach(r => {
+      const no = (mkBy[s(r[1]).toUpperCase()] || {}).no; if (!no) return;
+      const tot = (bobot[no] = bobot[no] || {}); let jr = 0; kol18.forEach(([b, i]) => { const w = num(r[i]); if (w) { tot[b] = (tot[b] || 0) + w; jr += w; } });
+      const tt = iTot >= 0 ? num(r[iTot]) : jr; if (tt && Math.abs(tt - jr) > 0.05) lap.push(`${mkBy[no].kode} ${s(r[2])}: jumlah bobot teknik ${jr} tidak sama dengan kolom TOTAL ${tt} pada lembar 18.`);
     });
   } else lap.push('Lembar 18 (bobot) belum ada: RPS dibuat tanpa bobot.');
 

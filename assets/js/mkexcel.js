@@ -46,15 +46,19 @@ export async function imporMk(file, pid) {
     const kelRaw = k.kel >= 0 ? spasi(row[k.kel]) : '', kelMatch = KELOMPOK.find(x => norm(x.id) === norm(kelRaw));
     if (kelRaw && !kelMatch) { lewat.push(`baris ${no} (${nama}): kelompok "${kelRaw}" tidak dikenal (lihat lembar DAFTAR)`); continue; }
     const kel = kelMatch ? kelMatch.id : (sudah ? sudah.kel : ''); if (!kel) { lewat.push(`baris ${no} (${nama}): kelompok wajib diisi`); continue; }
+    /* baris yang sama persis dengan MK yang sudah ada tidak diperiksa ulang (data lama diperiksa di Pemeriksa Kurikulum) */
+    const identik = !!sudah && norm(nama) === norm(sudah.nama) && smt === +sudah.smt && T === +sudah.T && Pr === +sudah.P && kel === sudah.kel;
+    if (identik) { /* lewati pemeriksaan aturan nama dan SKS praktik */ } else
     if (Pr > P.praktikMaxSks && !khusus(kel)) { lewat.push(`baris ${no} (${nama}): MK praktik dibatasi 1 sampai ${P.praktikMaxSks} SKS`); continue; }
-    if (T === 0 && Pr > 0 && !khusus(kel) && !awalPraktik(nama)) { lewat.push(`baris ${no} (${nama}): nama MK praktik harus diawali "Praktik" atau "Praktikum"`); continue; }
+    if (!identik && T === 0 && Pr > 0 && !khusus(kel) && !awalPraktik(nama)) { lewat.push(`baris ${no} (${nama}): nama MK praktik harus diawali "Praktik" atau "Praktikum"`); continue; }
     const idBk = [], idCpl = []; let salah = '';
     (k.bk >= 0 ? pecah(row[k.bk]) : []).forEach(t => { const x = bk.find(y => norm(y.kode) === norm(t)); if (x) idBk.push(x.id); else salah = `bahan kajian "${t}"`; });
     (k.cpl >= 0 ? pecah(row[k.cpl]) : []).forEach(t => { const x = cpl.find(y => norm(y.kode) === norm(t)); if (x) idCpl.push(x.id); else salah = `CPL "${t}"`; });
     if (salah) { lewat.push(`baris ${no} (${nama}): ${salah} tidak ada`); continue; }
     const alasan = k.alasan >= 0 ? spasi(row[k.alasan]) : '';
     const tinggi = idCpl.map(id => cpl.find(c => c.id === id)).filter(c => c && cplTerlaluTinggi(c, smt));
-    if (tinggi.length && !alasanOk(alasan) && !khusus(kel)) { lewat.push(`baris ${no} (${nama}): CPL ${tinggi.map(c => c.kode).join(', ')} terlalu tinggi untuk semester ${smt}; isi alasan pengecualian`); continue; }
+    const cplSama = !!sudah && JSON.stringify((sudah.cpl || []).slice().sort()) === JSON.stringify(idCpl.slice().sort());
+    if (tinggi.length && !alasanOk(alasan) && !khusus(kel) && !(identik && cplSama)) { lewat.push(`baris ${no} (${nama}): CPL ${tinggi.map(c => c.kode).join(', ')} terlalu tinggi untuk semester ${smt}; isi alasan pengecualian`); continue; }
     const d = { nama, smt, kel, T, P: Pr, lokasi: (k.lok >= 0 && ['Kampus', 'Laboratorium', 'Industri'].find(x => norm(x) === norm(row[k.lok]))) || (sudah ? sudah.lokasi : (Pr > T ? 'Laboratorium' : 'Kampus')), inti: k.inti >= 0 ? /^(ya|y|1|true|inti)$/i.test(nz(row[k.inti])) : !!(sudah && sudah.inti), bk: idBk, cpl: idCpl, kompetensi: k.kom >= 0 ? spasi(row[k.kom]) : (sudah ? sudah.kompetensi || '' : ''), alasanCpl: alasan };
     d.kat = (kelMatch && kelMatch.iabee) || (sudah && sudah.kat) || 'Muatan spesifik';
     const praTeks = k.pra >= 0 ? pecah(row[k.pra]) : [];
@@ -75,7 +79,7 @@ export async function imporMk(file, pid) {
     if (p.baru) baru.push(p.rec); else if (p.sama) tetap++; else ubah.push(p.rec);
   });
   const hp = rencanaHapus('mk', mk.filter(x => !disebut.has(norm(x.kode)) && (admin || !x.kunci)));
-  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: semua baris sama dengan data di aplikasi.' : 'Tidak ada baris data terbaca.'); return; }
+  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'mata kuliah', baru: baru.map(d => `${d.nama} (semester ${d.smt})`), ubah: ubah.map(d => ({ label: `${d.kode} ${d.nama}`, detail: bedaRingkas(mk.find(x => x.id === d.id), d) })), tetap, lewat, catatan: (kunciN ? [`${kunciN} MK terkunci tidak diubah karena hanya admin yang boleh`] : []).concat(kodeAsing), boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatMk(pid, awalCadangan()); await hp.jalan(pid); }
   const semua = [...ubah, ...baru]; if (semua.length) await saveMany('mk', semua, `Impor Excel: ${baru.length} MK baru, ${ubah.length} diperbarui (${pid})`);
@@ -104,9 +108,10 @@ export async function imporCpmk(file, pid) {
     const row = b.rows[r]; if (hapusContoh(row)) continue; const no = r + 1, teks = spasi(row[k.teks]), kd = k.kode >= 0 ? nz(row[k.kode]) : ''; if (kd) disebut.add(norm(kd));
     if (!teks) { lewat.push(`baris ${no}: rumusan CPMK kosong`); continue; }
     const cp = cpl.find(x => norm(x.kode) === norm(row[k.cpl])); if (!cp) { lewat.push(`baris ${no}: kode CPL "${nz(row[k.cpl])}" tidak ada`); continue; }
-    const bc = detect(teks, 'C'), bl = detect(cp.teks, cp.ranah === 'S' ? 'A' : 'C');
-    if (!bc) catatan.push(`baris ${no}: tidak diawali kata kerja Bloom`); else if (bc.kabur) catatan.push(`baris ${no}: kata kerja "${bc.verb}" kurang terukur`); else if (bl && bc.d === bl.d && bc.n > bl.n) { lewat.push(`baris ${no}: level ${bc.code} melampaui CPL ${cp.kode} (${bl.code})`); continue; }
     const g = (kd ? grup.find(x => norm(x.kode) === norm(kd)) : null) || grup.find(x => kunci(x.teks, x.cpl) === kunci(teks, cp.id));
+    /* rumusan yang tidak berubah tidak diperiksa ulang (data lama diperiksa di Pemeriksa Kurikulum) */
+    const bc = detect(teks, 'C'), bl = detect(cp.teks, cp.ranah === 'S' ? 'A' : 'C'), lama = g && spasi(g.teks) === teks && g.cpl === cp.id;
+    if (!lama) { if (!bc) catatan.push(`baris ${no}: tidak diawali kata kerja Bloom`); else if (bc.kabur) catatan.push(`baris ${no}: kata kerja "${bc.verb}" kurang terukur`); else if (bl && bc.d === bl.d && bc.n > bl.n) { lewat.push(`baris ${no}: level ${bc.code} melampaui CPL ${cp.kode} (${bl.code})`); continue; } }
     if (kd && !g) catatan.push(`baris ${no}: kode "${kd}" belum ada, dibuat sebagai CPMK baru dengan kode otomatis`);
     if (g) disebut.add(norm(g.kode));
     const idMk = []; let salahMk = '';
@@ -132,7 +137,7 @@ export async function imporCpmk(file, pid) {
     { const n = S.sub.filter(s => s.cpmk === x.id).length; hapusRec.push(x); bolehC.push(n ? `${label} (beserta ${n} Sub-CPMK)` : label); }
   }));
   const hp = { boleh: bolehC, tahan: tahanC, jalan: () => tanpaGerbang(async () => { for (const x of hapusRec) { for (const sb of S.sub.filter(q => q.cpmk === x.id)) await remove('sub', sb.id); } for (const x of hapusRec) await remove('cpmk', x.id, `Impor Excel (ganti semua): lepas CPMK ${x.kode} dari MK (${pid})`); }) };
-  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: semua baris sama dengan data di aplikasi.' : 'Tidak ada baris data terbaca.'); return; }
+  if (!baru.length && !ubah.length && !hp.boleh.length) { toast(tetap ? `Tidak ada perubahan: ${tetap} baris sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada baris data terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: 'CPMK', baru, ubah: ubah.map(k => ({ label: k, detail: 'rumusan atau pemuatan MK berubah' })), tetap, lewat, catatan, boleh: hp.boleh, tahan: hp.tahan }); if (!mode) return;
   if (mode === 'ganti') { await templatCpmk(pid, awalCadangan()); await hp.jalan(); }
   if (ganti.length) await saveMany('cpmk', ganti, `Impor Excel: ubah rumusan CPMK (${pid})`);

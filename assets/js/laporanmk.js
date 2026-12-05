@@ -12,6 +12,10 @@ import { tglPanjang } from './sapdok.js';
 import { APP } from './config.js';
 
 const f1 = (v) => v == null || !Number.isFinite(v) ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+/** Persen tanpa ",0" yang tidak perlu: 25 → "25%", 33,3 → "33,3%". */
+const pb = (v) => { const r = Math.round((+v || 0) * 10) / 10; return (Number.isInteger(r) ? String(r) : String(r).replace('.', ',')) + '%'; };
+/** Nama komponen tanpa bobot yang ikut tertulis di judul kolom Excel, mis. "Partisipasi (25%)" → "Partisipasi" (bobot ditampilkan sendiri). */
+const polosKomp = (n) => String(n || '').replace(/\s*[(\[]?\s*\d+(?:[.,]\d+)?\s*%\s*[)\]]?\s*$/, '').trim() || String(n || '');
 const urut = (a, b) => String(a.kode || a.id).localeCompare(String(b.kode || b.id), 'id', { numeric: true });
 const LABEL = { ok: 'Tercapai', near: 'Nyaris', bad: 'Belum tercapai', na: 'Belum ada data' };
 const MERAH = 'B42335', HIJAU = '0F8A5F';
@@ -41,7 +45,7 @@ export function modelKelas({ mk, smt, kelas, kolom, peta, mhs }) {
   const cplRows = baris(cplIds.map(id => S.cpl.find(c => c.id === id) || { id, kode: id }), (m) => m.cpl);
   const cpmkRows = baris(cpmkAda, (m) => m.cpmk);
   const subRows = baris(subAda, (m, i) => hs.skor[i]);
-  const kompRows = tabel.kolom.map((k, j) => { const p = peta[k.nama]; const bg = bagianKolom(p); return { nama: k.nama, bobot: p && bg.length ? (+p.bobot || 1) : null, bagi: bg, sub: (p && p.sub) || [], ...statistik(tabel.mhs.map(m => m.v[j]), ambang) }; }).filter(r => r.bobot != null);
+  const kompRows = tabel.kolom.map((k, j) => { const p = peta[k.nama]; const bg = bagianKolom(p); return { nama: polosKomp(k.nama), bobot: p && bg.length ? (+p.bobot || 1) : null, bagi: bg, sub: (p && p.sub) || [], ...statistik(tabel.mhs.map(m => m.v[j]), ambang) }; }).filter(r => r.bobot != null);
   const totB = kompRows.reduce((a, r) => a + r.bobot, 0) || 1;
   kompRows.forEach(r => { r.persenBobot = r.bobot / totB * 100; });
   const mhsRows = h.mahasiswa.map((m, i) => ({ ...m, sub: hs.skor[i], st: statusMhs(m.cpl, cplIds, ambang) })).sort((a, b) => String(a.nim).localeCompare(String(b.nim)));
@@ -130,12 +134,13 @@ function blokKelas(M, o) {
   const w2 = [1400, W - 1400 - 1500 - 2400 - 1500, 1500, 2400, 1500];
   B.push({ k: 'tbl', w: w2, sz: 17, head: 1, rows: [kep(['CPMK', 'Rumusan CPMK', 'CPL', 'Sub-CPMK', 'Komponen penilaian'], 17),
     ...M.cp.map(c => { const ss = M.subs.filter(s => s.cpmk === c.id), kp = M.kompRows.filter(k => k.bagi.some(b => b.cpmk === c.id));
-      return [{ t: `**${c.kode}**` }, c.teks || '', (c.cpl || []).map(kodeCpl).join(', ') || '-', ss.map(s => s.kode).join('\n') || '-', kp.map(k => `${k.nama} (${f1(k.persenBobot)}%)`).join('\n') || '(belum diukur)']; })] });
+      return [{ t: `**${c.kode}**` }, c.teks || '', (c.cpl || []).map(kodeCpl).join(', ') || '-', ss.map(s => s.kode).join('\n') || '-', kp.map(k => `${k.nama} (${pb(k.persenBobot)})`).join('\n') || '(belum diukur)']; })] });
   B.push({ k: 'tbl', w: [W - 1300 - 3300 - 2600, 1300, 3300, 2600], sz: 17, head: 1, rows: [kep(['Komponen penilaian', 'Bobot', 'CPMK yang diukur', 'Sub-CPMK yang diukur'], 17),
-    ...M.kompRows.map(k => [k.nama, { t: `${f1(k.persenBobot)}%`, al: 'c' }, k.bagi.map(b => `${kodeCpmk(b.cpmk)}${k.bagi.length > 1 ? ` (${f1(b.share * 100)}%)` : ''}`).join(', '), k.sub.map(kodeSub).join(', ') || '(belum dipetakan)'])] });
+    ...M.kompRows.map(k => [k.nama, { t: pb(k.persenBobot), al: 'c' }, k.bagi.map(b => `${kodeCpmk(b.cpmk)}${k.bagi.length > 1 ? ` (${pb(b.share * 100)})` : ''}`).join(', '), k.sub.map(kodeSub).join(', ') || '(belum dipetakan)'])] });
 
   B.push({ k: 'h', lvl: 1, t: '3. Rekap Capaian Kelas' });
   if (gambar) B.push({ k: 'img', img: { w: Math.min(1650, Math.round(W / 567 * 100)), h: Math.round(Math.min(1650, Math.round(W / 567 * 100)) * 0.45), ref: gambar } });
+  B.push({ k: 'p', t: `Keterangan: n = jumlah mahasiswa; Rata-rata = rata-rata skor kelas; Min dan Maks = skor terendah dan tertinggi; **SD = simpangan baku**, ukuran sebaran skor di sekitar rata-rata (makin kecil makin merata kemampuan kelas); kolom "≥ ${M.ambang}" = jumlah dan persen mahasiswa yang mencapai ambang.`, sz: 17, i: true, sb: 40 });
   const rek = (judul, rows, kolom1) => {
     B.push({ k: 'p', t: `**${judul}**`, sb: 80, sa: 40, keep: true });
     if (!rows.length) { B.push({ k: 'p', t: '(belum ada data)', i: true }); return; }
@@ -151,7 +156,7 @@ function blokKelas(M, o) {
   B.push({ k: 'h', lvl: 1, t: '4. Analisis Komponen Penilaian' });
   const wk = [W - 900 - 1100 - 900 - 900 - 900 - 1500, 900, 1100, 900, 900, 900, 1500];
   B.push({ k: 'tbl', w: wk, sz: 17, head: 1, rows: [kep(['Komponen', 'Bobot', 'Rata-rata', 'Min', 'Maks', 'SD', `≥ ${M.ambang}`], 17),
-    ...M.kompRows.map(r => [r.nama, { t: `${f1(r.persenBobot)}%`, al: 'c' }, angka(r.rata, M.ambang, 17), { t: f1(r.min), al: 'c' }, { t: f1(r.maks), al: 'c' }, { t: f1(r.sd), al: 'c' }, { t: `${r.lulus}/${r.n} (${f1(r.persen)}%)`, al: 'c', color: r.persen >= M.target ? HIJAU : MERAH }])] });
+    ...M.kompRows.map(r => [r.nama, { t: pb(r.persenBobot), al: 'c' }, angka(r.rata, M.ambang, 17), { t: f1(r.min), al: 'c' }, { t: f1(r.maks), al: 'c' }, { t: f1(r.sd), al: 'c' }, { t: `${r.lulus}/${r.n} (${f1(r.persen)}%)`, al: 'c', color: r.persen >= M.target ? HIJAU : MERAH }])] });
 
   B.push({ k: 'h', lvl: 1, t: '5. Performa Mahasiswa', pb: true });
   B.push({ k: 'p', t: `Angka hijau ≥ ${M.ambang}, merah di bawah ambang. Status kompeten bila seluruh CPL yang diukur ≥ ${M.ambang}; sangat kompeten bila rata-rata CPL juga ≥ ${BATAS_KUAT}.`, sz: 18 });
@@ -180,9 +185,33 @@ function blokKelas(M, o) {
   String(tl.tindakan || '').split(/\n+/).filter(x => x.trim()).forEach(x => { const t = x.trim(), nm = t.match(/^(\d+[.)])\s*(.*)$/); B.push(nm ? { k: 'p', t: `${nm[1]} ${nm[2]}`, hang: 360, sa: 40 } : { k: 'p', t, sa: 40 }); });
 
   B.push({ k: 'p', t: `${KOTA}, ${tglPanjang(new Date().toISOString())}`, al: 'r', sb: 300, sa: 60, keep: true });
-  const ttd = (jab, nm, nip) => ({ t: `${jab}\n\n\n\n**${nm || '……………………………'}**${nip ? '\nNIP ' + nip : ''}`, al: 'c' });
-  B.push({ k: 'tbl', nb: true, w: [Math.floor(W / 2), W - Math.floor(W / 2)], sz: 20, rows: [[ttd('Mengetahui,\nKetua Program Studi', prodi.kaprodi, prodi.nipKaprodi), ttd('Dosen Pengampu', pengesah.nama, pengesah.nip)]] });
+  const qrK = o.qr && o.qr.kaprodi, qrD = o.qr && o.qr.dosen, half = Math.floor(W / 2), ket = { t: 'Ditandatangani secara digital (pindai kode QR)', al: 'c', sz: 14, i: true };
+  const nm = (n, nip) => ({ t: `**${n || '……………………………'}**${nip ? '\nNIP ' + nip : ''}`, al: 'c' });
+  const kotak = (ref) => (ref ? { img: { w: 260, h: 260, ref } } : { t: '\n\n\n', al: 'c' });
+  B.push({ k: 'tbl', nb: true, w: [half, W - half], sz: 20, rows: [
+    [{ t: 'Mengetahui,\nKetua Program Studi', al: 'c' }, { t: '\nDosen Pengampu', al: 'c' }],
+    [kotak(qrK), kotak(qrD)],
+    [nm(prodi.kaprodi, prodi.nipKaprodi), nm(pengesah.nama, pengesah.nip)],
+    [qrK ? ket : { t: '' }, qrD ? ket : { t: '' }]] });
   return B;
+}
+
+/** Kode QR (PNG, Uint8Array) berisi teks; null bila pustaka atau kanvas tidak tersedia. */
+async function qrPng(teks) {
+  if (typeof document === 'undefined' || !teks) return null;
+  if (!window.qrcode) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = new URL('assets/vendor/qrcode.js', document.baseURI).href; sc.onload = ok; sc.onerror = () => no(new Error('qrcode.js tidak termuat')); document.head.appendChild(sc); });
+  const Q = window.qrcode; if (!Q) return null;
+  if (Q.stringToBytesFuncs && Q.stringToBytesFuncs['UTF-8']) Q.stringToBytes = Q.stringToBytesFuncs['UTF-8'];
+  const q = Q(0, 'M'); q.addData(teks); q.make();
+  const n = q.getModuleCount(), sel = 10, tepi = 4, W = (n + tepi * 2) * sel, c = document.createElement('canvas'); c.width = c.height = W;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, W); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect((k + tepi) * sel, (r + tepi) * sel, sel, sel);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png')); return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
+}
+const tglIni = () => tglPanjang(new Date().toISOString().slice(0, 10));
+/** Isi kode QR tanda tangan digital: peran, nama, nama prodi, dan identitas laporan. */
+export function isiQrTtd(peran, nama, prodiNama, M) {
+  return [`Ditandatangani digital oleh ${peran}${peran.startsWith('Ketua') ? ' ' + prodiNama : ''}`, nama ? `Nama: ${nama}` : '', `Laporan Capaian Pembelajaran ${M.mk.kode} ${M.mk.nama}`, `${M.smt} · Kelas ${M.kelas || '-'}`, `Tanggal: ${tglIni()}`, 'KUREKAM PEM Akamigas'].filter(Boolean).join('\n');
 }
 
 /** Perbandingan antarkelas dari daftar model dan rekap tersimpan (S.capaian) pada MK dan semester yang sama. */
@@ -209,8 +238,11 @@ export async function laporanMkWord({ daftar, pengesah, pembanding = [] }) {
     const items = [...M.cplRows.map(r => ({ label: r.o.kode, persen: r.persen })), ...M.cpmkRows.map(r => ({ label: r.o.kode, persen: r.persen }))].filter(x => x.persen != null);
     let png = null; try { png = await grafikPng(items, M.target, `Persen mahasiswa ≥ ${M.ambang} per CPL dan CPMK · Kelas ${M.kelas || '-'}`); } catch (e) { png = null; }
     if (png) images['g' + i] = png;
+    const prodiNama = (S.prodi.find(x => x.id === M.mk.prodi) || {}).nama || M.mk.prodi, kapr = (S.prodi.find(x => x.id === M.mk.prodi) || {}).kaprodi || '';
+    const qr = {};
+    try { const a = await qrPng(isiQrTtd('Ketua Program Studi', kapr, prodiNama, M)), d = await qrPng(isiQrTtd('dosen pengampu', pengesah.nama, prodiNama, M)); if (a) { images['qk' + i] = a; qr.kaprodi = 'qk' + i; } if (d) { images['qd' + i] = d; qr.dosen = 'qd' + i; } } catch (e) { /* tanda tangan tanpa QR */ }
     if (i) B.push({ k: 'br' });
-    B.push(...blokKelas(M, { W, gambar: png ? 'g' + i : '', tl, pengesah, banding }));
+    B.push(...blokKelas(M, { W, gambar: png ? 'g' + i : '', tl, pengesah, banding, qr }));
   }
   return buatDocx({ blocks: B, logo, images, landscape, margin: 794, footer: `Laporan Capaian Pembelajaran ${M0.mk.kode} · ${M0.smt}`, judul: `Laporan Capaian Pembelajaran ${M0.mk.nama}` });
 }

@@ -26,7 +26,7 @@ async function ambilDocx(pg) {
   if (!r) return null; const buf = Buffer.from(r.b64, 'base64'), p = path.join(DIR, r.nama); fs.writeFileSync(p, buf);
   const s = buf.toString('latin1'), i = s.indexOf('word/document.xml'), j = s.indexOf('</w:document>', i);
   const xml = Buffer.from(s.slice(s.indexOf('<?xml', i), j + 13), 'latin1').toString('utf8');
-  return { nama: r.nama, p, xml, teks: xml.replace(/<w:br\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, ''), png: new Set(s.match(/word\/media\/img_g\d+\.png/g) || []).size };
+  return { nama: r.nama, p, xml, teks: xml.replace(/<w:br\/>/g, '\n').replace(/<\/w:p>/g, '\n').replace(/<[^>]+>/g, ''), png: new Set(s.match(/word\/media\/img_g\d+\.png/g) || []).size, qr: new Set(s.match(/word\/media\/img_q[kd]\d+\.png/g) || []).size };
 }
 
 (async () => {
@@ -48,7 +48,7 @@ async function ambilDocx(pg) {
     await pg.selectOption('#n-mk', info.id); await pg.waitForTimeout(400);
     await pg.fill('#n-smt', 'Ganjil 2026/2027');
     /* 14 mahasiswa, kelas A dan B, nilai rekaan deterministik; dua mahasiswa dibuat rendah agar muncul di daftar tindak lanjut */
-    const rows = [['No', 'NIM', 'Nama', 'Kelas', ...info.komp]];
+    const rows = [['No', 'NIM', 'Nama', 'Kelas', ...info.komp.map((k, i) => i === 0 ? k + ' (25%)' : k)]];
     for (let i = 0; i < 14; i++) rows.push([i + 1, '2401' + String(200 + i), 'Mahasiswa Uji ' + i, i < 8 ? 'A' : 'B', ...info.komp.map((_, j) => i === 2 || i === 9 ? 35 + j : 55 + ((i * 11 + j * 17) % 45))]);
     await pg.fill('#n-teks', rows.map(r => r.join('\t')).join('\n')); await pg.click('#n-baca'); await pg.waitForTimeout(500);
     const subTercentang = await pg.$$eval('[data-sk]:checked', x => x.length);
@@ -80,6 +80,11 @@ async function ambilDocx(pg) {
       lapor(T.includes('Mahasiswa Uji 2') && /Mahasiswa yang perlu tindak lanjut \((\d+)\)/.test(T), `daftar perlu tindak lanjut (${(T.match(/perlu tindak lanjut \((\d+)\)/) || [])[1]})`);
       lapor(T.includes('Tindakan tambahan dari dosen.'), 'suntingan tindak lanjut dosen masuk berkas');
       lapor(d1.png === 1, 'grafik batang tertanam');
+      lapor(d1.qr === 2, 'dua kode QR tanda tangan digital (Kaprodi dan dosen) tertanam');
+      lapor(!/\(\d+%\) \(\d+(,\d)?%\)/.test(T), 'bobot komponen tidak ganda (mis. "(25%) (25,0%)")');
+      lapor(/Kuis \(\d+(,\d)?%\)/.test(T) && !/Kuis \(25%\)/.test(T), 'nama komponen tanpa bobot bawaan judul kolom; bobot dari RPS tampil sekali')
+      lapor(/SD = simpangan baku/.test(T), 'keterangan SD = simpangan baku ada');
+      lapor(T.includes('Ditandatangani secara digital'), 'keterangan tanda tangan digital ada');
       lapor(!/Sub-CPMK belum dipetakan|belum dipetakan ke Sub-CPMK/.test(T), 'capaian Sub-CPMK terukur (bukan pesan belum dipetakan)');
     }
     /* angka laporan = angka hitungCpl layar */
@@ -123,6 +128,7 @@ async function ambilDocx(pg) {
         lapor(d2.teks.includes('Mahasiswa Uji 0') && d2.teks.includes('Mahasiswa Uji 8'), 'mahasiswa kelas A dan B termuat');
         lapor(d2.teks.includes('Tindakan tambahan dari dosen.'), 'kelas A memakai tindak lanjut tersimpan');
         lapor(d2.png === 2, 'grafik per kelas (2)');
+        lapor(d2.qr === 4, 'QR tanda tangan per kelas (4)');
       }
     }
     lapor(!pg.errs.length, 'tanpa galat halaman' + (pg.errs.length ? ': ' + pg.errs.join(' | ') : ''));

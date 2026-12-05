@@ -26,6 +26,14 @@ export function param(S, pid) {
   if (pr) gabungParam(p, ((S.settings && S.settings.paramProdi) || {})[id]);
   return p;
 }
+export const JABATAN_PRODI = { kaprodi: 'Ketua Program Studi (Kaprodi)', sekprodi: 'Sekretaris Program Studi', staf: 'Pembantu prodi lainnya' };
+/** Ketua Program Studi: pengguna prodi yang dicentang Kaprodi (nama dan NIP dari data dosen terkait bila ada), lalu isian RPS (cadangan), lalu nama pada data prodi. Hasil { nama, nip, sumber }. */
+export function kaprodiDari(S, pid, cadangan = '') {
+  const u = (S.pengguna || []).find(x => x.prodi === pid && (x.jabatanProdi || []).includes('kaprodi'));
+  if (u) { const d = (S.dosen || []).find(x => x.id === u.dosen) || {}; const nama = d.nama || u.nama || ''; if (nama) return { nama, nip: d.nip || d.nidn || '', sumber: 'pengguna' }; }
+  const p = (S.prodi || []).find(x => x.id === pid) || {};
+  return { nama: cadangan || p.kaprodi || '', nip: '', sumber: cadangan ? 'rps' : 'prodi' };
+}
 export const grupOf = (mk) => (KMAP[mk.kel] || {}).g || 'MKK';
 export const durasi = (mk, P) => (P.durasiPraktik[grupOf(mk)] || 170);
 export const sksOf = (mk) => (+mk.T || 0) + (+mk.P || 0);

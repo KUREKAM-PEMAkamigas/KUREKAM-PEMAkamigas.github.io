@@ -1,7 +1,7 @@
 /* KUREKAM · Fungsi bantu bersama untuk SAP dan ACP: membaca isian pertemuan RPS menjadi bagian dokumen.
    Semua fungsi murni (menerima data, mengembalikan nilai) sehingga SAP, ACP, dan RPS memakai satu sumber isian. */
 import { S } from './app.js';
-import { param, durasi, cplSingkat } from './rules.js';
+import { param, durasi, cplSingkat, kaprodiDari } from './rules.js';
 import { teknikDari } from './rubrik.js';
 import { detect } from './bloom.js';
 
@@ -24,7 +24,7 @@ export function konteksMk(m, r) {
   const prak = (+m.P || 0) > (+m.T || 0);
   const T = +m.T || 0, Pr = +m.P || 0, dp = durasi(m, P);
   const pert = ((r && r.pertemuan) || []).slice().sort((a, b) => a.m - b.m);
-  return { P, p, cpl, cpmk, subs, pengampu, koor, kaprodi: (r && r.kaprodi) || p.kaprodi || '', prak, T, Pr, dp, menitPert: T * P.menitTeori + Pr * dp, pert };
+  return { P, p, cpl, cpmk, subs, pengampu, koor, kaprodi: kaprodiDari(S, m.prodi, r && r.kaprodi).nama, prak, T, Pr, dp, menitPert: T * P.menitTeori + Pr * dp, pert };
 }
 
 /** Level Bloom sebuah rumusan, misalnya { code: 'C4', nama: 'Menganalisis' }. */

@@ -6,7 +6,7 @@ import { S } from './app.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
 import { kepalaFormulir, BIRU, ABU, KOTA } from './dokbantu.js';
 import { hitungCpl, hitungSub, statistik, statusCapaian, bagianKolom } from './nilaicpl.js';
-import { param, dosenUtamaMk } from './rules.js';
+import { param, dosenUtamaMk, kaprodiDari } from './rules.js';
 import { BATAS_KUAT } from './rapor.js';
 import { tglPanjang } from './sapdok.js';
 import { APP } from './config.js';
@@ -110,7 +110,7 @@ const angka = (v, ambang, sz) => ({ t: f1(v), al: 'c', sz, color: v == null ? un
 /** Blok Word untuk satu kelas. no = awalan nomor bagian (mis. '' atau 'B.'), W = lebar isi (dxa). */
 function blokKelas(M, o) {
   const { W, gambar, tl, pengesah, banding } = o, B = [], m = M.mk, sz = 18, sk = M.cplIds.length + M.cpmkAda.length > 10 ? 14 : 16;
-  const prodi = S.prodi.find(x => x.id === m.prodi) || { nama: m.prodi };
+  const prodi = S.prodi.find(x => x.id === m.prodi) || { nama: m.prodi }, kp = kaprodiDari(S, m.prodi);
   const nama = (id) => (S.dosen.find(d => d.id === id) || {}).nama || '';
   const tg = S.tugas.filter(t => t.mk === m.id), utama = dosenUtamaMk(S, m.id);
   const pengampu = tg.map(t => `${nama(t.dosen)}${t.dosen === utama ? ' (koordinator)' : ''}`).filter(x => x.trim()).join('\n') || '(belum ditetapkan)';
@@ -191,7 +191,7 @@ function blokKelas(M, o) {
   B.push({ k: 'tbl', nb: true, w: [half, W - half], sz: 20, rows: [
     [{ t: 'Mengetahui,\nKetua Program Studi', al: 'c' }, { t: '\nDosen Pengampu', al: 'c' }],
     [kotak(qrK), kotak(qrD)],
-    [nm(prodi.kaprodi, prodi.nipKaprodi), nm(pengesah.nama, pengesah.nip)],
+    [nm(kp.nama, kp.nip), nm(pengesah.nama, pengesah.nip)],
     [qrK ? ket : { t: '' }, qrD ? ket : { t: '' }]] });
   return B;
 }
@@ -238,7 +238,7 @@ export async function laporanMkWord({ daftar, pengesah, pembanding = [] }) {
     const items = [...M.cplRows.map(r => ({ label: r.o.kode, persen: r.persen })), ...M.cpmkRows.map(r => ({ label: r.o.kode, persen: r.persen }))].filter(x => x.persen != null);
     let png = null; try { png = await grafikPng(items, M.target, `Persen mahasiswa ≥ ${M.ambang} per CPL dan CPMK · Kelas ${M.kelas || '-'}`); } catch (e) { png = null; }
     if (png) images['g' + i] = png;
-    const prodiNama = (S.prodi.find(x => x.id === M.mk.prodi) || {}).nama || M.mk.prodi, kapr = (S.prodi.find(x => x.id === M.mk.prodi) || {}).kaprodi || '';
+    const prodiNama = (S.prodi.find(x => x.id === M.mk.prodi) || {}).nama || M.mk.prodi, kapr = kaprodiDari(S, M.mk.prodi).nama;
     const qr = {};
     try { const a = await qrPng(isiQrTtd('Ketua Program Studi', kapr, prodiNama, M)), d = await qrPng(isiQrTtd('dosen pengampu', pengesah.nama, prodiNama, M)); if (a) { images['qk' + i] = a; qr.kaprodi = 'qk' + i; } if (d) { images['qd' + i] = d; qr.dosen = 'qd' + i; } } catch (e) { /* tanda tangan tanpa QR */ }
     if (i) B.push({ k: 'br' });

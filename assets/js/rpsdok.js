@@ -4,7 +4,7 @@
 import { S } from './app.js';
 import { APP } from './config.js';
 import { labelKel } from './kode.js';
-import { param, durasi, fmt, kriteriaPi, iabeeOf, cplSingkat } from './rules.js';
+import { param, durasi, fmt, kriteriaPi, iabeeOf, cplSingkat, kaprodiDari } from './rules.js';
 import { detect } from './bloom.js';
 import { teknikDari, rubrikDipakai } from './rubrik.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
@@ -73,7 +73,7 @@ export function modelRps(m, r) {
   const nama = (id) => (S.dosen.find(d => d.id === id) || {}).nama;
   const peng = tugas.map(t => nama(t.dosen)).filter(Boolean);
   const koor = tugas.filter(t => t.koordinator).map(t => nama(t.dosen)).filter(Boolean)[0] || r.koordinator || '';
-  const kaprodi = r.kaprodi || p.kaprodi || '';
+  const kaprodi = kaprodiDari(S, m.prodi, r.kaprodi).nama;
   const T = +m.T || 0, Pr = +m.P || 0, dp = durasi(m, P);
   const tm = (T * P.menitTeori + Pr * dp) * 16;
   const subK = (id) => { const s = S.sub.find(x => x.id === id); return s ? s.kode : ''; };

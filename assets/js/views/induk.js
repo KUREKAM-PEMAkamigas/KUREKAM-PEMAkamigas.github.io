@@ -4,7 +4,7 @@ import { labelKel, labelGrup } from '../kode.js';
 import { titikOtomatis } from '../pulih.js';
 import { DB, getFirebaseConfig, saveFirebaseConfig, buatTautanFirebase } from '../db.js';
 import { PARAM_DEFAULT, KELOMPOK, KAT_IABEE, GRUP, APP, PERAN, MENU_PERAN } from '../config.js';
-import { param, fmt, KMAP, kelasOf, RANAH_CPL, HURUF_IABEE } from '../rules.js';
+import { param, fmt, KMAP, kelasOf, RANAH_CPL, HURUF_IABEE, JABATAN_PRODI } from '../rules.js';
 import { daftarTarget, unduhRevisi } from './kesesuaian.js';
 import { head, formDrawer, prodiTag, ro, tanya, unduh, loadXLSX } from './ui.js';
 import { DATA_HEAD, JP_DEFAULT } from './bebanprodi.js';
@@ -42,15 +42,16 @@ function tAkun(el, ed, adm) {
     <div class="ribbon info" style="margin:10px 0">${icon('info')} ${S.pengguna.length ? 'Daftar ini aktif. Akun yang terdaftar hanya melihat menu sesuai perannya, dan akun yang belum terdaftar hanya bisa melihat sebagai dosen tanpa mata kuliah.' : 'Daftar masih kosong, sehingga setiap akun yang masuk masih bisa berganti peran lewat pilihan di kanan atas (masa penyiapan). Begitu pengguna pertama didaftarkan, pembatasan langsung berlaku. Daftarkan akun admin lebih dulu.'}${DB.mode === 'firebase' ? '' : ' Saat ini aplikasi berjalan di mode lokal tanpa akun masuk, jadi pembatasan per akun belum berlaku.'}</div>
     ${adm && DB.mode === 'firebase' ? `<div class="card" style="margin:10px 0">${head('Status login', 'Siapa yang sudah dan belum login', 'user', '#f5a524', '')}<div id="u-status"></div></div>` : ''}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Email</th><th>Nama</th><th>Peran</th><th>Prodi</th><th>Data dosen</th><th>Kata sandi</th></tr></thead><tbody>
-    ${rows.map(u => `<tr class="${adm ? 'click' : ''}" data-u="${esc(u.id)}"><td><b>${esc(u.email)}</b></td><td>${esc(u.nama || '')}</td><td>${(u.peran || []).map(k => `<span class="tag" style="--c:${(PERAN[k] || {}).c || '#64748b'}">${esc(nmP(k))}</span>`).join(' ')}</td><td>${esc(u.prodi || '')}</td><td class="small">${esc((S.dosen.find(d => d.id === u.dosen) || {}).nama || '')}</td><td class="small">${u.sandiDiubah ? `<span class="st ok">Diganti pengguna</span> ${tgl(u.sandiDiubah)}` : u.sandiAwal ? `<span class="st near">Masih kata sandi awal</span> ${tgl(u.sandiAwal)}` : '<span class="muted">Akun lama</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Belum ada pengguna terdaftar.</td></tr>'}</tbody></table></div></div>
+    ${rows.map(u => `<tr class="${adm ? 'click' : ''}" data-u="${esc(u.id)}"><td><b>${esc(u.email)}</b></td><td>${esc(u.nama || '')}</td><td>${(u.peran || []).map(k => `<span class="tag" style="--c:${(PERAN[k] || {}).c || '#64748b'}">${esc(nmP(k))}</span>`).join(' ')}</td><td>${esc(u.prodi || '')}${(u.jabatanProdi || []).map(j => ` <span class="tag" style="--c:${j === 'kaprodi' ? '#0f8a5f' : '#64748b'}">${esc(j === 'kaprodi' ? 'Kaprodi' : j === 'sekprodi' ? 'Sekprodi' : 'Pembantu')}</span>`).join('')}</td><td class="small">${esc((S.dosen.find(d => d.id === u.dosen) || {}).nama || '')}</td><td class="small">${u.sandiDiubah ? `<span class="st ok">Diganti pengguna</span> ${tgl(u.sandiDiubah)}` : u.sandiAwal ? `<span class="st near">Masih kata sandi awal</span> ${tgl(u.sandiAwal)}` : '<span class="muted">Akun lama</span>'}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">Belum ada pengguna terdaftar.</td></tr>'}</tbody></table></div></div>
   <div class="card" style="margin-top:14px">${head('Menu yang tampil per peran', 'Menu di luar daftar tidak muncul dan tidak bisa dibuka lewat alamat', 'eye', '#0ea5e9')}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Peran</th><th>Menu</th><th>Wewenang mengubah</th></tr></thead><tbody>${Object.keys(PERAN).map(k => `<tr><td><span class="tag" style="--c:${PERAN[k].c}">${PERAN[k].nama}</span></td><td class="small">${MENU_PERAN[k] ? MENU_PERAN[k].map(x => NAMA_MENU[x] || x).join(', ') : 'Semua menu'}</td><td class="small">${({ developer: 'Sama dengan admin, dan bisa meninjau tampilan semua peran', dosen: 'Sub-CPMK, RPS, dan SAP mata kuliah yang diampu', prodi: 'Seluruh rancangan kurikulum prodinya, penugasan dosen, pengesahan RPS', penyusun: 'Menyusun kurikulum prodi usulan yang ditugaskan (tanpa pengesahan dan penetapan, oleh Wadir I atau SPM)', pimpinan: 'Tidak ada, hanya memantau. Akun ini terbaca sebagai Pimpinan di SIMANTAP', wadir: 'Putusan revisi dan pengesahan kurikulum, sekaligus berstatus pengembang (akses semua menu)', spm: 'Catatan mutu untuk prodi', akademik: 'Data induk, kelas, dosen, impor', admin: 'Semua, termasuk pengguna dan parameter' })[k]}</td></tr>`).join('')}</tbody></table></div></div>`;
   if (!adm) return;
   const form = (u) => formDrawer({ title: u.id ? 'Ubah pengguna' : 'Tambah pengguna', sub: 'Email harus sama dengan email akun masuk', obj: u,
     fields: [{ k: 'email', label: 'Email akun', type: 'email' }, { k: 'nama', label: 'Nama' }, { k: 'peran', label: 'Peran (boleh lebih dari satu, misalnya dosen yang juga tim kurikulum)', type: 'multi', opts: Object.keys(PERAN).filter(k => k !== 'developer' || ctx.role === 'developer').map(k => ({ v: k, t: PERAN[k].nama })) },
       { k: 'prodiUsulan', label: 'Prodi usulan yang disusun (untuk peran Penyusun prodi baru)', type: 'multi', opts: S.prodi.filter(p => p.usulan).map(p => ({ v: p.id, t: p.id + ' · ' + p.nama })) },
-      { k: 'prodi', label: 'Prodi (untuk peran Prodi)', type: 'select', opts: [{ v: '', t: 'Tidak terikat prodi' }, ...S.prodi.map(p => ({ v: p.id, t: p.id + ' · ' + p.nama }))] },
+      { k: 'prodi', label: 'Prodi (untuk peran Prodi, dan jabatan di prodi)', type: 'select', opts: [{ v: '', t: 'Tidak terikat prodi' }, ...S.prodi.map(p => ({ v: p.id, t: p.id + ' · ' + p.nama }))] },
       { k: 'dosen', label: 'Data dosen (untuk peran dosen)', type: 'select', opts: [{ v: '', t: 'Tidak ada' }, ...S.dosen.slice().sort((a, b) => a.nama.localeCompare(b.nama)).map(d => ({ v: d.id, t: d.nama }))] },
+      { k: 'jabatanProdi', label: 'Jabatan di prodi (centang Ketua Program Studi bila orang ini Kaprodi; kosongkan bila hanya membantu prodi)', type: 'multi', opts: Object.entries(JABATAN_PRODI).map(([v, t]) => ({ v, t })), help: 'Satu prodi hanya satu Kaprodi. Namanya (dan NIP dari data dosen) tercetak pada pengesahan RPS, SAP, ACP, SKPI, dan laporan capaian, serta menjadi isi kode QR tanda tangan digital Kaprodi.' },
 ],
     extra: u.id && DB.mode === 'firebase' ? `<div class="filters" style="margin-top:10px"><button class="btn sm" id="u-akun">${icon('plus')} Buatkan akun masuk</button><button class="btn sm" id="u-reset">${icon('upload')} Kirim email atur ulang kata sandi</button></div><div class="small muted" style="margin-top:6px">Buatkan akun masuk dipakai untuk pengguna yang didaftarkan sebelum fitur ini ada. Kata sandi awalnya sama dengan alamat email. Akun yang sudah ada tidak diubah.</div>` : DB.mode === 'firebase' ? '<div class="ribbon info" style="margin-top:10px">Saat disimpan, akun masuk dibuat otomatis. Nama pengguna dan kata sandi awalnya sama, yaitu alamat email ini dalam huruf kecil. Pada login pertama pengguna wajib membuat kata sandi sendiri. Bila email sudah punya akun (misalnya akun SIMANTAP), kata sandinya tidak diubah.</div>' : '',
     onSave: async (o) => {
@@ -59,11 +60,17 @@ function tAkun(el, ed, adm) {
       if (o.peran.includes('prodi') && !o.prodi) return 'Pilih prodi untuk peran Prodi.';
       if (o.peran.includes('penyusun') && !(o.prodiUsulan || []).length) return 'Pilih prodi usulan untuk peran Penyusun prodi baru.';
       if (o.peran.includes('dosen') && !o.dosen) return 'Pilih data dosen untuk peran dosen.';
+      if ((o.jabatanProdi || []).length && !o.prodi) return 'Pilih prodi untuk jabatan di prodi.';
+      if ((o.jabatanProdi || []).includes('kaprodi') && !o.dosen && !(o.nama || '').trim()) return 'Isi nama pengguna atau pilih data dosen agar nama Kaprodi dapat dicetak.';
       const id = o.id || 'U-' + o.email.replace(/[^a-z0-9]/g, '_');
       if (!o.id && S.pengguna.some(x => x.id === id)) return 'Email ini sudah terdaftar.';
       const nanti = S.pengguna.filter(x => x.id !== id).concat([{ ...o, id }]);
       if (!adaAdmin(nanti)) return 'Belum ada akun admin di daftar. Daftarkan akun admin (misalnya akun Anda sendiri) lebih dulu agar tidak terkunci.';
       let ket = '';
+      /* satu prodi satu Kaprodi: yang lama otomatis tidak lagi bertanda Kaprodi */
+      const lama = (o.jabatanProdi || []).includes('kaprodi') ? S.pengguna.filter(x => x.id !== id && x.prodi === o.prodi && (x.jabatanProdi || []).includes('kaprodi')) : [];
+      for (const x of lama) await save('pengguna', { ...x, jabatanProdi: x.jabatanProdi.filter(j => j !== 'kaprodi') }, `Cabut tanda Kaprodi ${x.email}`);
+      if (lama.length) ket = `Tanda Kaprodi ${o.prodi} dipindahkan dari ${lama.map(x => x.nama || x.email).join(', ')}. `;
       if (!o.id && DB.mode === 'firebase') {
         try { const h = await DB.buatAkun(o.email, o.email); if (h === 'baru') { o.sandiAwal = new Date().toISOString(); ket = 'Akun masuk dibuat. Kata sandi awal sama dengan alamat email.'; } else ket = 'Email ini sudah punya akun masuk, kata sandinya tidak diubah.'; } catch (e) { return 'Gagal membuat akun masuk: ' + e.message; }
       }
@@ -154,7 +161,7 @@ function tProdi(el, ed) {
   if (ed) el.querySelectorAll('tr[data-p]').forEach(tr => tr.onclick = () => {
     const p = S.prodi.find(x => x.id === tr.dataset.p);
     formDrawer({ title: 'Ubah prodi ' + p.id, sub: 'Nama, warna, dan jumlah kelas paralel', obj: { nama: p.nama, kaprodi: p.kaprodi || '', c: p.c, k1: p.kelas[1], k2: p.kelas[2], k3: p.kelas[3], k4: p.kelas[4] },
-      fields: [{ k: 'nama', label: 'Nama program studi', full: true }, { k: 'kaprodi', label: 'Nama Ka Prodi (tercetak pada pengesahan RPS)', full: true }, { k: 'k1', label: 'Kelas tingkat 1', type: 'number' }, { k: 'k2', label: 'Kelas tingkat 2', type: 'number' }, { k: 'k3', label: 'Kelas tingkat 3', type: 'number' }, { k: 'k4', label: 'Kelas tingkat 4', type: 'number' }, { k: 'c', label: 'Warna', type: 'color' }],
+      fields: [{ k: 'nama', label: 'Nama program studi', full: true }, { k: 'kaprodi', label: 'Nama Ka Prodi cadangan (dipakai bila tidak ada pengguna prodi yang dicentang Kaprodi di menu Pengguna)', full: true }, { k: 'k1', label: 'Kelas tingkat 1', type: 'number' }, { k: 'k2', label: 'Kelas tingkat 2', type: 'number' }, { k: 'k3', label: 'Kelas tingkat 3', type: 'number' }, { k: 'k4', label: 'Kelas tingkat 4', type: 'number' }, { k: 'c', label: 'Warna', type: 'color' }],
       onSave: async (o) => { if (!o.nama) return 'Nama wajib diisi.'; p.nama = o.nama; p.kaprodi = (o.kaprodi || '').trim(); p.c = o.c || p.c; p.kelas = { 1: +o.k1 || 0, 2: +o.k2 || 0, 3: +o.k3 || 0, 4: +o.k4 || 0 }; await save('prodi', p, `Ubah kelas paralel ${p.id}: ${Object.values(p.kelas).join('/')}`); rerender(); } });
   });
 }

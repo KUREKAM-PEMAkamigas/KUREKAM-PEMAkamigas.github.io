@@ -2,7 +2,8 @@
    Templat memuat isian yang sudah ada. Impor memeriksa tiap baris, menampilkan pratinjau, lalu menyimpan.
    Aturan: hanya menambah dan memperbarui sel yang diisi di Excel (sel kosong tidak menghapus isian yang ada);
    RPS yang sudah disahkan tidak dapat ditimpa oleh dosen; MK tanpa CPL terkunci; dosen hanya MK yang diampu. */
-import { S, ctx, can, save, saveMany, rerender, toast } from './app.js';
+import { S, ctx, can, save, saveMany, rerender, toast, uid } from './app.js';
+import { DB } from './db.js';
 import { byProdi, mkTanpaCpl, rpsOf } from './rules.js';
 import { pratinjauImpor } from './impor.js';
 import { nz, norm, spasi, kolom, hapusContoh, tulisBuku } from './bokexcel.js';
@@ -106,16 +107,25 @@ const angka = (v) => { if (v === '' || v == null) return null; const n = parseFl
 export async function bacaDokMk(file, pid) {
   const X = await loadXLSX(), wb = X.read(await file.arrayBuffer(), { type: 'array' });
   const mkPid = byProdi(S.mk, pid), boleh = new Set(mkBolehDok(pid).map(m => m.id)), lewat = [], catatan = [];
-  const o = { desk: new Map(), rps: new Map(), sap: new Map(), lewat, catatan, adaLembar: [] };
+  const o = { desk: new Map(), rps: new Map(), sap: new Map(), lewat, catatan, adaLembar: [], mkBaru: new Map() };
+  let h0 = [];
   const mkSah = (row, kMk, no, lembar) => {
-    const m = idMk(mkPid, row[kMk]); if (!m) { lewat.push(`${lembar} baris ${no}: MK "${nz(row[kMk])}" tidak ada di prodi ini`); return null; }
+    let m = idMk(mkPid, row[kMk]);
+    /* Kurikulum 2023 (longgar): kode MK yang belum ada dibuat sebagai MK usulan dari berkas ini; dosen pengunggah tercatat sebagai pengampu. */
+    if (!m && DB.kurikulum === '2023' && ['dosen', 'prodi', 'admin', 'developer'].includes(ctx.role) && nz(row[kMk]) && /^[A-Za-z]{2,4}\s?\d{3,5}$/.test(nz(row[kMk]).trim())) {
+      const kd = nz(row[kMk]).replace(/\s/g, '').toUpperCase(), kN = kolom(h0, /^namamk/);
+      if (!o.mkBaru.has(kd)) o.mkBaru.set(kd, { id: uid(pid + '-MK'), usulanDosen: true, prodi: ((S.prodi || []).find(p => kd.startsWith(p.id)) || {}).id || pid, kode: kd, nama: kN >= 0 ? nz(row[kN]) : kd, smt: 1, T: 0, P: 0, kel: '', cpl: [], bk: [], dosenBuat: ctx.dosen || '' });
+      return o.mkBaru.get(kd);
+    }
+    if (!m) { lewat.push(`${lembar} baris ${no}: MK "${nz(row[kMk])}" tidak ada di prodi ini`); return null; }
+    if (m.usulanDosen && !S.mk.some(x => x.id === m.id)) return m;
     if (mkTanpaCpl(m)) { lewat.push(`${lembar} baris ${no} (${m.kode}): MK belum dibebani CPL, belum dapat diisi`); return null; }
     if (!boleh.has(m.id)) { lewat.push(`${lembar} baris ${no} (${m.kode}): di luar MK yang boleh Anda isi`); return null; }
     return m;
   };
   const d = cariLembar(X, wb, 'deskripsi', (h) => h.some(c => /^deskripsisingkat/.test(c)) && h.some(c => /^kodemk|^namamk/.test(c)));
   if (d) {
-    o.adaLembar.push('DESKRIPSI');
+    o.adaLembar.push('DESKRIPSI'); h0 = d.h;
     const k = { mk: kolom(d.h, /^kodemk/, /^namamk/), desk: kolom(d.h, /^deskripsi/), kunci: kolom(d.h, /^katakunci/), pu: kolom(d.h, /^pustakautama/), pp: kolom(d.h, /^pustakapendukung/), sy: kolom(d.h, /^matakuliahsyarat|^syarat/) };
     for (let i = d.mulai; i < d.rows.length; i++) {
       const row = d.rows[i]; if (hapusContoh(row)) continue; const no = i + 1, m = mkSah(row, k.mk, no, 'DESKRIPSI'); if (!m) continue;
@@ -130,7 +140,7 @@ export async function bacaDokMk(file, pid) {
   }
   const rp = cariLembar(X, wb, 'rps', (h) => h.some(c => /^pertemuan/.test(c)) && h.some(c => /^materi|^kodesub/.test(c)) && h.some(c => /^indikator/.test(c)));
   if (rp) {
-    o.adaLembar.push('RPS');
+    o.adaLembar.push('RPS'); h0 = rp.h;
     const k = { mk: kolom(rp.h, /^kodemk/, /^namamk/), m: kolom(rp.h, /^pertemuan/), sub: kolom(rp.h, /^kodesub/), mat: kolom(rp.h, /^materi/), ind: kolom(rp.h, /^indikator/), tat: kolom(rp.h, /^bentuk|^metode|^tatapmuka/), dar: kolom(rp.h, /^aktivitasdaring|^daring/), asm: kolom(rp.h, /^teknikasesmen|^asesmen/), bob: kolom(rp.h, /^bobot/) };
     for (let i = rp.mulai; i < rp.rows.length; i++) {
       const row = rp.rows[i]; if (hapusContoh(row)) continue; const no = i + 1, m = mkSah(row, k.mk, no, 'RPS'); if (!m) continue;
@@ -148,7 +158,7 @@ export async function bacaDokMk(file, pid) {
   }
   const sp = cariLembar(X, wb, 'sap', (h) => h.some(c => /^pertemuan/.test(c)) && h.some(c => /^kegiatan|^pendahuluan|^judul/.test(c)) && !h.some(c => /^indikator/.test(c)));
   if (sp) {
-    o.adaLembar.push('SAP');
+    o.adaLembar.push('SAP'); h0 = sp.h;
     const k = { mk: kolom(sp.h, /^kodemk/, /^namamk/), m: kolom(sp.h, /^pertemuan/), jd: kolom(sp.h, /^judul/), pen: kolom(sp.h, /^pendahuluan/), int: kolom(sp.h, /^kegiatan|^inti/), tup: kolom(sp.h, /^penutup/), med: kolom(sp.h, /^media/), soal: kolom(sp.h, /^butirsoal|^soal/) };
     for (let i = sp.mulai; i < sp.rows.length; i++) {
       const row = sp.rows[i]; if (hapusContoh(row)) continue; const no = i + 1, m = mkSah(row, k.mk, no, 'SAP'); if (!m) continue;
@@ -214,7 +224,7 @@ export function terapkanDokMk(m, o) {
 export async function imporDokMk(file, pid) {
   const o = await bacaDokMk(file, pid), semuaMk = new Set([...o.desk.keys(), ...o.rps.keys(), ...o.sap.keys()]);
   const baru = [], ubah = [], lewat = o.lewat.slice(), catatan = [], simpan = []; let tetap = 0;
-  [...semuaMk].map(id => S.mk.find(x => x.id === id)).filter(Boolean).sort((a, b) => a.smt - b.smt || urut(a, b)).forEach(m => {
+  [...semuaMk].map(id => S.mk.find(x => x.id === id) || [...o.mkBaru.values()].find(x => x.id === id)).filter(Boolean).sort((a, b) => a.smt - b.smt || urut(a, b)).forEach(m => {
     const lama = rpsOf(S, m.id);
     if (lama && lama.status === 'disahkan' && ctx.role === 'dosen') { lewat.push(`${m.kode} ${m.nama}: RPS sudah disahkan, hubungi Kaprodi untuk membukanya`); return; }
     const h = terapkanDokMk(m, o);
@@ -226,6 +236,11 @@ export async function imporDokMk(file, pid) {
   if (!baru.length && !ubah.length) { toast(lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : tetap ? 'Tidak ada perubahan: isi berkas sama dengan data di aplikasi.' : 'Tidak ada isian terbaca.'); return; }
   const mode = await pratinjauImpor({ jenis: `dokumen MK (${o.adaLembar.join(', ')})`, baru, ubah, tetap, lewat, catatan });
   if (!mode) return;
+  for (const mk of o.mkBaru.values()) {
+    if (!simpan.some(r => r.mk === mk.id)) continue;
+    await save('mk', mk, `MK usulan dari Excel dokumen MK: ${mk.nama} (${mk.prodi})`);
+    if (ctx.role === 'dosen' && ctx.dosen) await save('tugas', { id: uid('T-' + mk.id), mk: mk.id, prodi: mk.prodi, dosen: ctx.dosen, kelas: 1, porsiT: 1, porsiP: 1, sksT: mk.T, sksP: mk.P, koordinator: false, usulanDosen: true }, `Penugasan otomatis dosen pengunggah: ${mk.nama}`);
+  }
   await saveMany('rps', simpan, `Impor Excel dokumen MK: ${baru.length} baru, ${ubah.length} diperbarui (${pid})`);
   toast(`Dokumen MK tersimpan: ${baru.length} baru, ${ubah.length} diperbarui${lewat.length ? `, ${lewat.length} dilewati` : ''}.${catatan.length ? ' Lihat catatan di pratinjau sebelumnya atau Pemeriksa.' : ''}`);
   rerender();

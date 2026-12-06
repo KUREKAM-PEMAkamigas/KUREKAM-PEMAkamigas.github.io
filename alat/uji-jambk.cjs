@@ -63,7 +63,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(R.p7.C3 === 60 && R.p7.C8 === 40, 'MK tanpa BK: perhitungan lama (K = SKS x indeks) tidak berubah', R.p7);
   lapor(R.min1b === 1, 'Minimal 1 SKS bila ada BK berjam', R.min1b);
   lapor(JSON.stringify(R.sks01) === '["M8"]' && JSON.stringify(R.sks02) === '["M9:2"]' && JSON.stringify(R.bk03) === '["C9"]', 'WARN-SKS-01, WARN-SKS-02 (SKS 4 vs kebutuhan 2), WARN-BK-03', [R.sks01, R.sks02, R.bk03]);
-  lapor(R.aud.join() === '8:kuning,9:kuning,10:kuning' && R.gerbang === 0, 'Ketiganya tampil di audit Peta sebagai kuning (tidak mengunci gerbang)', R.aud);
+  lapor(['8:kuning', '9:kuning', '10:kuning'].every(x => R.aud.includes(x)) && R.aud.every(x => /:kuning$/.test(x)) && R.gerbang === 0, 'Aturan 8–10 (dan 11) tampil di audit Peta sebagai kuning (tidak mengunci gerbang)', R.aud);
   lapor(R.audMk.length === 1 && /SKS MK \(4 SKS\) tidak sebanding dengan beban jam Bahan Kajian \(90 jam ≈ 2 SKS\)\./.test(R.audMk[0]), 'Pesan WARN-SKS-02 memakai kalimat panduan', R.audMk);
   lapor(JSON.stringify(R.rb) === '[["BOK1",2,75,1.67,0],["BOK2",3,90,2,1]]' && R.rbPersen === 100 && R.rbJam === 165, 'Ringkasan jam dan SKS per BoK, proporsi 100%', [R.rb, R.rbPersen, R.rbJam]);
   lapor(R.murni, 'Perhitungan murni: data MK tidak berubah', R.murni);
@@ -148,6 +148,45 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(N.kotak && /Cara membaca/.test(N.teksKotak || '') && /1\. Jam bahan kajian/.test(N.teksKotak || ''), 'Kotak "Cara membaca jam belajar" tampil di menu Bahan Kajian', N.teksKotak);
   lapor(N.perPekan > 0, 'Daftar bahan kajian menampilkan jam per pekan di bawah angka jam', N.perPekan);
   lapor(/45 jam belajar/.test(N.bantu) && /1 SKS/.test(N.bantu) && /2,8 jam per pekan selama 16 pekan/.test(N.bantu) && N.label, 'Form BK: kalimat narasi hidup (45 jam = 1 SKS, 2,8 jam per pekan, 16 pekan) dan label baru', N.bantu);
+  /* Rambu jam dan level bahan kajian: kunci isian, level per semester, kedalaman BK per semester, menu Rambu */
+  const K = await pg.evaluate(async () => {
+    const A = await import('/assets/js/app.js'), J = await import('/assets/js/jambk.js'), tunggu = (ms) => new Promise(r => setTimeout(r, ms)), o = {};
+    const r = J.cfgRambu({ settings: {}, paramProdi: {} }, 'X');
+    o.cfg = [r.jamMaks, r.langkah, r.tingkatMaks];
+    o.sah = [J.jamSah(22.5, r), J.jamSah(45, r), J.jamSah(135, r)].every(x => x === null);
+    o.tolak = [J.jamSah(20, r), J.jamSah(140, r), J.jamSah(-5, r)].every(x => typeof x === 'string' && x.length > 10); o.kosong = J.jamSah('', r) === null;
+    o.lv1 = J.levelBoleh(1, r).join(''); o.lv4 = J.levelBoleh(4, r).join(''); o.lv7 = J.levelBoleh(7, r).join('');
+    document.querySelectorAll('[data-close]').forEach(b => b.click()); await tunggu(300);
+    A.ctx.role = 'prodi'; A.ctx.prodi = 'TI'; location.hash = '#bk'; A.rerender(); await tunggu(900);
+    const barisBk = document.querySelector('#view tr.click[data-id]'), idBk = barisBk.dataset.id; barisBk.click(); await tunggu(500);
+    let dr = document.querySelector('#fd'), inp = dr.querySelector('[name=jam]');
+    const lama = A.S.bk.find(b => b.id === idBk).jam; inp.value = '20'; inp.dispatchEvent(new Event('input', { bubbles: true }));
+    document.querySelector('#fd-save').click(); await tunggu(600);
+    o.tolakForm = (A.S.bk.find(b => b.id === idBk).jam || 0) === (lama || 0) && !!document.querySelector('#fd'); o.pesan = (document.querySelector('#fd .err, #fd [data-err], #fd .ribbon.bad, .toast') || {}).innerText || '';
+    inp.value = '22.5'; inp.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('#fd-save').click(); await tunggu(800);
+    o.simpanSah = A.S.bk.find(b => b.id === idBk).jam === 22.5;
+    /* MK semester 1: pilihan level tidak memuat M; BK dalam tidak aktif */
+    document.querySelectorAll('[data-close]').forEach(b => b.click()); await tunggu(300);
+    location.hash = '#mk'; A.rerender(); await tunggu(900);
+    const idTampil = new Set([...document.querySelectorAll('#view tr.click[data-id]')].map(x => x.dataset.id));
+    const m = A.S.mk.find(x => x.prodi === 'TI' && x.smt === 1 && (x.bk || []).length && idTampil.has(x.id)); if (!m) return { ...o, gagalMk: true, tampil: idTampil.size };
+    const baris = document.querySelector('#view tr.click[data-id="' + m.id + '"]'); baris.click(); await tunggu(800);
+    dr = document.querySelector('#fd'); if (!dr) return { ...o, gagalMk: true, tanpaFd: true }; const opsiLv = [...dr.querySelectorAll('[data-bkirm] option')].map(x => x.value); o.opsiLv = [...new Set(opsiLv)].join('');
+    const smtEl = dr.querySelector('[name=smt]'); smtEl.value = '7'; smtEl.dispatchEvent(new Event('change', { bubbles: true })); await tunggu(300);
+    o.opsiLv7 = [...new Set([...dr.querySelectorAll('[data-bkirm] option')].map(x => x.value))].join('');
+    smtEl.value = '1'; smtEl.dispatchEvent(new Event('change', { bubbles: true })); await tunggu(200);
+    o.blk = dr.querySelectorAll('[data-multi=bk] .cp.blk').length;
+    document.querySelectorAll('[data-close]').forEach(b => b.click()); await tunggu(300);
+    location.hash = '#rambu'; A.rerender(); await tunggu(700);
+    o.menu = /Rambu jam belajar dan level bahan kajian/.test(document.querySelector('#view').innerText) && /Dikunci: jam/.test(document.querySelector('#view').innerText);
+    return o;
+  });
+  console.log('  info', JSON.stringify(K).slice(0, 600));
+  lapor(K.cfg && K.cfg[0] === 135 && K.cfg[1] === 7.5 && K.cfg[2] === 1 && K.sah && K.tolak && K.kosong, 'Kunci jam: kelipatan 7,5 dan maksimum 135 (sah 22,5/45/135; tolak 20/140/-5; kosong boleh)', K);
+  lapor(K.lv1 === 'IR' && K.lv4 === 'IRM' && K.lv7 === 'RM', 'Level yang boleh per semester: S1 I/R, S4 I/R/M, S7 R/M', [K.lv1, K.lv4, K.lv7]);
+  lapor(K.tolakForm && K.simpanSah, 'Form BK menolak jam 20 dan menyimpan jam 22,5', K);
+  lapor(!K.gagalMk && !/M/.test(K.opsiLv || '') && /R/.test(K.opsiLv7 || '') && !/I/.test(K.opsiLv7 || ''), 'Form MK: semester 1 tanpa pilihan M, semester 7 tanpa pilihan I', [K.opsiLv, K.opsiLv7]);
+  lapor(K.blk >= 0 && K.menu, 'Menu Rambu memuat kartu rambu jam dan level bahan kajian', K);
   lapor(errs.length === 0, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? gagal + ' GAGAL' : 'Semua lulus'); process.exit(gagal ? 1 : 0);
 })();

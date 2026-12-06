@@ -6,6 +6,7 @@
    4) Porsi CPL p dalam MK:            Σ Jam(m,b) untuk BK pembentuk CPL p ÷ jumlah semua CPL (Hamilton dilakukan pemanggil).
    Faktor beban ini BERBEDA dari indeks K (I 1 · R 2 · M 3) yang dipakai untuk bobot CPL prodi. */
 import { byProdi, sksOf, param } from './rules.js';
+import { LEVELS, smtMinCpl } from './bloom.js';
 
 export const FAKTOR_BAWAAN = { I: 1, R: 1.5, M: 2 };
 export const PRESET_JAM = [15, 22.5, 30, 45, 60];
@@ -67,4 +68,32 @@ export function cekSksBk(S, pid) {
   const sks02 = mk.map(m => ({ m, beban: bebanMk(S, m) })).filter(x => x.beban.lengkap).map(x => ({ ...x, selisih: sksOf(x.m) - x.beban.sks })).filter(x => Math.abs(x.selisih) >= c.selisih);
   const bk03 = cpl.filter(p => !bk.some(b => (b.cpl || []).includes(p.id)));
   return { sks01, sks02, bk03, cfg: c };
+}
+
+/* ---------- Rambu jam dan level bahan kajian (kunci isian) ---------- */
+/** Batas isian: jam per BK kelipatan "langkah" dan paling banyak "jamMaks"; level BK di MK paling jauh "tingkatMaks" tingkat dari level bawaan semester. */
+export function cfgRambu(S, pid) {
+  const q = (param(S, pid) || {}).rambuJamBk || {};
+  return { jamMaks: +q.jamMaks > 0 ? +q.jamMaks : 135, langkah: +q.langkah > 0 ? +q.langkah : 7.5, tingkatMaks: q.tingkatMaks != null && +q.tingkatMaks >= 0 ? +q.tingkatMaks : 1 };
+}
+const koma = (v) => String(v).replace('.', ',');
+/** Level yang boleh dipilih untuk BK pada MK semester smt: level bawaan dan tetangganya (tidak lompat dua tingkat). */
+export function levelBoleh(smt, r) { const u = ['I', 'R', 'M'], b = u.indexOf(levelBawaan(smt)); return u.filter((_, i) => Math.abs(i - b) <= r.tingkatMaks); }
+/** Pesan galat bila jam tidak sah menurut rambu, atau null bila sah (kosong dianggap sah). */
+export function jamSah(v, r, jamSks = 45) {
+  if (v == null || v === '') return null; const x = +v;
+  if (!(x > 0)) return 'Jam belajar harus lebih dari 0.';
+  if (x > r.jamMaks) return `Jam belajar satu bahan kajian paling banyak ${koma(r.jamMaks)} jam (setara ${koma(Math.round(r.jamMaks / jamSks * 100) / 100)} SKS). Bahan kajian yang lebih luas sebaiknya dipecah menjadi dua.`;
+  const k = x / r.langkah; if (Math.abs(k - Math.round(k)) > 1e-9) return `Jam belajar diisi dalam kelipatan ${koma(r.langkah)} jam, misalnya 15; 22,5; 30; 45; 60; 90.`;
+  return null;
+}
+/** Semester paling awal yang boleh memuat bahan kajian berkedalaman tertentu (memakai batas CPL per semester pada Rambu pengisian). */
+export const smtMinBk = (b) => { const L = b && LEVELS[b.kedalaman]; return L ? smtMinCpl(L) : 1; };
+/** Pelanggaran rambu pada MK akademik prodi: { level: [{m,b,lv,boleh}], dalam: [{m,b,min}], jam: [b] }. Hanya bahan peringatan; isian baru dikunci di formulir. */
+export function cekRambuBk(S, pid) {
+  const mk = byProdi(S.mk || [], pid).filter(isAkad), bk = byProdi(S.bk || [], pid), r = cfgRambu(S, pid), o = { level: [], dalam: [], jam: [] };
+  mk.forEach(m => (m.bk || []).forEach(id => { const b = bk.find(x => x.id === id); if (!b) return; const lv = levelBkMk(m, id), boleh = levelBoleh(m.smt || 1, r);
+    if (!boleh.includes(lv)) o.level.push({ m, b, lv, boleh }); const mn = smtMinBk(b); if (mn > (m.smt || 1)) o.dalam.push({ m, b, min: mn }); }));
+  bk.forEach(b => { if (jamOf(b) && jamSah(jamOf(b), r)) o.jam.push(b); });
+  return o;
 }

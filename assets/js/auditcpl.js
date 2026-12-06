@@ -6,7 +6,7 @@
    Satu-satunya cara berbeda: Admin atau Wakil Direktur I mengubah batas prodi di Data Induk (tercatat di log dan tampil di panel audit). */
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
-import { cekSksBk } from './jambk.js';
+import { cekSksBk, cekRambuBk, jamOf } from './jambk.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Wajib diperbaiki' };
 const kd = (c) => c.kode || c.id;
@@ -183,6 +183,21 @@ export function auditPeta(S, pid) {
   if (sb.bk03.length) add('a10', 10, 'kuning', 'Ada CPL tanpa cakupan bahan kajian (WARN-BK-03)', `${sb.bk03.length} CPL belum dibentuk satu bahan kajian pun: ${daftar(sb.bk03, kd)}.`,
     'CPL adalah wadah ukur; bahan kajian adalah bahan bakunya. CPL tanpa bahan kajian tidak punya materi yang dapat diajarkan dan dinilai.',
     'Buka menu Bahan Kajian, pilih bahan kajian yang membentuk CPL itu, lalu centang CPL tersebut pada kolom "CPL yang dibentuk".', { sidik: sb.bk03.map(c => c.id).join(','), tuju: { cpl: sb.bk03.map(c => c.id) }, tautan: hashBk });
+
+  /* Aturan 11: rambu level dan kedalaman bahan kajian menurut semester (isian baru dikunci di formulir; temuan ini untuk data lama). */
+  const rb = cekRambuBk(S, pid);
+  if (rb.level.length || rb.dalam.length || rb.jam.length) {
+    const bagian = [];
+    if (rb.level.length) bagian.push(`${rb.level.length} pemetaan level di luar rambu: ${daftar(rb.level, x => `${x.b.kode} di ${x.m.nama} (S${x.m.smt}) level ${x.lv}, yang boleh ${x.boleh.join('/')}`)}`);
+    if (rb.dalam.length) bagian.push(`${rb.dalam.length} bahan kajian terlalu dalam untuk semesternya: ${daftar(rb.dalam, x => `${x.b.kode} (${x.b.kedalaman}) di ${x.m.nama} S${x.m.smt}, paling awal S${x.min}`)}`);
+    if (rb.jam.length) bagian.push(`${rb.jam.length} bahan kajian berjam di luar batas: ${daftar(rb.jam, x => `${x.kode} ${fmt(jamOf(x), 1)} jam`)}`);
+    const mkIds = [...new Set([...rb.level.map(x => x.m.id), ...rb.dalam.map(x => x.m.id)])];
+    add('a11', 11, 'kuning', 'Level atau jam bahan kajian di luar rambu semester', bagian.join('. ') + '.',
+      'Level I/R/M mengikuti tingkat semester, dan bahan kajian yang dalam tidak diajarkan di semester awal. Jam dikunci kelipatan tertentu dan tidak melebihi batas agar taksiran tidak asal.',
+      'Buka MK terkait lalu sesuaikan level atau pindahkan bahan kajian ke semester yang tepat; untuk jam, buka menu Bahan Kajian dan pilih jam yang sah.', { sidik: bagian.join('|'), tuju: { mk: mkIds }, tautan: rb.jam.length && !mkIds.length ? hashBk : hashMk });
+    rb.level.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `Level ${x.lv} untuk ${x.b.kode} di luar rambu semester ${x.m.smt}.`, 'Level bahan kajian di luar rambu semester.'));
+    rb.dalam.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `${x.b.kode} (${x.b.kedalaman}) terlalu dalam untuk semester ${x.m.smt}.`, 'Bahan kajian terlalu dalam untuk semester ini.'));
+  }
 
   const items = semua, ditinjau = [];
   const perMk = {}; perMkSemua.filter(x => items.some(i => i.id === x.itemId)).forEach(x => { (perMk[x.mkId] = perMk[x.mkId] || []).push(x); });

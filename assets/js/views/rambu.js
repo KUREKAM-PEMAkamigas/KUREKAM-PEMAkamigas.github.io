@@ -1,5 +1,6 @@
 /* KUREKAM · Rambu pengisian: aturan penempatan semester, level Bloom, isian RPS, dan alur verifikasi. */
-import { esc, icon } from '../app.js';
+import { S, ctx, esc, icon } from '../app.js';
+import { cfgRambu, levelBoleh, levelBawaan } from '../jambk.js';
 import { ANJURAN_SMT, BATAS_CPL_SMT, KKO, KABUR, LEVELS } from '../bloom.js';
 import { head } from './ui.js';
 
@@ -22,6 +23,19 @@ export default function rambuView(el) {
     ${[1, 2, 3, 4, 5, 6, 7, 8].map(s => `<tr><td class="num"><b>${s}</b></td><td>${rentang(s)}</td><td>${batas('C', s)}</td><td>${batas('P', s)}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="small muted" style="margin-top:8px">CPL ranah sikap tidak dibatasi. Mata kuliah magang dan tugas akhir serta mata kuliah bersama yang dikunci tidak diperiksa dengan rambu CPL.</p></div>
+
+  <div class="card" style="margin-top:18px">${head('Rambu jam belajar dan level bahan kajian', 'Supaya jam dan level bahan kajian tidak diisi asal-asalan', 'calendar', '#10b981')}
+    ${(() => { const r = cfgRambu(S, ctx.prodi), kom = (v) => String(v).replace('.', ','), patokan = (s) => s <= 2 ? '15 sampai 45 jam' : '30 sampai 60 jam'; return `
+    <p>Jam belajar diisi pada <b>bahan kajian</b>, level I/R/M dipilih pada <b>mata kuliah</b>. Yang dikunci aplikasi (tidak bisa disimpan bila melanggar) dan yang hanya patokan dibedakan di bawah ini.</p>
+    <div class="grid g3" style="gap:12px;margin:10px 0">
+      <div class="pg-box"><h4>Dikunci: jam</h4><p class="small">Jam satu bahan kajian kelipatan <b>${kom(r.langkah)} jam</b> dan paling banyak <b>${kom(r.jamMaks)} jam</b>. Bahan kajian yang lebih luas dipecah menjadi dua.</p></div>
+      <div class="pg-box"><h4>Dikunci: level</h4><p class="small">Level bahan kajian pada MK hanya boleh level bawaan semester dan tetangganya. Semester 1–2 tidak boleh M, semester 6–8 tidak boleh I.</p></div>
+      <div class="pg-box"><h4>Dikunci: kedalaman</h4><p class="small">Bahan kajian yang terlalu dalam (menurut batas CPL per semester) tidak aktif di semester awal. Pengecualian butuh alasan tertulis seperti pada CPL.</p></div>
+    </div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Semester</th><th>Level bawaan</th><th>Level yang boleh dipilih</th><th>Kedalaman bahan kajian tertinggi</th><th>Patokan jam dasar (bukan kunci)</th></tr></thead><tbody>
+    ${[1, 2, 3, 4, 5, 6, 7, 8].map(s => `<tr><td class="num"><b>${s}</b></td><td>${levelBawaan(s)}</td><td>${levelBoleh(s, r).join(', ')}</td><td>${batas('C', s)} / ${batas('P', s)}</td><td>${patokan(s)}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="small muted" style="margin-top:8px">Patokan jam hanya arahan. Pada semester 6–8 jam dasar tidak perlu dibesarkan karena faktor level M (2,0) sudah menggandakannya. Magang dan tugas akhir tidak diperiksa dengan rambu ini. Batas angka (${kom(r.langkah)} jam, ${kom(r.jamMaks)} jam, selisih level ${r.tingkatMaks}) dapat diubah Admin atau Wakil Direktur I di Data Induk &gt; Parameter.</p>`; })()}</div>
 
   <div class="card" style="margin-top:18px">${head('Kata kerja operasional per level', 'Awali rumusan dengan kata kerja yang terukur. Kata seperti memahami atau mengetahui kurang terukur.', 'spark', '#0ea5e9')}
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Level</th><th>Nama</th><th>Contoh kata kerja</th></tr></thead><tbody>

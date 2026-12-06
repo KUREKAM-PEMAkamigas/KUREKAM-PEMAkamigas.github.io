@@ -77,7 +77,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     o.kolom = /Jam/.test(document.querySelector('#view').innerText) && /≈ SKS/.test(document.querySelector('#view').innerText);
     const baris = document.querySelector('#view tr.click[data-id]'); if (baris) { baris.click(); await tunggu(400); }
     const dr = document.querySelector('#fd'); o.formBk = !!dr && !!dr.querySelector('[name=jam]') && dr.querySelectorAll('[data-jam]').length === 5;
-    if (dr) { const pre = dr.querySelector('[data-jam="22.5"]'); pre.click(); o.preset = dr.querySelector('[name=jam]').value; o.ekv = /≈ 0[.,]5/.test(dr.querySelector('[data-help=jam]').innerText); }
+    if (dr) { const pre = dr.querySelector('[data-jam="22.5"]'); pre.click(); o.preset = dr.querySelector('[name=jam]').value; o.ekv = /setara 0[.,]50? SKS/.test(dr.querySelector('[data-help=jam]').innerText); }
     app.closeDrawer && app.closeDrawer();
     location.hash = '#mk'; await tunggu(900);
     o.badge = (document.querySelector('#t-mk').innerText.match(/Tanpa BK|BK belum berjam|BK ≈/g) || []).length;
@@ -133,6 +133,21 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(G.awalTutup && G.buka, 'Ringkasan BoK: ketuk baris rumpun membuka isian jam bahan kajian', G);
   lapor(G.terisi === '60' && G.jamBaru === 60, 'Tombol jam cepat mengisi kolom dan Simpan menyimpan jam bahan kajian', G);
   lapor(G.tetapBuka, 'Rumpun yang baru diisi tetap terbuka setelah simpan', G);
+  /* Narasi jam belajar: kalimat hidup di form, baris per pekan di daftar, kotak Cara membaca */
+  const N = await pg.evaluate(async () => {
+    const app = await import('/assets/js/app.js'), tunggu = (ms) => new Promise(r => setTimeout(r, ms)), o = {};
+    app.ctx.role = 'prodi'; app.ctx.prodi = 'TI'; location.hash = '#bk'; app.rerender(); await tunggu(900);
+    o.kotak = !!document.querySelector('#view details'); const d = document.querySelector('#view details'); if (d) { d.open = true; o.teksKotak = d.innerText; }
+    o.perPekan = (document.querySelector('#view').innerText.match(/jam\/pekan/g) || []).length;
+    document.querySelector('#view tr.click[data-id]').click(); await tunggu(500);
+    const dr = document.querySelector('#fd'), inp = dr.querySelector('[name=jam]'); inp.value = '45'; inp.dispatchEvent(new Event('input', { bubbles: true })); await tunggu(150);
+    o.bantu = dr.querySelector('[data-help=jam]').innerText; o.label = dr.innerText.includes('Total jam belajar mahasiswa untuk bahan kajian ini');
+    return o;
+  });
+  console.log('  info', JSON.stringify(N).slice(0, 700));
+  lapor(N.kotak && /Cara membaca/.test(N.teksKotak || '') && /1\. Jam bahan kajian/.test(N.teksKotak || ''), 'Kotak "Cara membaca jam belajar" tampil di menu Bahan Kajian', N.teksKotak);
+  lapor(N.perPekan > 0, 'Daftar bahan kajian menampilkan jam per pekan di bawah angka jam', N.perPekan);
+  lapor(/45 jam belajar/.test(N.bantu) && /1 SKS/.test(N.bantu) && /2,8 jam per pekan selama 16 pekan/.test(N.bantu) && N.label, 'Form BK: kalimat narasi hidup (45 jam = 1 SKS, 2,8 jam per pekan, 16 pekan) dan label baru', N.bantu);
   lapor(errs.length === 0, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? gagal + ' GAGAL' : 'Semua lulus'); process.exit(gagal ? 1 : 0);
 })();

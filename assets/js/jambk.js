@@ -16,6 +16,7 @@ export function cfgJam(S, pid) {
   const q = param(S, pid) || {};
   return {
     jamSks: +q.jamPerSks > 0 ? +q.jamPerSks : 45,
+    pekan: +q.pekanSemester > 0 ? +q.pekanSemester : 16,
     faktor: { ...FAKTOR_BAWAAN, ...(q.faktorBeban || {}) },
     jamBawaan: +q.bkJamBawaan > 0 ? +q.bkJamBawaan : 30,
     selisih: +q.sksBkSelisih > 0 ? +q.sksBkSelisih : 1,

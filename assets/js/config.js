@@ -113,7 +113,7 @@ export const PARAM_DEFAULT = {
   /* Audit pemetaan CPL (anjuran kebijakan prodi, bukan kutipan standar): kuning = peninjauan, merah hanya untuk kunci bobot yang tidak sah. Dapat diubah per prodi di Data Induk. */
   auditCpl: { sebarMaxMk: 6, sebarMaxBobot: 10, sebarRanah: ['S'], intiRanah: ['KK'], intiMinTiap: 8, intiMinTotal: 45, masteryRanah: ['KU', 'KK'], praktikRSmt: 3, bkSelisih: 10 },
   /* Jam belajar Bahan Kajian (panduan jam BK): 1 SKS = 45 jam; faktor beban I/R/M BERBEDA dari indeks K; selisih SKS aktual dan kebutuhan yang diperingatkan; porsi CPL dalam MK dari jam BK bila datanya lengkap */
-  jamPerSks: 45, faktorBeban: { I: 1, R: 1.5, M: 2 }, bkJamBawaan: 30, sksBkSelisih: 1, porsiDasarBk: true,
+  jamPerSks: 45, pekanSemester: 16, faktorBeban: { I: 1, R: 1.5, M: 2 }, bkJamBawaan: 30, sksBkSelisih: 1, porsiDasarBk: true,
   /* Kode baku mengikuti Excel Tabel Kurikulum OBE dan Pedoman: CPL01 (dua digit, urut per prodi, unsur SN Dikti ditulis terpisah, misalnya CPL04-P03), CPMK01 (urut per prodi, boleh dipakai banyak MK), SUB-CPMK0501 (nomor CPMK dan urutan dua digit), PI = kode CPL + titik + nomor (CPL04.1). Kode dibuat otomatis, tidak diketik. */
   kodePrefix: { cpl: 'CPL', pl: 'PL', bok: 'BOK', bk: 'BK', cpmk: 'CPMK', sub: 'SUB-CPMK' },
   /* Pedoman edisi 2027: batas praktik, capstone, magang, masa studi (dapat diubah admin, SPM, dan Wakil Direktur I di Data Induk > Parameter) */

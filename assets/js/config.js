@@ -110,6 +110,8 @@ export const PARAM_DEFAULT = {
   cplMin: { total: 9, S: 2, P: 2, KU: 2, KK: 3 },
   /* Butir IABEE (a sampai k) yang lazim dibebankan pada tiap ranah CPL: hanya peringatan, tidak memblokir */
   cplIabee: { S: ['g', 'h', 'k'], KU: ['h', 'i', 'j', 'k'], P: ['a', 'f'], KK: ['a', 'b', 'c', 'd', 'e', 'j'] },
+  /* Audit pemetaan CPL (anjuran kebijakan prodi, bukan kutipan standar): kuning = peninjauan, merah hanya untuk kunci bobot yang tidak sah. Dapat diubah per prodi di Data Induk. */
+  auditCpl: { sebarMaxMk: 6, sebarMaxBobot: 10, sebarRanah: ['S'], intiRanah: ['KK'], intiMinTiap: 8, intiMinTotal: 45, masteryRanah: ['KU', 'KK'], praktikRSmt: 3 },
   /* Kode baku mengikuti Excel Tabel Kurikulum OBE dan Pedoman: CPL01 (dua digit, urut per prodi, unsur SN Dikti ditulis terpisah, misalnya CPL04-P03), CPMK01 (urut per prodi, boleh dipakai banyak MK), SUB-CPMK0501 (nomor CPMK dan urutan dua digit), PI = kode CPL + titik + nomor (CPL04.1). Kode dibuat otomatis, tidak diketik. */
   kodePrefix: { cpl: 'CPL', pl: 'PL', bok: 'BOK', bk: 'BK', cpmk: 'CPMK', sub: 'SUB-CPMK' },
   /* Pedoman edisi 2027: batas praktik, capstone, magang, masa studi (dapat diubah admin, SPM, dan Wakil Direktur I di Data Induk > Parameter) */

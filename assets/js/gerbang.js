@@ -5,6 +5,7 @@
    Fungsi di sini murni: menerima S (data) dan kode prodi. */
 import { DB } from './db.js';
 import { param, byProdi, trace, telaahKeselarasan, kelengkapanCpl, piTrace, bloomAudit, cekStruktur, ditetapkanProdi } from './rules.js';
+import { auditPeta } from './auditcpl.js';
 
 export const NAMA_TAHAP = {
   1: 'Landasan: visi, profil lulusan, dan CPL',
@@ -62,6 +63,9 @@ function hitungTahap(S, pid) {
   bila(2, 's2:bkNoMk', tr.bkNoMk, 'near', 'bahan kajian belum dimuat mata kuliah');
   bila(2, 's2:mkNoBk', tr.mkNoBk, 'near', 'mata kuliah belum terkait bahan kajian');
   cekStruktur(S, pid).forEach(c => { if (c.k === 'ok') return; add(2, `s2:str:${c.grp}:${c.label}`, c.k === 'bad' ? 'bad' : 'near', `${c.label}: hasil ${c.val}, ketentuan ${c.target}`, (/semester (\d)$/.exec(c.label) ? '#mk?smt=' + /semester (\d)$/.exec(c.label)[1] : '#mk')); });
+
+  /* Audit pemetaan CPL (auditcpl.js): kuning = peringatan, merah (kunci bobot tidak sah) mengunci tahap berikutnya */
+  auditPeta(S, pid).items.filter(i => i.aturan <= 5).forEach(i => add(2, `s2:audit:${i.aturan}:${i.cpl || ''}:${i.perbaikan || ''}`, i.tingkat === 'merah' ? 'bad' : 'near', i.pesan, '#peta'));
 
   /* Tahap 3 */
   const cpmk = tr.cpmk;

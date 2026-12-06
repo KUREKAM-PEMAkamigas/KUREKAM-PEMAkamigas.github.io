@@ -1,0 +1,65 @@
+/* Uji audit pemetaan CPL (auditcpl.js): lima aturan, aturan tambahan, perbaikan cepat, dan tidak mengubah hitungan Hamilton.
+   Tanpa data mahasiswa. Jalankan: python3 -m http.server 8765 (di akar repo), lalu NODE_PATH=$(npm root -g) node alat/uji-audit.cjs */
+const { chromium } = require('playwright');
+let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ? '  LULUS ' : '  GAGAL ') + t + (!ok && x !== undefined ? '  -> ' + JSON.stringify(x) : '')); };
+
+(async () => {
+  const b = await chromium.launch(), pg = await b.newPage(), errs = [];
+  pg.on('pageerror', e => errs.push(e.message));
+  await pg.goto('http://localhost:8765/?demo#beranda'); await pg.waitForTimeout(2000);
+  const R = await pg.evaluate(async () => {
+    const A = await import('/assets/js/auditcpl.js'), B = await import('/assets/js/bobotcpl.js');
+    const out = {};
+    const cpl = [['C1', 'S', 'Sikap umum'], ['C2', 'KU', 'Mampu berkomunikasi lisan dan tulisan'], ['C3', 'KK', 'k1'], ['C4', 'KK', 'k2'], ['C5', 'KK', 'k3'], ['C6', 'P', 'p1']].map(([id, ranah, teks]) => ({ id, kode: id, ranah, teks, prodi: 'X' }));
+    const mkx = (id, smt, T, P, c, irm, nama) => ({ id, kode: id, nama: nama || 'MK ' + id, prodi: 'X', smt, T, P, cpl: c, irm: irm || {} });
+    /* C1 (sikap) tersebar di 8 MK, C2 tersebar; KK kecil; tanpa M untuk C2, C3 */
+    const mk = [];
+    for (let i = 1; i <= 8; i++) mk.push(mkx('A' + i, 2 + (i % 3), 2, 0, ['C1', 'C2'], {}));
+    mk.push(mkx('K1', 3, 3, 0, ['C3'], {}), mkx('K2', 4, 3, 0, ['C4'], {}), mkx('K3', 7, 2, 0, ['C5'], {}), mkx('P1', 4, 2, 0, ['C6'], {}));
+    mk.push(mkx('PR1', 4, 0, 2, ['C3', 'C4'], { C3: 'I' }, 'Praktik Uji'), mkx('PR2', 2, 0, 2, ['C3'], { C3: 'I' }, 'Praktik Dasar'));
+    const S1 = { prodi: [{ id: 'X' }], settings: {}, cpl, mk, rps: [], sub: [], cpmk: [] };
+    const sebelum = B.bobotAntarCpl(S1, 'X').map(x => x.bobot), au = A.auditPeta(S1, 'X'), sesudah = B.bobotAntarCpl(S1, 'X').map(x => x.bobot);
+    out.murni = JSON.stringify(sebelum) === JSON.stringify(sesudah); out.jumlah100 = Math.abs(sebelum.reduce((a, c) => a + c, 0) - 100) < 1e-6;
+    const aturan = (n) => au.items.filter(i => i.aturan === n);
+    out.a1 = aturan(1).map(i => i.pesan); out.a2 = aturan(2).map(i => i.pesan); out.a3 = aturan(3).map(i => i.cpl); out.a4 = aturan(4).map(i => !!i.perbaikan);
+    out.perMkPR1 = (au.perMk.PR1 || []).map(x => x.aturan); out.perMkPR2 = (au.perMk.PR2 || []).map(x => x.aturan);
+    out.kom = A.cplKomunikasi(cpl[1]) && !A.cplKomunikasi(cpl[0]);
+    out.status = au.status;
+    /* perbaikan cepat */
+    const sim = A.simulasiPraktikR(S1, 'X'); out.simDocs = sim.docs.map(d => d.id + ':' + JSON.stringify(d.irm)); out.simPasang = sim.pasangan;
+    out.simJumlah = Math.abs(sim.sesudah.reduce((a, x) => a + x.bobot, 0) - 100) < 1e-6; out.simAsli = S1.mk.find(m => m.id === 'PR1').irm.C3;
+    /* aturan 5 */
+    const kunci = (o) => ({ ...S1, cpl: S1.cpl.map(c => o[c.id] ? { ...c, bobotProdi: o[c.id] } : c) });
+    const r5 = (o) => A.auditPeta(kunci(o), 'X').items.filter(i => i.aturan === 5).map(i => i.tingkat);
+    out.r5a = r5({ C1: 60, C2: 40 }); out.r5b = r5({ C1: 60, C2: 30 }); out.r5c = r5({ C1: 20, C2: 20, C3: 20, C4: 20, C5: 10, C6: 10 }); out.r5d = r5({ C1: 20, C2: 20, C3: 20, C4: 20, C5: 10, C6: 5 });
+    /* aturan 6 */
+    out.r6 = A.auditPeta({ ...S1, cpl: [...cpl, { id: 'C7', kode: 'C7', ranah: 'P', teks: 'x', prodi: 'X' }] }, 'X').items.filter(i => i.aturan === 6).map(i => i.cpl);
+    /* diukur oleh RPS */
+    const S2 = { ...S1, cpmk: [{ id: 'K1c', mk: 'A1', cpl: ['C1'] }], sub: [{ id: 'S1', mk: 'A1', cpmk: 'K1c' }], rps: [{ mk: 'A1', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }, { mk: 'A2', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }] };
+    out.ukur = [A.diukurRps(S2, mk[0], 'C1'), A.diukurRps(S2, mk[1], 'C1'), A.diukurRps(S2, mk[2], 'C1')];
+    /* prodi bersih: hijau */
+    const bersih = { prodi: [{ id: 'X' }], settings: {}, cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 's', prodi: 'X' }, { id: 'C3', kode: 'C3', ranah: 'KK', teks: 'k', prodi: 'X' }],
+      mk: [mkx('M1', 3, 3, 0, ['C1'], {}), mkx('M2', 6, 3, 0, ['C3'], {}), mkx('M3', 7, 3, 0, ['C3'], {})], rps: [], sub: [], cpmk: [] };
+    out.bersih = A.auditPeta(bersih, 'X').items.map(i => i.aturan + ':' + i.tingkat);
+    return out;
+  });
+  console.log('Audit pemetaan CPL');
+  lapor(R.murni && R.jumlah100, 'Audit murni: bobot CPL (Hamilton) tidak berubah dan berjumlah 100', R);
+  lapor(R.a1.length === 2 && /terlalu tersebar \(8 MK/.test(R.a1[0]), 'Aturan 1: CPL Sikap dan CPL komunikasi yang tersebar di 8 MK diberi peringatan', R.a1);
+  lapor(R.kom, 'CPL komunikasi dikenali (KU dengan kata komunikasi); Sikap tidak', R.kom);
+  lapor(R.a2.length >= 1 && /di bawah 45%/.test(R.a2[0]), 'Aturan 2: proporsi CPL keahlian utama kecil diberi peringatan', R.a2);
+  lapor(R.a3.includes('C3') && R.a3.includes('C4') && R.a3.includes('C2') && !R.a3.includes('C6'), 'Aturan 3: KU dan KK tanpa MK berlevel M diberi peringatan; Pengetahuan tidak', R.a3);
+  lapor(R.a4.length === 1 && R.a4[0] === true && JSON.stringify(R.perMkPR1) === '[4]' && JSON.stringify(R.perMkPR2) === '[]', 'Aturan 4: praktikum semester 4 berlevel I diberi tanda; semester 2 tidak (batas 3)', [R.a4, R.perMkPR1, R.perMkPR2]);
+  lapor(R.simPasang === 1 && R.simDocs.length === 1 && /"C3":"R"/.test(R.simDocs[0]) && R.simAsli === 'I' && R.simJumlah, 'Perbaikan cepat: hanya level I menjadi R, data asli tidak diubah, bobot tetap 100', [R.simDocs, R.simPasang, R.simAsli]);
+  lapor(JSON.stringify(R.r5a) === '["merah"]' && JSON.stringify(R.r5b) === '[]' && JSON.stringify(R.r5c) === '[]' && JSON.stringify(R.r5d) === '["merah"]', 'Aturan 5: kunci 100% dengan CPL lain bebas = merah; 90% = sah; semua dikunci 100% = sah; semua dikunci 95% = merah', [R.r5a, R.r5b, R.r5c, R.r5d]);
+  lapor(JSON.stringify(R.r6) === '["C7"]', 'Aturan 6: CPL tanpa MK = merah', R.r6);
+  lapor(JSON.stringify(R.ukur) === '[true,true,null]', 'Pengukuran RPS: MK dengan penilaian berbobot dikenali; MK tanpa RPS = tidak diketahui', R.ukur);
+  lapor(R.status === 'kuning' && R.bersih.length === 0, 'Status: kuning bila ada peringatan; prodi bersih tanpa temuan = hijau', [R.status, R.bersih]);
+
+  console.log('Layar Peta kurikulum (data demo)');
+  await pg.evaluate(() => { location.hash = '#peta'; }); await pg.waitForTimeout(1800);
+  const L = await pg.evaluate(() => ({ panel: !!document.querySelector('#audit-cpl'), badge: document.querySelector('#audit-cpl .st') ? document.querySelector('#audit-cpl .st').textContent : '', teks: (document.querySelector('#audit-cpl') || {}).innerText || '' }));
+  lapor(L.panel && /Audit pemetaan CPL/.test(L.teks), 'Panel audit tampil di bawah Rekap Bobot CPL', L.teks.slice(0, 120));
+  lapor(!errs.length, 'Tanpa galat skrip', errs);
+  await b.close(); console.log(gagal ? `\n${gagal} GAGAL` : '\nSemua lulus'); process.exit(gagal ? 1 : 0);
+})();

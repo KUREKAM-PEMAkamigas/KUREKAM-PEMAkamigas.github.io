@@ -47,6 +47,15 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     out.tjMk = [Object.values(au5.perMk).flat().some(x => x.itemId === a1id), Object.values(au6.perMk).flat().some(x => x.itemId === a1id)];
     const kunci5 = { ...S1, cpl: S1.cpl.map(c => ({ ...c, bobotProdi: c.id === 'C1' ? 100 : undefined })), settings: { auditDitinjau: { X: { a5: { alasan: 'coba abaikan merah', sidik: '' } } } } };
     out.merahTetap = A.auditPeta(kunci5, 'X').items.some(i => i.aturan === 5 && i.tingkat === 'merah');
+    /* bahan kajian: volume dan dukungan, aturan 7 */
+    const mkb = (id, smt, T, c, irm, bk) => ({ ...mkx(id, smt, T, 0, c, irm), bk });
+    const S5 = { prodi: [{ id: 'X' }], settings: { param: { auditCpl: { bkSelisih: 5 } } }, rps: [], sub: [], cpmk: [],
+      cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 'p', prodi: 'X' }, { id: 'C2', kode: 'C2', ranah: 'P', teks: 'p', prodi: 'X' }],
+      bk: [{ id: 'B1', prodi: 'X', cpl: ['C1'] }, { id: 'B2', prodi: 'X', cpl: ['C2'] }, { id: 'B3', prodi: 'X', cpl: [] }],
+      mk: [mkb('M1', 3, 3, ['C1'], {}, ['B1']), mkb('M2', 7, 4, ['C2'], {}, ['B2', 'B3'])] };
+    out.vol = A.volumeBk(S5, 'X').map(v => v.b.id + ':' + v.sks); const dk = A.dukunganBkCpl(S5, 'X'); out.dk = [dk.C1.sks, dk.C2.sks, Math.round(dk.C1.porsi * 10) / 10];
+    out.a7 = A.auditPeta(S5, 'X').items.filter(i => i.aturan === 7).map(i => i.id);
+    out.a7tanpaBk = A.auditPeta({ ...S5, bk: [], mk: S5.mk.map(m => ({ ...m, bk: [] })) }, 'X').items.filter(i => i.aturan === 7).length;
     /* prodi bersih: hijau */
     const bersih = { prodi: [{ id: 'X' }], settings: {}, cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 's', prodi: 'X' }, { id: 'C3', kode: 'C3', ranah: 'KK', teks: 'k', prodi: 'X' }],
       mk: [mkx('M1', 3, 3, 0, ['C1'], {}), mkx('M2', 6, 3, 0, ['C3'], {}), mkx('M3', 7, 3, 0, ['C3'], {})], rps: [], sub: [], cpmk: [] };
@@ -67,6 +76,8 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(JSON.stringify(R.tj) === '[false,true,true,0]', 'Sudah ditinjau: sidik sama = tidak dihitung; sidik berubah = kedaluwarsa dan muncul lagi', R.tj);
   lapor(R.tjMk[0] === true && R.tjMk[1] === false, 'Tanda di baris MK ikut hilang bila temuan induknya sudah ditinjau', R.tjMk);
   lapor(R.merahTetap === true, 'Temuan MERAH tidak bisa dibebaskan lewat penandaan ditinjau', R.merahTetap);
+  lapor(JSON.stringify(R.vol) === '["B1:3","B2:2","B3:2"]' && Math.abs(R.dk[0] - 3) < 1e-9 && Math.abs(R.dk[1] - 2) < 1e-9, 'Volume bahan kajian: SKS MK pembawa, MK dengan 2 BK dibagi rata; dukungan CPL dari BK pembentuknya', [R.vol, R.dk]);
+  lapor(R.a7.includes('a7-C1') && R.a7.includes('a7-C2') && R.a7tanpaBk === 0, 'Aturan 7: bobot CPL tidak sebanding dengan dukungan BK diberi peringatan; tanpa data BK tidak ada temuan', [R.a7, R.a7tanpaBk]);
   lapor(JSON.stringify(R.ukur) === '[true,true,null]', 'Pengukuran RPS: MK dengan penilaian berbobot dikenali; MK tanpa RPS = tidak diketahui', R.ukur);
   lapor(R.status === 'kuning' && R.bersih.length === 0, 'Status: kuning bila ada peringatan; prodi bersih tanpa temuan = hijau', [R.status, R.bersih]);
 
@@ -82,6 +93,15 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
       const sm = document.querySelector('[data-semua]'); if (sm) { sm.click(); await new Promise(r => setTimeout(r, 900)); o.semua = document.querySelectorAll('#kt-bobot tr[data-mk]').length; } }
     return o;
   });
+  const BU = await pg.evaluate(async () => {
+    const A = await import('/assets/js/app.js'), B = await import('/assets/js/bobotcpl.js');
+    const m = A.S.mk.find(x => x.prodi === 'TI' && (x.cpl || []).length && A.S.sub.some(s => s.mk === x.id) && A.S.rps.some(r => r.mk === x.id)); if (!m) return { tanpa: true };
+    m.modeCpl = 'bottom'; A.rerender(); await new Promise(r => setTimeout(r, 1500));
+    const w = B.bobotRps(A.S, m).cpl, tr = document.querySelector(`#kt-bobot tr[data-mk="${m.id}"]`);
+    return { catatan: tr ? tr.innerText.includes('dihitung dari bobot CPMK di RPS') || tr.innerText.includes('RPS belum lengkap') : false, adaRps: Object.keys(w).length, dari: tr ? tr.innerText.includes('dihitung dari bobot CPMK') : false };
+  });
+  console.log('  info ', JSON.stringify(BU));
+  lapor(BU.tanpa || (BU.catatan && (BU.adaRps === 0 || BU.dari)), 'Mode Bottom-Up: porsi CPL di Peta dihitung dari bobot CPMK RPS (atau diberi catatan bila RPS belum lengkap)', BU);
   console.log('  info ', JSON.stringify(U));
   lapor(U.teksJelas && U.tombol >= 1, 'Kartu temuan memuat penjelasan dan tombol Tinjau', U);
   lapor(U.sorot >= 1 || U.saring, 'Tombol Tinjau menyorot sasaran atau menyaring daftar MK', U);

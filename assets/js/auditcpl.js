@@ -3,7 +3,7 @@
    Aturan memakai RANAH CPL (S, P, KU, KK), bukan nomor kode, karena nomor kode berurutan otomatis dan berbeda tiap prodi.
    Ambang adalah anjuran kebijakan prodi (param.auditCpl), bukan kutipan standar IABEE atau LAM Teknik.
    Tingkat: hijau (sesuai), kuning (perlu peninjauan), merah (galat validasi). */
-import { byProdi, param, fmt } from './rules.js';
+import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Error validasi' };
@@ -28,6 +28,23 @@ export function pasanganPraktikI(S, pid) {
   const Q = param(S, pid).auditCpl || {}, batas = +Q.praktikRSmt || 3, out = [];
   byProdi(S.mk, pid).filter(m => praktikumMk(m) && (+m.smt || 0) >= batas).forEach(m => (m.cpl || []).forEach(id => { if (irmOf(m, id) === 'I') out.push({ m, id }); }));
   return out;
+}
+
+/** Volume bahan kajian = jumlah SKS mata kuliah yang memuatnya (MK yang memuat beberapa BK dibagi rata). BK dan BoK adalah bahan baku (SKS dan pekan), tidak menerima persentase bobot. */
+export function volumeBk(S, pid) {
+  const mk = byProdi(S.mk, pid), bk = byProdi(S.bk || [], pid), ada = new Set(bk.map(b => b.id));
+  return bk.map(b => {
+    const pem = mk.filter(m => (m.bk || []).includes(b.id));
+    return { b, mk: pem.length, sks: pem.reduce((a, m) => a + sksOf(m) / Math.max(1, (m.bk || []).filter(id => ada.has(id)).length), 0) };
+  });
+}
+/** Dukungan bahan kajian per CPL: SKS BK yang membentuk CPL (dibagi rata ke CPL yang dibentuk BK itu), dan porsinya terhadap seluruh CPL. Hasil { cplId: { sks, porsi } }. */
+export function dukunganBkCpl(S, pid) {
+  const o = {}; byProdi(S.cpl, pid).forEach(c => { o[c.id] = { sks: 0, porsi: 0 }; });
+  volumeBk(S, pid).forEach(v => { const ids = (v.b.cpl || []).filter(id => id in o); ids.forEach(id => { o[id].sks += v.sks / ids.length; }); });
+  const tot = Object.values(o).reduce((a, x) => a + x.sks, 0);
+  Object.values(o).forEach(x => { x.porsi = tot ? x.sks / tot * 100 : 0; });
+  return o;
 }
 
 /** Catatan "sudah ditinjau" (hanya untuk temuan kuning): S.settings.auditDitinjau[pid][idTemuan] = { alasan, oleh, tgl, sidik }. Berlaku selama sidik temuan sama. */
@@ -110,6 +127,18 @@ export function auditPeta(S, pid) {
   /* Aturan 6: CPL belum dipetakan ke MK mana pun (merah) */
   A.filter(x => x.mk === 0).forEach(x => add(`a6-${x.c.id}`, 6, 'merah', `${kd(x.c)} belum dipetakan ke mata kuliah`,
     'CPL ini belum dimuat oleh mata kuliah mana pun, sehingga bobotnya 0%.', 'CPL tanpa mata kuliah tidak pernah dinilai.', 'Tambahkan CPL ini pada MK yang menilainya (menu Mata Kuliah dan SKS, kolom CPL).', { cpl: x.c.id, tuju: { cpl: [x.c.id] } }));
+
+  /* Aturan 7: bobot CPL tidak sebanding dengan dukungan bahan kajiannya (BK = bahan baku, CPL = wadah ukur) */
+  const dk = dukunganBkCpl(S, pid), totBk = Object.values(dk).reduce((a, x) => a + x.sks, 0), selBk = +Q.bkSelisih || 10;
+  if (totBk > 0) A.filter(x => x.mk > 0).forEach(x => {
+    const d = dk[x.c.id]; if (!d) return; const sel = x.bobot - d.porsi;
+    if (Math.abs(sel) <= selBk) return;
+    add(`a7-${x.c.id}`, 7, 'kuning', `Bobot ${kd(x.c)} tidak sebanding dengan bahan kajiannya`,
+      `Bobot CPL ${fmt(x.bobot, 2)}%, sedangkan dukungan bahan kajian hanya ${fmt(d.porsi, 1)}% dari seluruh bahan kajian (${fmt(d.sks, 1)} SKS). Selisih ${fmt(Math.abs(sel), 1)} poin; batas anjuran ${selBk} poin.`,
+      'Bahan kajian adalah bahan baku pembentuk SKS dan pekan, sedangkan CPL adalah wadah ukur yang menerima bobot. Selisih besar berarti pemetaan CPL, bahan kajian, dan mata kuliah atau level I/R/M belum konsisten.',
+      sel > 0 ? 'Periksa apakah CPL ini sudah dibentuk cukup bahan kajian (menu Bahan Kajian), atau turunkan level pemetaannya pada MK yang kurang mendukung.' : 'Periksa apakah bahan kajian pembentuk CPL ini sudah dimuat mata kuliah dengan level R atau M yang cukup.',
+      { cpl: x.c.id, sidik: '', tuju: { cpl: [x.c.id] }, tautan: { teks: 'Buka Bahan Kajian', hash: '#bk' } });
+  });
 
   /* Pisahkan temuan yang sudah ditinjau (khusus kuning; sidik harus masih sama) */
   const sah = (i) => i.tingkat === 'kuning' && tinjau[i.id] && String(tinjau[i.id].sidik || '') === i.sidik;

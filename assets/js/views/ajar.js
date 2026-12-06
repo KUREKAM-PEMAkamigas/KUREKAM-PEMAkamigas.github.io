@@ -105,9 +105,9 @@ export function cpmkView(el) {
     if (bkBtn) bkBtn.onclick = () => {
       const subs = S.sub.filter(x => x.mk === m.id).sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true }));
       const subOpt = subs.map(x => ({ v: x.id, t: x.kode.replace(/^sub-cpmk/i, 'S'), title: x.teks }));
-      const base = rpsOf(S, m.id) || blankRps(m), usul = usulBahan(m, base, subs);
+      const base = rpsOf(S, m.id) || blankRps(m), usul0 = usulBahan(m, base, subs), bkMk = usulBkMk(m, base, subs), usul = [...bkMk, ...usul0.filter(u => !bkMk.some(q => q.t.toLowerCase() === String(u.t).toLowerCase()))];
       formDrawer({ title: 'Bahan kajian', sub: `${m.nama} · semester ${m.smt}`, obj: { _bahan: (base.bahanList && base.bahanList.length ? base.bahanList : pecahBahan(base.bahan)) }, full: true,
-        fields: [{ k: '_bahan', label: 'Bahan kajian (satu kotak per nomor; boleh ditambah, diubah, atau dihapus)', type: 'listsub', tambah: 'Tambah bahan kajian', sub: subOpt, ph: 'Tulis satu bahan kajian', paket: usul, paketLabel: 'Usulkan dari kata kunci', help: usul.length ? 'Tombol Usulkan mengelompokkan kata kunci dan pustaka dari menu Deskripsi Singkat MK menurut Sub-CPMK. Sunting hasilnya. Klik Sub-CPMK di bawah tiap kotak untuk memetakan.' : 'Isi kata kunci (dan pastikan Sub-CPMK ada) agar tombol usulan tersedia. Klik Sub-CPMK di bawah tiap kotak untuk memetakan.' }],
+        fields: [{ k: '_bahan', label: 'Bahan kajian (satu kotak per nomor; boleh ditambah, diubah, atau dihapus)', type: 'listsub', tambah: 'Tambah bahan kajian', sub: subOpt, ph: 'Tulis satu bahan kajian', paket: usul, paketLabel: bkMk.length ? 'Usulkan dari bahan kajian MK dan kata kunci' : 'Usulkan dari kata kunci', help: usul.length ? (bkMk.length ? `Bahan kajian yang dimuat MK ini di Peta kurikulum (${bkMk.map(x => x.t).join('; ')}) ikut diusulkan, lengkap dengan Sub-CPMK yang sejalan menurut CPL-nya. ` : '') + 'Tombol Usulkan mengelompokkan kata kunci dan pustaka dari menu Deskripsi Singkat MK menurut Sub-CPMK. Sunting hasilnya. Klik Sub-CPMK di bawah tiap kotak untuk memetakan.' : 'Isi kata kunci (dan pastikan Sub-CPMK ada) agar tombol usulan tersedia. Klik Sub-CPMK di bawah tiap kotak untuk memetakan.' }],
         onSave: async (o) => {
           const r2 = { ...(rpsOf(S, m.id) || blankRps(m)) }; r2.bahanList = (o._bahan || []).filter(b => String(b.t || '').trim()); r2.bahan = gabungBahan(r2.bahanList);
           turunkanDok(r2); await save('rps', r2, `Bahan kajian ${m.nama}`); draw();
@@ -301,6 +301,16 @@ function cetakRps(m, r) {
 
 
 
+/** Usulan bahan kajian dari Peta kurikulum: bahan kajian (BK) yang dimuat MK ini dan belum ada di daftar RPS. Sub-CPMK dipetakan lewat CPL yang sama (CPMK -> CPL). Hanya usulan. */
+export function usulBkMk(m, r, subs) {
+  const ada = new Set(((r && ((r.bahanList && r.bahanList.length) ? r.bahanList : pecahBahan(r.bahan))) || []).map(b => String(b.t || '').trim().toLowerCase()));
+  const cmk = S.cpmk.filter(c => c.mk === m.id);
+  return (m.bk || []).map(id => S.bk.find(b => b.id === id)).filter(Boolean).filter(b => !ada.has(String(b.nama).trim().toLowerCase())).map(b => {
+    const cp = new Set(b.cpl || []);
+    const sub = subs.filter(x => { const c = cmk.find(q => q.id === x.cpmk); return c && [].concat(c.cpl || []).some(id => cp.has(id)); }).map(x => x.id);
+    return { t: b.nama, sub };
+  });
+}
 /** Usulan bahan kajian: kata kunci dikelompokkan menurut Sub-CPMK (kemiripan kata, sisanya bergilir). Hanya usulan. */
 export function usulBahan(m, r, subs) {
   const kunci = ((r && r.kataKunci) || []).map(x => String(x).trim()).filter(Boolean);

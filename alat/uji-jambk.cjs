@@ -115,6 +115,24 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(E.chip > 0 && E.tanda >= 0, 'Daftar bahan kajian: kode MK pembawa bisa diketuk (tautan ke menu MK)', [E.chip]);
   lapor(E.ada && E.teks1.length > 10 && E.berubah, 'Form BK: panel Evaluasi dan pilihan MK pembawa; evaluasi berubah langsung saat MK dicentang', [E.ada, E.teks1, E.teks2]);
   lapor(E.tersimpan && E.bkBersih, 'Menyimpan BK ikut memperbarui MK pembawa (dan tidak menyimpan bidang bantu mkIds)', E);
+  /* Ringkasan jam per rumpun BoK: baris bisa diketuk, jam bahan kajian diisi di tempat */
+  const G = await pg.evaluate(async () => {
+    const app = await import('/assets/js/app.js'), tunggu = (ms) => new Promise(r => setTimeout(r, ms)), o = {};
+    app.ctx.role = 'prodi'; app.ctx.prodi = 'TI'; location.hash = '#bk'; app.rerender(); await tunggu(900);
+    const baris = document.querySelector('#view tr.bokrow'); if (!baris) return { gagal: 'bokrow' };
+    const id = baris.dataset.bokjam, det = () => document.querySelector(`#view tr.bokjam-det[data-det="${id}"]`);
+    o.awalTutup = det().hidden; baris.click(); o.buka = !det().hidden;
+    const inp = det().querySelector('[data-bkjam]'); if (!inp) return { gagal: 'input', ...o };
+    const idBk = inp.dataset.bkjam, lama = +(app.S.bk.find(b => b.id === idBk).jam || 0);
+    det().querySelector(`[data-set="${idBk}"][data-j="60"]`).click(); o.terisi = inp.value;
+    det().querySelector('[data-simpan-jam]').click(); await tunggu(900);
+    o.jamBaru = +app.S.bk.find(b => b.id === idBk).jam; o.lama = lama; o.tetapBuka = !document.querySelector(`#view tr.bokjam-det[data-det="${id}"]`).hidden;
+    return o;
+  });
+  console.log('  info', JSON.stringify(G));
+  lapor(G.awalTutup && G.buka, 'Ringkasan BoK: ketuk baris rumpun membuka isian jam bahan kajian', G);
+  lapor(G.terisi === '60' && G.jamBaru === 60, 'Tombol jam cepat mengisi kolom dan Simpan menyimpan jam bahan kajian', G);
+  lapor(G.tetapBuka, 'Rumpun yang baru diisi tetap terbuka setelah simpan', G);
   lapor(errs.length === 0, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? gagal + ' GAGAL' : 'Semua lulus'); process.exit(gagal ? 1 : 0);
 })();

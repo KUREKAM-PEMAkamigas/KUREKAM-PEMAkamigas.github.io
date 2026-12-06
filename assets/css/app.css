@@ -812,3 +812,6 @@ details.dtl { border-top: 1px solid rgba(24,35,58,.08); padding: 8px 0; } detail
 .aud-t-merah { background: rgba(240, 97, 109, .13); color: #b42335; }
 .aud-t-kuning { background: rgba(245, 165, 36, .16); color: #92400e; }
 .aud-calon .btn { margin-left: 6px; padding: 2px 8px; font-size: 12px; }
+/* Ringkasan jam per BoK: baris isian jam tetap tersembunyi di tampilan kartu (HP) saat belum dibuka */
+tr.bokjam-det[hidden]{display:none!important}
+tr.bokrow{cursor:pointer}

@@ -70,9 +70,9 @@ export async function imporBok(file, pid) {
 export async function templatBk(pid, awal = 'Template') {
   const bk = byProdi(S.bk, pid), bok = byProdi(S.bok, pid), cpl = byProdi(S.cpl, pid);
   const kodeBok = (id) => (bok.find(x => x.id === id) || {}).kode || '', kodeCpl = (id) => (cpl.find(x => x.id === id) || {}).kode || '';
-  const baris = bk.map(b => [b.kode, b.nama, kodeBok(b.bok), b.kedalaman || '', (b.cpl || []).map(kodeCpl).filter(Boolean).join(', ')]);
-  if (!baris.length) baris.push(['', 'Matematika terapan', bok[0] ? bok[0].kode : 'BOK1', 'C3', cpl[0] ? cpl[0].kode : 'CPL01', 'Contoh, hapus baris ini']);
-  await tulisBuku(`${awal}_Bahan_Kajian_${pid}.xlsx`, ['Kode BK (kosongkan untuk BK baru)', 'Nama bahan kajian', 'Kode BoK induk', 'Kedalaman (level Bloom: C1 sampai C6, P1 sampai P5, A1 sampai A5)', 'CPL yang dibentuk (kode CPL, pisahkan koma)'], baris, [22, 60, 16, 30, 34],
+  const baris = bk.map(b => [b.kode, b.nama, kodeBok(b.bok), b.kedalaman || '', (b.cpl || []).map(kodeCpl).filter(Boolean).join(', '), b.jam || '']);
+  if (!baris.length) baris.push(['', 'Matematika terapan', bok[0] ? bok[0].kode : 'BOK1', 'C3', cpl[0] ? cpl[0].kode : 'CPL01', 30, 'Contoh, hapus baris ini']);
+  await tulisBuku(`${awal}_Bahan_Kajian_${pid}.xlsx`, ['Kode BK (kosongkan untuk BK baru)', 'Nama bahan kajian', 'Kode BoK induk', 'Kedalaman (level Bloom: C1 sampai C6, P1 sampai P5, A1 sampai A5)', 'CPL yang dibentuk (kode CPL, pisahkan koma)', 'Jam belajar dasar (jam per semester; 45 jam = 1 SKS)'], baris, [22, 60, 16, 30, 34, 26],
     ['Petunjuk pengisian Bahan Kajian (BK)', '1. Satu baris = satu bahan kajian. Baris yang sudah berisi kode adalah BK yang ada: ubah isinya lalu unggah ulang.', '2. BK baru: kosongkan kolom Kode. Kode dibuat otomatis.', '3. Nama BK dan Kode BoK induk wajib diisi. Kode BoK dilihat di lembar DAFTAR (BoK harus sudah ada di aplikasi; impor BoK lebih dulu bila perlu).', '4. Kedalaman diisi level Bloom, misalnya C3. Boleh kosong, tetapi pemeriksa kurikulum akan memberi peringatan.', '5. CPL yang dibentuk ditulis kodenya, misalnya CPL01, CPL04. Boleh kosong.', '6. Hapus baris contoh bila ada. BK yang dihapus dari lembar ini TIDAK ikut terhapus di aplikasi.', '7. Unggah lewat tombol Impor Excel BK. Aplikasi menampilkan ringkasan dan meminta konfirmasi.'],
     [['DAFTAR RUJUKAN'], [], ['Kode BoK', 'Nama BoK'], ...bok.map(b => [b.kode, b.nama]), [], ['Kode CPL', 'Rumusan CPL'], ...cpl.map(c => [c.kode, c.teks])]);
 }
@@ -80,7 +80,7 @@ export async function templatBk(pid, awal = 'Template') {
 export async function imporBk(file, pid) {
   const b = await bukaBuku(file, (h) => h.some(c => /^namabahan|^nama/.test(c)) && h.some(c => /bokinduk|^kodebok|^bok/.test(c)));
   if (!b) throw new Error('Kolom Nama bahan kajian dan Kode BoK induk tidak ditemukan. Gunakan templat dari tombol Templat BK.');
-  const c = { kode: kolom(b.h, /^kodebk/, /^kode(?!bok)/), nama: kolom(b.h, /^namabahan/, /^nama/), bok: kolom(b.h, /^kodebokinduk/, /bokinduk/, /^kodebok/, /^bok/), ked: kolom(b.h, /^kedalaman/), cpl: kolom(b.h, /^cpl/) };
+  const c = { kode: kolom(b.h, /^kodebk/, /^kode(?!bok)/), nama: kolom(b.h, /^namabahan/, /^nama/), bok: kolom(b.h, /^kodebokinduk/, /bokinduk/, /^kodebok/, /^bok/), ked: kolom(b.h, /^kedalaman/), cpl: kolom(b.h, /^cpl/), jam: kolom(b.h, /^jam/) };
   const ada = byProdi(S.bk, pid), bok = byProdi(S.bok, pid), cpl = byProdi(S.cpl, pid), baru = [], ubah = [], lewat = [], catatan = [], disebut = new Set(); let tetap = 0;
   for (let r = b.mulai; r < b.rows.length; r++) {
     const row = b.rows[r]; if (hapusContoh(row)) continue; const no = r + 1, nama = spasi(row[c.nama]), kd = c.kode >= 0 ? nz(row[c.kode]) : ''; if (kd) disebut.add(norm(kd));
@@ -94,8 +94,10 @@ export async function imporBk(file, pid) {
     if (salah) { lewat.push(`baris ${no}: kode CPL "${salah}" tidak ada`); continue; }
     const sudah = (kd ? ada.find(x => norm(x.kode) === norm(kd)) : null) || ada.find(x => norm(x.nama) === norm(nama)); if (sudah) disebut.add(norm(sudah.kode));
     if (kd && !sudah) catatan.push(`baris ${no}: kode "${kd}" belum ada di aplikasi, dibuat sebagai bahan kajian baru dengan kode otomatis`);
-    const d = { nama, bok: pb.id, kedalaman: ked, cpl: idCpl };
-    if (sudah) { const sama = sudah.nama === nama && sudah.bok === d.bok && nz(sudah.kedalaman) === ked && JSON.stringify(sudah.cpl || []) === JSON.stringify(idCpl); if (sama) tetap++; else ubah.push({ ...sudah, ...d }); }
+    const jamTeks = c.jam >= 0 ? nz(row[c.jam]).replace(',', '.') : '', jam = jamTeks === '' ? null : +jamTeks;
+    if (jam != null && !(jam > 0 && jam <= 400)) { lewat.push(`baris ${no}: jam belajar "${jamTeks}" harus angka lebih dari 0 dan paling banyak 400 jam per semester`); continue; }
+    const d = { nama, bok: pb.id, kedalaman: ked, cpl: idCpl }; if (jam != null) d.jam = jam; else if (!jamTeks && (!sudah || !(+sudah.jam > 0))) catatan.push(`baris ${no}: jam belajar kosong (dasar rekomendasi SKS)`);
+    if (sudah) { const sama = sudah.nama === nama && sudah.bok === d.bok && nz(sudah.kedalaman) === ked && JSON.stringify(sudah.cpl || []) === JSON.stringify(idCpl) && (d.jam == null || +sudah.jam === d.jam); if (sama) tetap++; else ubah.push({ ...sudah, ...d }); }
     else if (baru.some(x => norm(x.nama) === norm(nama))) lewat.push(`baris ${no}: nama "${nama}" ganda dalam berkas`); else baru.push({ ...d, prodi: pid });
   }
   const hp = rencanaHapus('bk', ada.filter(x => !disebut.has(norm(x.kode))));

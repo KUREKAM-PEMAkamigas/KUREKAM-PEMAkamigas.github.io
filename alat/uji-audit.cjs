@@ -22,7 +22,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     out.murni = JSON.stringify(sebelum) === JSON.stringify(sesudah); out.jumlah100 = Math.abs(sebelum.reduce((a, c) => a + c, 0) - 100) < 1e-6;
     const aturan = (n) => au.items.filter(i => i.aturan === n);
     out.a1 = aturan(1).map(i => i.pesan); out.a1id = aturan(1).map(i => i.id); out.lengkap = au.items.every(i => i.judul && i.apa && i.kenapa && i.tindak); out.a2 = aturan(2).map(i => i.pesan); out.a3 = aturan(3).map(i => i.cpl); out.a4 = aturan(4).map(i => !!i.perbaikan);
-    out.perMkPR1 = (au.perMk.PR1 || []).map(x => x.aturan); out.perMkPR2 = (au.perMk.PR2 || []).map(x => x.aturan);
+    out.perMkPR1 = (au.perMk.PR1 || []).map(x => x.aturan).filter(a => a <= 7); out.perMkPR2 = (au.perMk.PR2 || []).map(x => x.aturan).filter(a => a <= 7);
     out.kom = A.cplKomunikasi(cpl[1]) && !A.cplKomunikasi(cpl[0]);
     out.status = au.status;
     /* perbaikan cepat */
@@ -58,7 +58,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     out.a7tanpaBk = A.auditPeta({ ...S5, bk: [], mk: S5.mk.map(m => ({ ...m, bk: [] })) }, 'X').items.filter(i => i.aturan === 7).length;
     /* prodi bersih: hijau */
     const bersih = { prodi: [{ id: 'X' }], settings: {}, cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 's', prodi: 'X' }, { id: 'C3', kode: 'C3', ranah: 'KK', teks: 'k', prodi: 'X' }],
-      mk: [mkx('M1', 3, 3, 0, ['C1'], {}), mkx('M2', 6, 3, 0, ['C3'], {}), mkx('M3', 7, 3, 0, ['C3'], {})], rps: [], sub: [], cpmk: [] };
+      mk: [{ ...mkx('M1', 3, 3, 0, ['C1'], {}), bk: ['B1'] }, { ...mkx('M2', 6, 3, 0, ['C3'], {}), bk: ['B2'] }, { ...mkx('M3', 7, 3, 0, ['C3'], {}), bk: ['B2'] }], bk: [{ id: 'B1', prodi: 'X', jam: 90, cpl: ['C1'] }, { id: 'B2', prodi: 'X', jam: 67.5, cpl: ['C3'] }], bok: [], rps: [], sub: [], cpmk: [] };
     out.bersih = A.auditPeta(bersih, 'X').items.map(i => i.aturan + ':' + i.tingkat);
     return out;
   });

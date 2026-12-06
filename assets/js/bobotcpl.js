@@ -6,6 +6,7 @@
    4) Matriks komponen × Sub-CPMK: bobot baris = bobot Sub-CPMK, bobot kolom = bobot komponen. */
 import { byProdi, sksOf, param } from './rules.js';
 import { detect } from './bloom.js';
+import { jamPerCpl, cfgJam } from './jambk.js';
 
 export const IRM = { I: 1, R: 2, M: 3 };
 export const NAMA_IRM = { I: 'Pengenalan (I)', R: 'Penguatan (R)', M: 'Penguasaan (M)' };
@@ -54,7 +55,14 @@ export function porsiCplMk(S, m) {
   const ids = m.cpl || []; if (!ids.length) return {};
   const man = m.porsiCpl || {};
   if (modeCplOf(S, m) === 'top' && ids.every(id => +man[id] > 0) && Math.abs(ids.reduce((a, id) => a + +man[id], 0) - 100) < 0.5) { const o = {}; ids.forEach(id => { o[id] = +man[id]; }); return o; }
-  const h = hamilton(ids.map(id => skorK(m, id)), 100, 1), o = {}; ids.forEach((id, i) => { o[id] = h[i]; }); return o;
+  const jb = cfgJam(S, m.prodi).dasarBk ? jamPerCpl(S, m) : null;   /* panduan jam BK: porsi dari jam terkoreksi BK pembentuk tiap CPL, bila datanya lengkap */
+  const h = hamilton(ids.map(id => jb ? jb[id] : skorK(m, id)), 100, 1), o = {}; ids.forEach((id, i) => { o[id] = h[i]; }); return o;
+}
+/** Dasar porsi CPL pada MK ini: 'kunci' (diketik prodi), 'bk' (jam Bahan Kajian), atau 'irm' (level I/R/M). */
+export function dasarPorsi(S, m) {
+  const ids = m.cpl || [], man = m.porsiCpl || {};
+  if (modeCplOf(S, m) === 'top' && ids.length && ids.every(id => +man[id] > 0) && Math.abs(ids.reduce((a, id) => a + +man[id], 0) - 100) < 0.5) return 'kunci';
+  return cfgJam(S, m.prodi).dasarBk && jamPerCpl(S, m) ? 'bk' : 'irm';
 }
 
 /** Minggu efektif Wj tiap Sub-CPMK: pertemuan non-ujian yang memuat Sub-CPMK itu (satu pertemuan dibagi rata ke Sub-CPMK di dalamnya). */

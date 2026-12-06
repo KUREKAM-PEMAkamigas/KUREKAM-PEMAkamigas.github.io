@@ -5,6 +5,7 @@
    Tingkat: hijau (sesuai), kuning (perlu peninjauan), merah (galat validasi). */
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
+import { cekSksBk } from './jambk.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Error validasi' };
 const kd = (c) => c.kode || c.id;
@@ -139,6 +140,26 @@ export function auditPeta(S, pid) {
       sel > 0 ? 'Periksa apakah CPL ini sudah dibentuk cukup bahan kajian (menu Bahan Kajian), atau turunkan level pemetaannya pada MK yang kurang mendukung.' : 'Periksa apakah bahan kajian pembentuk CPL ini sudah dimuat mata kuliah dengan level R atau M yang cukup.',
       { cpl: x.c.id, sidik: '', tuju: { cpl: [x.c.id] }, tautan: { teks: 'Buka Bahan Kajian', hash: '#bk' } });
   });
+
+  /* Aturan 8 sampai 10: SKS dan bahan kajian (panduan jam BK). Anjuran kuning; SKS tidak diubah otomatis. */
+  const sb = cekSksBk(S, pid), nm = (m) => `${m.nama}${m.smt ? ` (S${m.smt})` : ''}`, daftar = (a, f = (x) => x) => a.slice(0, 4).map(f).join('; ') + (a.length > 4 ? `; dan ${a.length - 4} lainnya` : '');
+  const hashMk = { teks: 'Buka Mata Kuliah dan SKS', hash: '#mk' }, hashBk = { teks: 'Buka Bahan Kajian', hash: '#bk' };
+  if (sb.sks01.length) {
+    add('a8', 8, 'kuning', 'Ada mata kuliah tanpa bahan kajian (WARN-SKS-01)', `${sb.sks01.length} MK belum memuat satu bahan kajian pun: ${daftar(sb.sks01, nm)}.`,
+      'SKS sebuah mata kuliah seharusnya berasal dari beban belajar bahan kajiannya. Tanpa bahan kajian, SKS-nya belum punya dasar.',
+      'Buka tiap MK tersebut (menu Mata Kuliah dan SKS) lalu centang bahan kajian yang diajarkan di dalamnya.', { sidik: sb.sks01.map(m => m.id).join(','), tuju: { mk: sb.sks01.map(m => m.id) }, tautan: hashMk });
+    sb.sks01.forEach(m => addMk('a8', m.id, 8, 'kuning', 'Belum memuat bahan kajian; SKS belum punya dasar.', 'Mata kuliah ini belum memuat bahan kajian.'));
+  }
+  if (sb.sks02.length) {
+    const ps = (x) => `SKS MK (${sksOf(x.m)} SKS) tidak sebanding dengan beban jam Bahan Kajian (${fmt(Math.round(x.beban.total * 100) / 100, x.beban.total % 1 ? 1 : 0)} jam ≈ ${x.beban.sks} SKS)`;
+    add('a9', 9, 'kuning', 'SKS tidak sebanding dengan beban jam bahan kajian (WARN-SKS-02)', `${sb.sks02.length} MK berselisih ${sb.cfg.selisih} SKS atau lebih dari kebutuhan: ${daftar(sb.sks02, x => `${nm(x.m)} ${sksOf(x.m)} SKS, kebutuhan ${x.beban.sks}`)}.`,
+      '1 SKS setara 45 jam belajar per semester. Selisih besar berarti SKS terlalu longgar atau terlalu sesak untuk bahan kajiannya.',
+      'Buka MK itu: tekan "Gunakan SKS Rekomendasi", atau sesuaikan jam bahan kajian dan level I/R/M-nya bila taksirannya keliru. Bila SKS memang kebijakan prodi, jelaskan di rapat prodi.', { sidik: sb.sks02.map(x => `${x.m.id}:${sksOf(x.m)}:${x.beban.sks}`).join(','), tuju: { mk: sb.sks02.map(x => x.m.id) }, tautan: hashMk });
+    sb.sks02.forEach(x => addMk('a9', x.m.id, 9, 'kuning', `${ps(x)}.`, 'SKS tidak sebanding dengan beban jam bahan kajian.'));
+  }
+  if (sb.bk03.length) add('a10', 10, 'kuning', 'Ada CPL tanpa cakupan bahan kajian (WARN-BK-03)', `${sb.bk03.length} CPL belum dibentuk satu bahan kajian pun: ${daftar(sb.bk03, kd)}.`,
+    'CPL adalah wadah ukur; bahan kajian adalah bahan bakunya. CPL tanpa bahan kajian tidak punya materi yang dapat diajarkan dan dinilai.',
+    'Buka menu Bahan Kajian, pilih bahan kajian yang membentuk CPL itu, lalu centang CPL tersebut pada kolom "CPL yang dibentuk".', { sidik: sb.bk03.map(c => c.id).join(','), tuju: { cpl: sb.bk03.map(c => c.id) }, tautan: hashBk });
 
   /* Pisahkan temuan yang sudah ditinjau (khusus kuning; sidik harus masih sama) */
   const sah = (i) => i.tingkat === 'kuning' && tinjau[i.id] && String(tinjau[i.id].sidik || '') === i.sidik;

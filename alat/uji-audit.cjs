@@ -21,7 +21,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     const sebelum = B.bobotAntarCpl(S1, 'X').map(x => x.bobot), au = A.auditPeta(S1, 'X'), sesudah = B.bobotAntarCpl(S1, 'X').map(x => x.bobot);
     out.murni = JSON.stringify(sebelum) === JSON.stringify(sesudah); out.jumlah100 = Math.abs(sebelum.reduce((a, c) => a + c, 0) - 100) < 1e-6;
     const aturan = (n) => au.items.filter(i => i.aturan === n);
-    out.a1 = aturan(1).map(i => i.pesan); out.a2 = aturan(2).map(i => i.pesan); out.a3 = aturan(3).map(i => i.cpl); out.a4 = aturan(4).map(i => !!i.perbaikan);
+    out.a1 = aturan(1).map(i => i.pesan); out.a1id = aturan(1).map(i => i.id); out.lengkap = au.items.every(i => i.judul && i.apa && i.kenapa && i.tindak); out.a2 = aturan(2).map(i => i.pesan); out.a3 = aturan(3).map(i => i.cpl); out.a4 = aturan(4).map(i => !!i.perbaikan);
     out.perMkPR1 = (au.perMk.PR1 || []).map(x => x.aturan); out.perMkPR2 = (au.perMk.PR2 || []).map(x => x.aturan);
     out.kom = A.cplKomunikasi(cpl[1]) && !A.cplKomunikasi(cpl[0]);
     out.status = au.status;
@@ -37,6 +37,16 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     /* diukur oleh RPS */
     const S2 = { ...S1, cpmk: [{ id: 'K1c', mk: 'A1', cpl: ['C1'] }], sub: [{ id: 'S1', mk: 'A1', cpmk: 'K1c' }], rps: [{ mk: 'A1', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }, { mk: 'A2', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }] };
     out.ukur = [A.diukurRps(S2, mk[0], 'C1'), A.diukurRps(S2, mk[1], 'C1'), A.diukurRps(S2, mk[2], 'C1')];
+    /* sudah ditinjau (kuning): sidik sama = tidak dihitung; sidik beda = kedaluwarsa; merah tidak bisa */
+    const tj = (id, sidik) => ({ ...S1, settings: { auditDitinjau: { X: { [id]: { alasan: 'sengaja, lintas bidang', sidik } } } } });
+    const a1id = au.items.find(i => i.aturan === 1).id, a1s = au.items.find(i => i.aturan === 1).sidik;
+    const S3 = tj(a1id, a1s), au3 = A.auditPeta(S3, 'X'), au4 = A.auditPeta(tj(a1id, 'lain'), 'X');
+    out.tj = [au3.items.some(i => i.id === a1id), au3.ditinjau.some(i => i.id === a1id), au4.items.some(i => i.id === a1id), au4.ditinjau.length];
+    const S4 = { ...S2, cpmk: [...S2.cpmk, { id: 'K9', mk: 'A3', cpl: ['C2'] }], sub: [...S2.sub, { id: 'S9', mk: 'A3', cpmk: 'K9' }], rps: [...S2.rps, { mk: 'A3', pertemuan: [{ m: 1, sub: ['S9'], bobot: 20 }] }] };
+    const au5 = A.auditPeta(S4, 'X'), au6 = A.auditPeta({ ...S4, settings: { auditDitinjau: { X: { [a1id]: { alasan: 'sengaja, lintas bidang', sidik: a1s } } } } }, 'X');
+    out.tjMk = [Object.values(au5.perMk).flat().some(x => x.itemId === a1id), Object.values(au6.perMk).flat().some(x => x.itemId === a1id)];
+    const kunci5 = { ...S1, cpl: S1.cpl.map(c => ({ ...c, bobotProdi: c.id === 'C1' ? 100 : undefined })), settings: { auditDitinjau: { X: { a5: { alasan: 'coba abaikan merah', sidik: '' } } } } };
+    out.merahTetap = A.auditPeta(kunci5, 'X').items.some(i => i.aturan === 5 && i.tingkat === 'merah');
     /* prodi bersih: hijau */
     const bersih = { prodi: [{ id: 'X' }], settings: {}, cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 's', prodi: 'X' }, { id: 'C3', kode: 'C3', ranah: 'KK', teks: 'k', prodi: 'X' }],
       mk: [mkx('M1', 3, 3, 0, ['C1'], {}), mkx('M2', 6, 3, 0, ['C3'], {}), mkx('M3', 7, 3, 0, ['C3'], {})], rps: [], sub: [], cpmk: [] };
@@ -45,14 +55,18 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   });
   console.log('Audit pemetaan CPL');
   lapor(R.murni && R.jumlah100, 'Audit murni: bobot CPL (Hamilton) tidak berubah dan berjumlah 100', R);
-  lapor(R.a1.length === 2 && /terlalu tersebar \(8 MK/.test(R.a1[0]), 'Aturan 1: CPL Sikap dan CPL komunikasi yang tersebar di 8 MK diberi peringatan', R.a1);
+  lapor(R.a1.length === 2 && /terlalu banyak mata kuliah\. Dipetakan ke 8 MK/.test(R.a1[0]), 'Aturan 1: CPL Sikap dan CPL komunikasi yang tersebar di 8 MK diberi peringatan', R.a1);
   lapor(R.kom, 'CPL komunikasi dikenali (KU dengan kata komunikasi); Sikap tidak', R.kom);
-  lapor(R.a2.length >= 1 && /di bawah 45%/.test(R.a2[0]), 'Aturan 2: proporsi CPL keahlian utama kecil diberi peringatan', R.a2);
+  lapor(R.a2.length >= 1 && /minimal 45%/.test(R.a2[0]), 'Aturan 2: proporsi CPL keahlian utama kecil diberi peringatan', R.a2);
   lapor(R.a3.includes('C3') && R.a3.includes('C4') && R.a3.includes('C2') && !R.a3.includes('C6'), 'Aturan 3: KU dan KK tanpa MK berlevel M diberi peringatan; Pengetahuan tidak', R.a3);
   lapor(R.a4.length === 1 && R.a4[0] === true && JSON.stringify(R.perMkPR1) === '[4]' && JSON.stringify(R.perMkPR2) === '[]', 'Aturan 4: praktikum semester 4 berlevel I diberi tanda; semester 2 tidak (batas 3)', [R.a4, R.perMkPR1, R.perMkPR2]);
   lapor(R.simPasang === 1 && R.simDocs.length === 1 && /"C3":"R"/.test(R.simDocs[0]) && R.simAsli === 'I' && R.simJumlah, 'Perbaikan cepat: hanya level I menjadi R, data asli tidak diubah, bobot tetap 100', [R.simDocs, R.simPasang, R.simAsli]);
   lapor(JSON.stringify(R.r5a) === '["merah"]' && JSON.stringify(R.r5b) === '[]' && JSON.stringify(R.r5c) === '[]' && JSON.stringify(R.r5d) === '["merah"]', 'Aturan 5: kunci 100% dengan CPL lain bebas = merah; 90% = sah; semua dikunci 100% = sah; semua dikunci 95% = merah', [R.r5a, R.r5b, R.r5c, R.r5d]);
   lapor(JSON.stringify(R.r6) === '["C7"]', 'Aturan 6: CPL tanpa MK = merah', R.r6);
+  lapor(R.lengkap && R.a1id.every(x => /^a1-/.test(x)), 'Setiap temuan memuat judul, apa masalahnya, mengapa penting, dan yang perlu dilakukan', R.a1id);
+  lapor(JSON.stringify(R.tj) === '[false,true,true,0]', 'Sudah ditinjau: sidik sama = tidak dihitung; sidik berubah = kedaluwarsa dan muncul lagi', R.tj);
+  lapor(R.tjMk[0] === true && R.tjMk[1] === false, 'Tanda di baris MK ikut hilang bila temuan induknya sudah ditinjau', R.tjMk);
+  lapor(R.merahTetap === true, 'Temuan MERAH tidak bisa dibebaskan lewat penandaan ditinjau', R.merahTetap);
   lapor(JSON.stringify(R.ukur) === '[true,true,null]', 'Pengukuran RPS: MK dengan penilaian berbobot dikenali; MK tanpa RPS = tidak diketahui', R.ukur);
   lapor(R.status === 'kuning' && R.bersih.length === 0, 'Status: kuning bila ada peringatan; prodi bersih tanpa temuan = hijau', [R.status, R.bersih]);
 
@@ -60,6 +74,18 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   await pg.evaluate(() => { location.hash = '#peta'; }); await pg.waitForTimeout(1800);
   const L = await pg.evaluate(() => ({ panel: !!document.querySelector('#audit-cpl'), badge: document.querySelector('#audit-cpl .st') ? document.querySelector('#audit-cpl .st').textContent : '', teks: (document.querySelector('#audit-cpl') || {}).innerText || '' }));
   lapor(L.panel && /Audit pemetaan CPL/.test(L.teks), 'Panel audit tampil di bawah Rekap Bobot CPL', L.teks.slice(0, 120));
+  const U = await pg.evaluate(async () => {
+    const A = await import('/assets/js/app.js'); A.ctx.role = 'prodi'; A.ctx.prodi = 'TI'; A.rerender(); await new Promise(r => setTimeout(r, 1500));
+    const o = {}; o.kartu = document.querySelectorAll('.aud-kartu.aud-kuning').length; o.tombol = document.querySelectorAll('[data-tinjau]').length; o.ditinjau = document.querySelectorAll('[data-ditinjau]').length;
+    o.teksJelas = /Mengapa penting/.test(document.querySelector('#audit-cpl').innerText) && /Yang perlu dilakukan/.test(document.querySelector('#audit-cpl').innerText);
+    const b = document.querySelector('[data-tinjau]'); if (b) { b.click(); await new Promise(r => setTimeout(r, 900)); o.sorot = document.querySelectorAll('.sorot-baris').length; o.saring = !!document.querySelector('.aud-saring'); o.baris = document.querySelectorAll('#kt-bobot tr[data-mk]').length;
+      const sm = document.querySelector('[data-semua]'); if (sm) { sm.click(); await new Promise(r => setTimeout(r, 900)); o.semua = document.querySelectorAll('#kt-bobot tr[data-mk]').length; } }
+    return o;
+  });
+  console.log('  info ', JSON.stringify(U));
+  lapor(U.teksJelas && U.tombol >= 1, 'Kartu temuan memuat penjelasan dan tombol Tinjau', U);
+  lapor(U.sorot >= 1 || U.saring, 'Tombol Tinjau menyorot sasaran atau menyaring daftar MK', U);
+  lapor(!U.saring || U.semua > U.baris || U.baris === U.semua, 'Tampilkan semua MK memulihkan daftar', U);
   lapor(!errs.length, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? `\n${gagal} GAGAL` : '\nSemua lulus'); process.exit(gagal ? 1 : 0);
 })();

@@ -777,3 +777,18 @@ details.dtl { border-top: 1px solid rgba(24,35,58,.08); padding: 8px 0; } detail
 
 .app.min .side:not(.peek) .nav a .stp { display: none; }
 #view .tbl-wrap.sorot, #view table.sorot, #view form.sorot, #view .card.sorot { outline: 3px solid #f5a524; outline-offset: 4px; border-radius: 12px; }
+
+/* Audit pemetaan CPL (Peta kurikulum) */
+.aud-box { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 12px; }
+.aud-list { display: grid; gap: 10px; }
+.aud-kartu { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, #e5e7eb); border-left-width: 5px; display: grid; gap: 4px; }
+.aud-kartu.aud-kuning { border-left-color: #f5a524; background: rgba(245, 165, 36, .07); }
+.aud-kartu.aud-merah { border-left-color: #f0616d; background: rgba(240, 97, 109, .07); }
+.aud-kartu.aud-ok { border-left-color: #10b981; background: rgba(16, 185, 129, .06); }
+.aud-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aud-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
+.aud-mk { margin-top: 3px; color: #92400e; white-space: normal; }
+.aud-saring { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 10px 0; padding: 8px 12px; border-radius: 10px; background: rgba(245, 165, 36, .12); font-size: 13px; }
+.aud-chip { outline: 2px solid #f5a524; outline-offset: 1px; }
+#view tr.sorot-baris > td { background: rgba(245, 165, 36, .28) !important; transition: background .4s; }
+#view .sorot-baris.tag { outline: 3px solid #f5a524; outline-offset: 2px; }

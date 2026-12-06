@@ -5,6 +5,7 @@ import { S, ctx, save, esc, icon, toast } from '../app.js';
 import { PERAN } from '../config.js';
 import { rpsOf, rpsLengkap } from '../rules.js';
 import { formDrawer, prodiTag, short } from './ui.js';
+import { auditPeta } from '../auditcpl.js';
 
 const NAMA = { prodi: 'Kaprodi', spm: 'SPM', akademik: 'Kasubbag AK', wadir: 'Wakil Direktur I', pimpinan: 'Pimpinan', admin: 'Admin', developer: 'Pengembang' };
 export const STATUS_V = { perbaiki: ['bad', 'Perlu perbaikan'], terverifikasi: ['ok', 'Terverifikasi'], diperbaiki: ['near', 'Sudah diperbaiki, menunggu cek ulang'] };
@@ -60,6 +61,7 @@ export function perluTindakan() {
   } else if (r === 'prodi') {
     S.rps.filter(x => x.prodi === ctx.prodi && x.status === 'diajukan').forEach(x => push(mkOf(x.mk), 'RPS diajukan dosen, menunggu pengesahan Anda'));
     S.mk.filter(m => m.prodi === ctx.prodi && akad(m)).forEach(m => { const cb = catBuka(m.id, 'prodi'); if (cb.length) push(m, `Catatan ${NAMA[cb[0].peran] || cb[0].peran}: ${short(cb[0].catatan, 90)}`, 'bad'); });
+    if (ctx.prodi) auditPeta(S, ctx.prodi).items.slice(0, 6).forEach(i => out.push({ prodi: ctx.prodi, teks: `Audit pemetaan CPL: ${i.judul}`, k: i.tingkat === 'merah' ? 'bad' : 'near', hash: '#peta?tinjau=' + i.id }));
   } else if (r === 'spm' || r === 'akademik') {
     S.rps.filter(x => (x.status === 'diajukan' || x.status === 'disahkan') && !verifOf(x.mk).some(v => v.peran === r)).forEach(x => push(mkOf(x.mk), `RPS ${x.status === 'disahkan' ? 'disahkan' : 'diajukan'}, belum Anda verifikasi`));
     (S.jadwal || []).filter(x => x.jenis === 'verif' && x.peran === r && x.status === 'diperbaiki').forEach(x => push(mkOf(x.mk), 'Sudah diperbaiki, menunggu cek ulang Anda'));

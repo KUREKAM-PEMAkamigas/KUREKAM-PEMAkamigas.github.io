@@ -1,11 +1,14 @@
 /* KUREKAM · Peta kurikulum dan matriks keterlacakan */
-import { S, ctx, can, save, saveMany, rerender, esc, icon, toast } from '../app.js';
+import { S, ctx, can, save, saveMany, saveSettings, addLog, rerender, esc, icon, toast } from '../app.js';
 import { labelKel, labelGrup } from '../kode.js';
 import { GRUP, BUTIR_IABEE } from '../config.js';
 import { chart, AX, PAL } from '../charts.js';
 import { byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, jpRange, trace, iabeeOf } from '../rules.js';
-import { head, ro, prodiName, short, pratinjau } from './ui.js';
+import { head, ro, prodiName, short, pratinjau, formDrawer } from './ui.js';
 import { auditPeta, simulasiPraktikR, NAMA_TINGKAT } from '../auditcpl.js';
+
+/* Keadaan tombol Tinjau pada panel audit: saring = daftar MK yang ditampilkan; fokus = sasaran gulir dan sorot setelah gambar ulang. */
+let saring = null, fokus = null, tinjauHash = '';
 import { IRM, NAMA_IRM, irmOf, bobotAntarCpl, porsiCplMk, modeCplOf, skorK } from '../bobotcpl.js';
 
 export function petaView(el) {
@@ -127,24 +130,56 @@ export function matriksView(el) {
 function kartuBobotCpl(el, mk, ed) {
   const pid = ctx.prodi, A = bobotAntarCpl(S, pid), kd = (id) => (S.cpl.find(c => c.id === id) || {}).kode || id, total = A.reduce((a, x) => a + x.bobot, 0);
   const au = auditPeta(S, pid), TG = { hijau: 'ok', kuning: 'near', merah: 'bad' }, batasR = (param(S, pid).auditCpl || {}).praktikRSmt || 3;
-  const panelAudit = `<div id="audit-cpl" style="margin:14px 0;padding:12px 14px;border:1px solid var(--line,#e5e7eb);border-radius:12px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Audit pemetaan CPL</b><span class="st ${TG[au.status]}">${NAMA_TINGKAT[au.status]}</span>${au.ringkas.merah ? `<span class="st bad">${au.ringkas.merah} galat</span>` : ''}${au.items.filter(i => i.tingkat === 'kuning').length ? `<span class="st near">${au.items.filter(i => i.tingkat === 'kuning').length} peringatan</span>` : ''}</div>
-    ${au.items.length ? `<ul class="small" style="margin:10px 0 0 18px;display:grid;gap:6px">${au.items.map(i => `<li><span class="st ${TG[i.tingkat]}">${i.tingkat.toUpperCase()}</span> ${esc(i.pesan)}${i.perbaikan === 'praktikR' && ed ? ` <button class="btn sm" id="qf-praktik">Terapkan Level Praktikum R (Sem >= ${batasR})</button>` : ''}</li>`).join('')}</ul>` : '<div class="small muted" style="margin-top:8px">Tidak ada temuan. Pemetaan CPL sesuai ambang anjuran prodi.</div>'}
-    <div class="small muted" style="margin-top:8px">Ambang adalah anjuran kebijakan prodi dan dapat diubah di Data Induk, bagian Parameter per prodi. Kuning hanya peringatan; merah menghalangi penyimpanan atau penetapan.</div></div>`;
-  const baris = mk.slice().sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama)).filter(m => (m.cpl || []).length);
-  const chip = (m, id, por) => `<span class="tag" style="--c:#6366f1;gap:4px;white-space:nowrap">${esc(kd(id))} ${ed ? `<select class="inp" style="width:auto;padding:0 2px;font-size:12px" data-irm="${esc(m.id)}|${esc(id)}">${Object.keys(IRM).map(k => `<option value="${k}" ${irmOf(m, id) === k ? 'selected' : ''}>${k}</option>`).join('')}</select>` : `<b>${irmOf(m, id)}</b>`} · ${fmt(por[id], 1)}%</span>`;
+  const qT = new URLSearchParams((location.hash.split('?')[1]) || '').get('tinjau');
+  if (!qT) tinjauHash = ''; else if (qT !== tinjauHash) { tinjauHash = qT; const it = au.items.find(x => x.id === qT); if (it) { saring = it.tuju.mk && it.tuju.mk.length ? { id: it.id, judul: it.judul, mk: it.tuju.mk } : null; fokus = it.tuju; } }
+  const sorotLevel = new Set(); au.items.forEach(i => (i.tuju.level || []).forEach(k => sorotLevel.add(k)));
+  const kartu = (i) => `<div class="aud-kartu aud-${i.tingkat}" data-aud="${esc(i.id)}"><div class="aud-h"><span class="st ${TG[i.tingkat]}">${i.tingkat === 'merah' ? 'MERAH' : 'KUNING'}</span><b>${esc(i.judul)}</b></div>
+      <div class="small">${esc(i.apa)}</div><div class="small muted"><b>Mengapa penting:</b> ${esc(i.kenapa)}</div><div class="small"><b>Yang perlu dilakukan:</b> ${esc(i.tindak)}</div>
+      <div class="aud-act"><button class="btn sm pri" data-tinjau="${esc(i.id)}">Tinjau: tunjukkan di bawah</button>${i.perbaikan === 'praktikR' && ed ? `<button class="btn sm" id="qf-praktik">Terapkan Level Praktikum R (Sem >= ${batasR})</button>` : ''}${i.tingkat === 'kuning' && ed ? `<button class="btn sm ghost" data-ditinjau="${esc(i.id)}">Sudah ditinjau, tetap begini</button>` : ''}</div></div>`;
+  const panelAudit = `<div id="audit-cpl" class="aud-box"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Audit pemetaan CPL</b><span class="st ${TG[au.status]}">${NAMA_TINGKAT[au.status]}</span>${au.ringkas.merah ? `<span class="st bad">${au.ringkas.merah} harus diperbaiki</span>` : ''}${au.ringkas.kuning ? `<span class="st near">${au.ringkas.kuning} perlu ditinjau</span>` : ''}</div>
+    <div class="small muted" style="margin:6px 0 10px"><span class="st bad">MERAH</span> harus diperbaiki sebelum lanjut. <span class="st near">KUNING</span> sebaiknya ditinjau, boleh lanjut. <span class="st ok">HIJAU</span> sudah sesuai. Tekan <b>Tinjau</b> pada temuan untuk diantar ke bagian yang bermasalah.</div>
+    ${au.items.length ? `<div class="aud-list">${au.items.map(kartu).join('')}</div>` : '<div class="small muted">Tidak ada temuan. Pemetaan CPL sesuai ambang anjuran prodi.</div>'}
+    ${au.ditinjau.length ? `<details style="margin-top:10px"><summary class="small"><b>${au.ditinjau.length} temuan sudah ditinjau</b> (tidak dihitung sebagai peringatan)</summary><div class="aud-list" style="margin-top:8px">${au.ditinjau.map(i => `<div class="aud-kartu aud-ok"><div class="aud-h"><span class="st ok">DITINJAU</span><b>${esc(i.judul)}</b></div><div class="small">Alasan: ${esc(i.tinjau.alasan)}</div><div class="small muted">${esc(i.tinjau.oleh || '')} · ${esc(String(i.tinjau.tgl || '').slice(0, 10))}</div>${ed ? `<div class="aud-act"><button class="btn sm ghost" data-batal-tinjau="${esc(i.id)}">Batalkan penandaan</button></div>` : ''}</div>`).join('')}</div></details>` : ''}
+    <div class="small muted" style="margin-top:8px">Ambang adalah anjuran kebijakan prodi dan dapat diubah di Data Induk, bagian Parameter per prodi. Kuning tidak menghalangi apa pun; merah menghalangi penyimpanan atau penetapan.</div></div>`;
+  const barisSemua = mk.slice().sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama)).filter(m => (m.cpl || []).length);
+  if (saring && !au.items.some(x => x.id === saring.id)) saring = null;
+  const baris = saring ? barisSemua.filter(m => saring.mk.includes(m.id)) : barisSemua;
+  const chip = (m, id, por) => `<span class="tag ${sorotLevel.has(m.id + '|' + id) ? 'aud-chip' : ''}" data-chip="${esc(m.id)}|${esc(id)}" style="--c:#6366f1;gap:4px;white-space:nowrap">${esc(kd(id))} ${ed ? `<select class="inp" style="width:auto;padding:0 2px;font-size:12px" data-irm="${esc(m.id)}|${esc(id)}">${Object.keys(IRM).map(k => `<option value="${k}" ${irmOf(m, id) === k ? 'selected' : ''}>${k}</option>`).join('')}</select>` : `<b>${irmOf(m, id)}</b>`} · ${fmt(por[id], 1)}%</span>`;
   const html = `<div class="card" style="margin-top:18px" id="kt-bobot">${head('Bobot CPL dan level I/R/M', 'Dasar: K = SKS × indeks level (I = 1, R = 2, M = 3). Bobot CPL = total K CPL itu ÷ total K semua CPL. Porsi CPL dalam MK = K CPL itu ÷ K semua CPL pada MK tersebut.', 'target', '#0ea5e9')}
     <div class="ribbon info">${icon('info')} <span>Level bawaan mengikuti semester (1–2 = I, 3–5 = R, 6–8 = M) dan dapat diubah di bawah. Bobot CPL dapat dikunci prodi untuk CPL penciri; sisanya dibagi menurut K dan dibulatkan Hamilton agar total tepat 100%.</span></div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th><th class="num">MK</th><th class="num">Total K</th><th class="num">Bobot CPL (%)</th>${ed ? '<th>Kunci bobot (ketik %; kosong = otomatis)</th>' : ''}</tr></thead><tbody>
-      ${A.map(x => `<tr><td><b>${esc(x.c.kode)}</b><div class="small muted" style="white-space:normal">${esc(short(x.c.teks, 90))}</div></td><td class="num">${x.mk}</td><td class="num">${x.T}</td><td class="num"><b>${fmt(x.bobot, 2)}</b>${x.manual ? ' <span class="tag" style="--c:#f5a524">dikunci</span>' : ''}</td>${ed ? `<td><input class="inp pnum" type="number" min="0" max="100" step="0.01" placeholder="ketik %" style="width:104px" value="${+x.c.bobotProdi > 0 ? x.c.bobotProdi : ''}" data-bc="${esc(x.c.id)}" aria-label="Kunci bobot ${esc(x.c.kode)} dalam persen"> <span class="small muted">%</span><div class="small muted" style="white-space:normal;margin-top:2px">${x.manual ? 'Dikunci. Kosongkan untuk otomatis.' : 'Otomatis. Ketik angka untuk mengunci.'}</div></td>` : ''}</tr>`).join('')}
+      ${A.map(x => `<tr data-cpl="${esc(x.c.id)}"><td><b>${esc(x.c.kode)}</b><div class="small muted" style="white-space:normal">${esc(short(x.c.teks, 90))}</div></td><td class="num">${x.mk}</td><td class="num">${x.T}</td><td class="num"><b>${fmt(x.bobot, 2)}</b>${x.manual ? ' <span class="tag" style="--c:#f5a524">dikunci</span>' : ''}</td>${ed ? `<td><input class="inp pnum" type="number" min="0" max="100" step="0.01" placeholder="ketik %" style="width:104px" value="${+x.c.bobotProdi > 0 ? x.c.bobotProdi : ''}" data-bc="${esc(x.c.id)}" aria-label="Kunci bobot ${esc(x.c.kode)} dalam persen"> <span class="small muted">%</span><div class="small muted" style="white-space:normal;margin-top:2px">${x.manual ? 'Dikunci. Kosongkan untuk otomatis.' : 'Otomatis. Ketik angka untuk mengunci.'}</div></td>` : ''}</tr>`).join('')}
       <tr><td><b>Jumlah</b></td><td></td><td class="num">${A.reduce((a, x) => a + x.T, 0)}</td><td class="num"><b>${fmt(total, 2)}</b></td>${ed ? '<td></td>' : ''}</tr>
     </tbody></table></div>
     ${panelAudit}
+    ${saring ? `<div class="aud-saring"><span>Menampilkan ${baris.length} MK yang terkait temuan: <b>${esc(saring.judul)}</b></span><button class="btn sm ghost" data-semua>Tampilkan semua MK</button></div>` : ''}
     <div class="small muted" style="margin:14px 0 6px"><b>Level dan porsi CPL pada tiap mata kuliah.</b> Mode Top-Down: porsi dikunci prodi dari level di atas. Mode Bottom-Up: porsi dihitung dari bobot CPMK pada RPS.</div>
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mata kuliah</th><th class="num">SKS</th><th>CPL · level · porsi</th><th>Mode</th></tr></thead><tbody>
-      ${baris.map(m => { const por = porsiCplMk(S, m); return `<tr><td class="small"><b>S${m.smt}</b> ${esc(short(m.nama, 38))}${(au.perMk[m.id] || []).length ? ` <span class="st near" style="cursor:help" title="${esc(au.perMk[m.id].map(x => x.pesan).join(' | '))}">${icon('alert')}</span>` : ''}</td><td class="num">${m.T + m.P}</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">${(m.cpl || []).map(id => chip(m, id, por)).join('')}</div></td><td>${ed ? `<select class="inp" data-mode="${esc(m.id)}"><option value="top" ${modeCplOf(S, m) === 'top' ? 'selected' : ''}>Top-Down</option><option value="bottom" ${modeCplOf(S, m) === 'bottom' ? 'selected' : ''}>Bottom-Up</option></select>` : (modeCplOf(S, m) === 'top' ? 'Top-Down' : 'Bottom-Up')}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Belum ada MK yang dibebani CPL.</td></tr>'}
+      ${baris.map(m => { const por = porsiCplMk(S, m); return `<tr data-mk="${esc(m.id)}"><td class="small"><b>S${m.smt}</b> ${esc(short(m.nama, 38))}${(au.perMk[m.id] || []).map(x => `<div class="aud-mk"><span class="st near">Perhatian</span> ${esc(x.ringkas)}</div>`).join('')}</td><td class="num">${m.T + m.P}</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">${(m.cpl || []).map(id => chip(m, id, por)).join('')}</div></td><td>${ed ? `<select class="inp" data-mode="${esc(m.id)}"><option value="top" ${modeCplOf(S, m) === 'top' ? 'selected' : ''}>Top-Down</option><option value="bottom" ${modeCplOf(S, m) === 'bottom' ? 'selected' : ''}>Bottom-Up</option></select>` : (modeCplOf(S, m) === 'top' ? 'Top-Down' : 'Bottom-Up')}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Belum ada MK yang dibebani CPL.</td></tr>'}
     </tbody></table></div></div>`;
   const anchor = el.querySelector('#c-tp'); const tuju = anchor ? anchor.closest('.card') : null;
   if (tuju) tuju.insertAdjacentHTML('beforebegin', html); else el.insertAdjacentHTML('beforeend', html);
+  el.querySelectorAll('[data-tinjau]').forEach(b => b.onclick = () => { const it = au.items.find(x => x.id === b.dataset.tinjau); if (!it) return; saring = it.tuju.mk && it.tuju.mk.length ? { id: it.id, judul: it.judul, mk: it.tuju.mk } : null; fokus = it.tuju; rerender(); });
+  el.querySelectorAll('[data-semua]').forEach(b => b.onclick = () => { saring = null; rerender(); });
+  if (fokus) {
+    const f = fokus; fokus = null;
+    setTimeout(() => {
+      const els = []; (f.cpl || []).forEach(id => { const r = el.querySelector(`#kt-bobot tr[data-cpl="${id}"]`); if (r) els.push(r); });
+      (f.mk || []).forEach(id => { const r = el.querySelector(`#kt-bobot tr[data-mk="${id}"]`); if (r) els.push(r); });
+      (f.level || []).forEach(k => { const c = el.querySelector(`[data-chip="${k}"]`); if (c) els.push(c); });
+      if (!els.length) return; els.forEach(x => x.classList.add('sorot-baris'));
+      const awal = (f.cpl || []).length ? els[0] : (el.querySelector('.aud-saring') || els[0]); awal.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => els.forEach(x => x.classList.remove('sorot-baris')), 4500);
+    }, 120);
+  }
+  el.querySelectorAll('[data-ditinjau]').forEach(b => b.onclick = () => {
+    const it = au.items.find(x => x.id === b.dataset.ditinjau); if (!it || !ed) return;
+    formDrawer({ title: 'Sudah ditinjau, tetap begini', sub: it.judul, obj: {}, fields: [{ k: 'alasan', label: 'Alasan singkat (wajib, minimal 10 huruf)', type: 'textarea', rows: 3, help: 'Contoh: CPL ini memang dinilai di semua MK praktik karena sifatnya lintas bidang. Alasan tersimpan sebagai bukti peninjauan dan temuan tidak dihitung lagi selama kondisinya sama.' }],
+      onSave: async (o) => { const alasan = String(o.alasan || '').trim(); if (alasan.length < 10) return 'Alasan minimal 10 huruf.';
+        S.settings.auditDitinjau = S.settings.auditDitinjau || {}; (S.settings.auditDitinjau[pid] = S.settings.auditDitinjau[pid] || {})[it.id] = { alasan, oleh: (ctx.akun && (ctx.akun.nama || ctx.akun.email)) || ctx.role, tgl: new Date().toISOString(), sidik: it.sidik };
+        await saveSettings(); await addLog(`Audit CPL ditinjau: ${it.judul}`); rerender(); } });
+  });
+  el.querySelectorAll('[data-batal-tinjau]').forEach(b => b.onclick = async () => { const d = ((S.settings.auditDitinjau || {})[pid]); if (!d) return; delete d[b.dataset.batalTinjau]; await saveSettings(); await addLog('Audit CPL: penandaan ditinjau dibatalkan'); rerender(); });
   if (!ed) return;
   el.querySelectorAll('[data-irm]').forEach(x => x.onchange = async () => { const [mid, cid] = x.dataset.irm.split('|'), m = S.mk.find(q => q.id === mid); if (!m) return; await save('mk', { ...m, irm: { ...(m.irm || {}), [cid]: x.value } }, `Level ${x.value} untuk ${kd(cid)} pada ${m.nama}`); rerender(); });
   el.querySelectorAll('[data-mode]').forEach(x => x.onchange = async () => { const m = S.mk.find(q => q.id === x.dataset.mode); if (!m) return; await save('mk', { ...m, modeCpl: x.value }, `Mode porsi CPL ${x.value} pada ${m.nama}`); rerender(); });

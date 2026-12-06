@@ -30,53 +30,94 @@ export function pasanganPraktikI(S, pid) {
   return out;
 }
 
-/** Hasil { items, perMk, ringkas, status }. items: [{ aturan, tingkat, cpl?, pesan, perbaikan? }]. perMk: { idMk: [{ aturan, tingkat, pesan }] }. */
+/** Catatan "sudah ditinjau" (hanya untuk temuan kuning): S.settings.auditDitinjau[pid][idTemuan] = { alasan, oleh, tgl, sidik }. Berlaku selama sidik temuan sama. */
+export const ditinjauOf = (S, pid) => (((S.settings || {}).auditDitinjau || {})[pid]) || {};
+
+/** Hasil { items, ditinjau, perMk, ringkas, status }.
+    items: temuan AKTIF [{ id, aturan, tingkat, judul, apa, kenapa, tindak, pesan, tuju, cpl?, perbaikan?, sidik }].
+    ditinjau: temuan kuning yang sudah ditinjau prodi (tidak dihitung dan tidak mengunci). perMk: { idMk: [{ aturan, tingkat, ringkas, pesan, itemId }] }.
+    tuju: sasaran tombol Tinjau { cpl: [id], mk: [id], kunci: bool }. */
 export function auditPeta(S, pid) {
-  const Q = { ...(param(S, pid).auditCpl || {}) }, A = bobotAntarCpl(S, pid), mk = byProdi(S.mk, pid), cpl = byProdi(S.cpl, pid);
-  const items = [], perMk = {};
-  const add = (aturan, tingkat, pesan, x = {}) => items.push({ aturan, tingkat, pesan, ...x });
-  const addMk = (id, aturan, tingkat, pesan) => { (perMk[id] = perMk[id] || []).push({ aturan, tingkat, pesan }); };
+  const Q = { ...(param(S, pid).auditCpl || {}) }, A = bobotAntarCpl(S, pid), mk = byProdi(S.mk, pid), cpl = byProdi(S.cpl, pid), tinjau = ditinjauOf(S, pid);
+  const semua = [], perMkSemua = [];
+  const add = (id, aturan, tingkat, judul, apa, kenapa, tindak, x = {}) => semua.push({ id, aturan, tingkat, judul, apa, kenapa, tindak, pesan: `${judul}. ${apa}`, tuju: {}, sidik: '', ...x });
+  const addMk = (itemId, mkId, aturan, tingkat, ringkas, pesan) => perMkSemua.push({ itemId, mkId, aturan, tingkat, ringkas, pesan });
   const pecah = (v) => Array.isArray(v) ? v : [];
   const sebarRanah = pecah(Q.sebarRanah), intiRanah = pecah(Q.intiRanah), masteryRanah = pecah(Q.masteryRanah);
 
-  /* Aturan 1: CPL Sikap dan CPL komunikasi terlalu tersebar */
+  /* Aturan 1: CPL Sikap dan CPL komunikasi dipakai di terlalu banyak MK */
   A.filter(x => sebarRanah.includes(x.c.ranah) || cplKomunikasi(x.c)).forEach(x => {
     if (!(x.mk > Q.sebarMaxMk || x.bobot > Q.sebarMaxBobot)) return;
     const mkc = mk.filter(m => (m.cpl || []).includes(x.c.id)), tahu = mkc.map(m => ({ m, ok: diukurRps(S, m, x.c.id) })).filter(t => t.ok !== null);
-    const catatan = tahu.length ? ` Dari ${mkc.length} MK, ${tahu.filter(t => t.ok).length} sudah terukur langsung di RPS dan ${tahu.filter(t => !t.ok).length} belum.` : '';
-    add(1, 'kuning', `Pemetaan ${kd(x.c)} terlalu tersebar (${x.mk} MK, bobot ${fmt(x.bobot, 2)}%). Melampaui batas anjuran prodi (maksimal ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%). Petakan hanya pada MK yang memiliki rubrik penilaian langsung.${catatan}`, { cpl: x.c.id });
-    tahu.filter(t => !t.ok).forEach(t => addMk(t.m.id, 1, 'kuning', `RPS belum memuat penilaian berbobot yang mengukur ${kd(x.c)}, padahal CPL ini terlalu tersebar. Pertimbangkan melepas pemetaannya.`));
+    const catatan = tahu.length ? ` Dari ${mkc.length} MK, ${tahu.filter(t => t.ok).length} sudah punya penilaian yang mengukurnya di RPS dan ${tahu.filter(t => !t.ok).length} belum.` : '';
+    const id = `a1-${x.c.id}`;
+    add(id, 1, 'kuning', `${kd(x.c)} dipakai di terlalu banyak mata kuliah`,
+      `Dipetakan ke ${x.mk} MK dengan bobot ${fmt(x.bobot, 2)}% (batas anjuran prodi: ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%).${catatan}`,
+      'CPL yang tersebar di banyak MK sulit dibuktikan ketercapaiannya, karena tiap MK hanya menyumbang sedikit. Asesor biasanya meminta penilaian yang benar-benar mengukur CPL itu.',
+      'Pilih MK yang memang menilai CPL ini secara langsung, lalu lepas pemetaan di MK lain (menu Mata Kuliah dan SKS, kolom CPL). Bila memang disengaja, tekan "Sudah ditinjau".',
+      { cpl: x.c.id, sidik: String(x.mk), tuju: { cpl: [x.c.id], mk: mkc.map(m => m.id) } });
+    tahu.filter(t => !t.ok).forEach(t => addMk(id, t.m.id, 1, 'kuning', `Belum ada penilaian di RPS yang mengukur ${kd(x.c)}; pertimbangkan melepas pemetaannya.`, `RPS belum memuat penilaian berbobot yang mengukur ${kd(x.c)}, padahal CPL ini dipakai di terlalu banyak MK.`));
   });
 
   /* Aturan 2: bobot CPL inti keahlian terlalu kecil */
   const inti = A.filter(x => intiRanah.includes(x.c.ranah));
   if (inti.length) {
-    const jml = inti.reduce((a, x) => a + x.bobot, 0);
-    if (jml < Q.intiMinTotal) add(2, 'kuning', `Proporsi CPL keahlian utama masih di bawah ${Q.intiMinTotal}% (saat ini ${fmt(jml, 2)}%). Perkuat level pemetaan ke R/M pada MK inti atau gunakan fitur Kunci Bobot.`);
-    inti.filter(x => x.mk > 0 && x.bobot < Q.intiMinTiap).forEach(x => add(2, 'kuning', `Bobot ${kd(x.c)} hanya ${fmt(x.bobot, 2)}% (batas anjuran minimal ${Q.intiMinTiap}% untuk CPL keahlian utama). Perkuat level pemetaan ke R/M pada MK inti atau gunakan fitur Kunci Bobot.`, { cpl: x.c.id }));
+    const jml = inti.reduce((a, x) => a + x.bobot, 0), ids = inti.map(x => x.c.id);
+    if (jml < Q.intiMinTotal) add('a2-total', 2, 'kuning', 'Bobot CPL keahlian utama masih kecil',
+      `Total bobot CPL keahlian khusus baru ${fmt(jml, 2)}%; anjuran prodi minimal ${Q.intiMinTotal}%.`,
+      'Lulusan vokasi seharusnya terutama dinilai dari keahlian utamanya. Bobot kecil berarti kurikulum didominasi CPL lain.',
+      'Naikkan level pemetaan (I ke R, atau R ke M) pada MK inti keahlian, atau kunci bobot CPL keahlian di kolom Kunci bobot.',
+      { tuju: { cpl: ids } });
+    inti.filter(x => x.mk > 0 && x.bobot < Q.intiMinTiap).forEach(x => add(`a2-${x.c.id}`, 2, 'kuning', `Bobot ${kd(x.c)} hanya ${fmt(x.bobot, 2)}%`,
+      `Batas anjuran minimal ${Q.intiMinTiap}% untuk setiap CPL keahlian utama.`,
+      'CPL dengan bobot sangat kecil nyaris tidak berpengaruh pada nilai lulusan.',
+      'Naikkan level pemetaan pada MK yang menilai CPL ini, atau kunci bobotnya di kolom Kunci bobot.',
+      { cpl: x.c.id, tuju: { cpl: [x.c.id] } }));
   }
 
   /* Aturan 3: belum ada MK berlevel M */
   A.filter(x => masteryRanah.includes(x.c.ranah) && x.mk > 0).forEach(x => {
-    if (!mk.some(m => (m.cpl || []).includes(x.c.id) && irmOf(m, x.c.id) === 'M')) add(3, 'kuning', `${kd(x.c)} belum memiliki mata kuliah berlevel M (Mastery) sebagai evaluasi capaian akhir.`, { cpl: x.c.id });
+    if (mk.some(m => (m.cpl || []).includes(x.c.id) && irmOf(m, x.c.id) === 'M')) return;
+    add(`a3-${x.c.id}`, 3, 'kuning', `${kd(x.c)} belum punya mata kuliah berlevel Penguasaan (M)`,
+      'Belum ada MK yang menjadi titik evaluasi capaian akhir CPL ini.',
+      'Level M menandai MK tempat mahasiswa diuji sampai menguasai CPL. Tanpa itu, capaian akhir CPL sulit dibuktikan.',
+      'Pilih MK semester atas (umumnya semester 6 ke atas) yang menilai CPL ini, lalu ubah levelnya menjadi M di daftar MK di bawah.',
+      { cpl: x.c.id, tuju: { cpl: [x.c.id], mk: mk.filter(m => (m.cpl || []).includes(x.c.id)).map(m => m.id) } });
   });
 
   /* Aturan 4: praktikum semester lanjut masih berlevel I */
   const batas = +Q.praktikRSmt || 3, p4 = pasanganPraktikI(S, pid);
-  p4.forEach(({ m, id }) => addMk(m.id, 4, 'kuning', `MK Praktikum di Semester >= ${batas} disarankan minimal berlevel R (Reinforce). Saat ini ${kd(cpl.find(c => c.id === id) || { id })} berlevel I.`));
-  if (p4.length) add(4, 'kuning', `${new Set(p4.map(t => t.m.id)).size} MK praktikum semester ${batas} ke atas masih berlevel I pada ${p4.length} pemetaan CPL. Disarankan minimal berlevel R (Reinforce).`, { perbaikan: 'praktikR' });
+  if (p4.length) {
+    const nm = new Set(p4.map(t => t.m.id));
+    add('a4', 4, 'kuning', `Praktikum semester ${batas} ke atas masih berlevel Pengenalan (I)`,
+      `${nm.size} MK praktikum pada ${p4.length} pemetaan CPL masih berlevel I; disarankan minimal Penguatan (R).`,
+      'Praktikum adalah tempat latihan langsung. Pada semester lanjut levelnya seharusnya sudah Penguatan (R) atau lebih.',
+      'Tekan "Terapkan Level Praktikum R" (ada pratinjaunya), atau ubah level satu per satu pada daftar MK di bawah.',
+      { perbaikan: 'praktikR', sidik: String(p4.length), tuju: { mk: [...nm], level: p4.map(t => `${t.m.id}|${t.id}`) } });
+    p4.forEach(({ m, id }) => addMk('a4', m.id, 4, 'kuning', `Praktikum semester ${m.smt}: ${kd(cpl.find(c => c.id === id) || { id })} masih level I, disarankan R.`, `MK Praktikum di Semester >= ${batas} disarankan minimal berlevel R (Reinforce).`));
+  }
 
-  /* Aturan 5: kunci bobot tidak sah */
+  /* Aturan 5: kunci bobot tidak sah (merah) */
   const kunci = cpl.filter(c => +c.bobotProdi > 0), bebas = cpl.filter(c => !(+c.bobotProdi > 0)), jk = kunci.reduce((a, c) => a + +c.bobotProdi, 0);
-  if (kunci.length && bebas.length && jk >= 100 - 1e-9) add(5, 'merah', `Bobot yang dikunci berjumlah ${fmt(jk, 2)}% sehingga ${bebas.length} CPL lain (${bebas.slice(0, 5).map(kd).join(', ')}${bebas.length > 5 ? ', dan lainnya' : ''}) mendapat 0%. Turunkan total kunci hingga di bawah 100% atau kunci semua CPL.`);
-  else if (kunci.length && !bebas.length && Math.abs(jk - 100) > 0.005) add(5, 'merah', `Semua CPL dikunci tetapi jumlahnya ${fmt(jk, 2)}%. Jumlah bobot harus tepat 100%.`);
+  const sasaranKunci = { cpl: kunci.map(c => c.id), kunci: true };
+  if (kunci.length && bebas.length && jk >= 100 - 1e-9) add('a5', 5, 'merah', 'Kunci bobot tidak sah: CPL lain mendapat 0%',
+    `Bobot yang dikunci berjumlah ${fmt(jk, 2)}%, sehingga ${bebas.length} CPL lain (${bebas.slice(0, 5).map(kd).join(', ')}${bebas.length > 5 ? ', dan lainnya' : ''}) mendapat 0%.`,
+    'CPL dengan bobot 0% tidak ikut dihitung, sehingga nilai CPL lulusan menjadi salah.',
+    'Turunkan angka kunci hingga jumlahnya di bawah 100%, atau kunci semua CPL sampai tepat 100%.', { tuju: sasaranKunci });
+  else if (kunci.length && !bebas.length && Math.abs(jk - 100) > 0.005) add('a5', 5, 'merah', 'Kunci bobot tidak sah: jumlahnya bukan 100%',
+    `Semua CPL dikunci tetapi jumlahnya ${fmt(jk, 2)}%.`, 'Jumlah bobot CPL satu prodi harus tepat 100%.', 'Ubah angka kunci sampai jumlahnya tepat 100%, atau kosongkan sebagian agar dihitung otomatis.', { tuju: sasaranKunci });
 
-  /* Aturan 6: CPL belum dipetakan ke MK mana pun */
-  A.filter(x => x.mk === 0).forEach(x => add(6, 'merah', `${kd(x.c)} belum dipetakan ke mata kuliah mana pun, sehingga tidak punya bobot.`, { cpl: x.c.id }));
+  /* Aturan 6: CPL belum dipetakan ke MK mana pun (merah) */
+  A.filter(x => x.mk === 0).forEach(x => add(`a6-${x.c.id}`, 6, 'merah', `${kd(x.c)} belum dipetakan ke mata kuliah`,
+    'CPL ini belum dimuat oleh mata kuliah mana pun, sehingga bobotnya 0%.', 'CPL tanpa mata kuliah tidak pernah dinilai.', 'Tambahkan CPL ini pada MK yang menilainya (menu Mata Kuliah dan SKS, kolom CPL).', { cpl: x.c.id, tuju: { cpl: [x.c.id] } }));
 
+  /* Pisahkan temuan yang sudah ditinjau (khusus kuning; sidik harus masih sama) */
+  const sah = (i) => i.tingkat === 'kuning' && tinjau[i.id] && String(tinjau[i.id].sidik || '') === i.sidik;
+  const items = semua.filter(i => !sah(i)), ditinjau = semua.filter(sah).map(i => ({ ...i, tinjau: tinjau[i.id] }));
+  const perMk = {}; perMkSemua.filter(x => items.some(i => i.id === x.itemId)).forEach(x => { (perMk[x.mkId] = perMk[x.mkId] || []).push(x); });
   const n = (t) => items.filter(i => i.tingkat === t).length;
   const status = n('merah') ? 'merah' : n('kuning') ? 'kuning' : 'hijau';
-  return { items, perMk, status, ringkas: { merah: n('merah'), kuning: n('kuning'), mkBermasalah: Object.keys(perMk).length } };
+  return { items, ditinjau, perMk, status, ringkas: { merah: n('merah'), kuning: n('kuning'), ditinjau: ditinjau.length, mkBermasalah: Object.keys(perMk).length } };
 }
 
 /** Simulasi perbaikan cepat: naikkan level I menjadi R pada praktikum semester batas ke atas. Hasil { docs, pasangan, sebelum, sesudah }; tidak menyimpan apa pun. */

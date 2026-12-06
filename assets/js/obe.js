@@ -69,7 +69,7 @@ export function tabelObe(S, pid) {
   const tanpaSn = cpl.filter(c => !snDari(c).length);
   tambah({ no: '2', sheet: '2. CPL SNDIKTI', judul: 'CPL SN Dikti dan CPL Prodi yang memuatnya', kolom: ['Ranah', 'Kode unsur SN Dikti', 'CPL Prodi', 'Rumusan CPL Prodi'], baris: snRows,
     cek: [ck(!tanpaSn.length, 'Semua CPL sudah diberi kode unsur SN Dikti', `${tanpaSn.length} CPL belum diberi kode unsur SN Dikti (${tanpaSn.map(c => c.kode).slice(0, 6).join(', ')}). Isi di menu CPL.`, 'near')],
-    catatan: ['Deskripsi baku unsur SN Dikti mengikuti lampiran Permendiktisaintek 39/2025 jo. 10/2026. Kode CPL prodi tidak berubah; kode unsur dicatat terpisah.'] });
+    catatan: ['Kode unsur dicatat terpisah dari kode CPL prodi. Bunyi tiap unsur mengikuti daftar SN Dikti yang dipakai institusi sebagai acuan (Permendiktisaintek 39/2025 hanya menetapkan CPL mencakup empat kompetensi pada Pasal 7 dan tidak memuat daftar berkode).'] });
 
   /* 3 */ tambah({ no: '3', sheet: '3. CPL Prodi', judul: 'CPL Prodi', kolom: ['Kode', 'Deskripsi CPL', 'Ranah', 'Kode SN Dikti', 'Butir IABEE'],
     baris: cpl.map(c => [c.kode, c.teks, RANAH_NAMA[c.ranah] || c.ranah, snDari(c).join(', '), iabeeOf(c).map(h => `(${h})`).join(' ')]),

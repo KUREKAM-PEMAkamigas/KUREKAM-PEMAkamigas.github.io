@@ -3,6 +3,7 @@
    dihitung dari bobot dan teknik penilaian pada pertemuan RPS. Fungsi murni: menerima S dan id prodi. */
 import { byProdi, param, iabeeOf, kriteriaPi, sksOf } from './rules.js';
 import { BUTIR_IABEE } from './config.js';
+import { teksSndPeta } from './sndikti.js';
 import { RUBRIK, teknikDari } from './rubrik.js';
 
 const nu = (a, b) => String(a).localeCompare(String(b), 'id', { numeric: true });
@@ -64,10 +65,10 @@ export function tabelObe(S, pid) {
   /* 1 */ tambah({ no: '1', sheet: '1. Profil Lulusan (PL)', judul: 'Profil Lulusan (PL)', kolom: ['Kode PL', 'Profil Lulusan', 'Profesi'],
     baris: pl.map(x => [x.kode, x.teks || x.nama, x.profesi || (x.nama || '')]), cek: [ck(pl.length >= 2, `${pl.length} profil lulusan`, 'Isi sedikitnya 2 profil lulusan'), ck(pl.every(x => x.teks || x.nama), 'Semua PL memiliki rumusan', 'Ada PL tanpa rumusan')] });
 
-  /* 2 */ const snRows = [];
-  cpl.slice().sort((a, b) => (RANAH_URUT[a.ranah] || 9) - (RANAH_URUT[b.ranah] || 9) || nu(a.kode, b.kode)).forEach(c => { const s = snDari(c); (s.length ? s : ['(belum diisi)']).forEach(k => snRows.push([RANAH_NAMA[c.ranah] || c.ranah, k, c.kode, c.teks])); });
+  /* 2 */ const snRows = [], peta = teksSndPeta(S, pid);
+  cpl.slice().sort((a, b) => (RANAH_URUT[a.ranah] || 9) - (RANAH_URUT[b.ranah] || 9) || nu(a.kode, b.kode)).forEach(c => { const s = snDari(c); (s.length ? s : ['(belum diisi)']).forEach(k => snRows.push([RANAH_NAMA[c.ranah] || c.ranah, k, c.kode, c.teks, peta[k] || ''])); });
   const tanpaSn = cpl.filter(c => !snDari(c).length);
-  tambah({ no: '2', sheet: '2. CPL SNDIKTI', judul: 'CPL SN Dikti dan CPL Prodi yang memuatnya', kolom: ['Ranah', 'Kode unsur SN Dikti', 'CPL Prodi', 'Rumusan CPL Prodi'], baris: snRows,
+  tambah({ no: '2', sheet: '2. CPL SNDIKTI', judul: 'CPL SN Dikti dan CPL Prodi yang memuatnya', kolom: ['Ranah', 'Kode unsur SN Dikti', 'CPL Prodi', 'Rumusan CPL Prodi', 'Bunyi unsur SN Dikti (master prodi)'], baris: snRows,
     cek: [ck(!tanpaSn.length, 'Semua CPL sudah diberi kode unsur SN Dikti', `${tanpaSn.length} CPL belum diberi kode unsur SN Dikti (${tanpaSn.map(c => c.kode).slice(0, 6).join(', ')}). Isi di menu CPL.`, 'near')],
     catatan: ['Kode unsur dicatat terpisah dari kode CPL prodi. Bunyi tiap unsur mengikuti daftar SN Dikti yang dipakai institusi sebagai acuan (Permendiktisaintek 39/2025 hanya menetapkan CPL mencakup empat kompetensi pada Pasal 7 dan tidak memuat daftar berkode).'] });
 

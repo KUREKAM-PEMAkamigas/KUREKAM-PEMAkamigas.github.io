@@ -12,6 +12,7 @@ import { idCplBaru, ditetapkanProdi, kodeBerikut, tebakBok, kedalamanBk, bokStan
 import { cplKomunikasi, dukunganBkCpl, volumeBk } from '../auditcpl.js';
 import { bobotAntarCpl } from '../bobotcpl.js';
 import { templatUnsur, imporUnsur } from '../sndiktiexcel.js';
+import { SND_BAKU_PRODI as SND_BAKU_PRODI_ID } from '../sndikti-data.js';
 import { SND_MIN_PK, SND_MAKS_PK, jenjangSnd } from '../sndikti.js';
 import { masterSnd, pilihanSnd, cekSnd, saranRanahKko, lebihUnsur, ranahSnd, kodeSnd, SND_RANAH, SND_NAMA, SND_BERSAMA_RANAH, cfgSnd } from '../sndikti.js';
 import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, ringkasBok, jamOf, levelBawaan, levelBkMk, sksDariJam, PRESET_JAM } from '../jambk.js';
@@ -77,7 +78,7 @@ export function cplView(el) {
     <p class="note">Kode CPL dibuat otomatis (ranah dan nomor urut). Saat membuat CPL baru, hubungkan dengan profil lulusan (wajib minimal satu) dan butir IABEE; butir yang kurang lazim untuk ranahnya tampak pudar dan hanya memberi peringatan. Minimal tiap ranah diatur di Data Induk, Parameter.</p></div>`;
   const sn0 = cekSnd(S, ctx.prodi), bolehUbah = (r) => SND_BERSAMA_RANAH.includes(r) ? can('parameter') : ed;
   const kartuSnd = `<div class="card" id="master-snd" style="margin-bottom:18px">${head('Master unsur SN Dikti', `${sn0.terwakili} dari ${sn0.jumlah} unsur sudah dikaitkan CPL prodi${sn0.belum.length ? `; ${sn0.belum.length} belum terwakili (WARN-SND-01)` : ''}`, 'target', sn0.belum.length ? '#f5a524' : '#10b981')}
-    <div class="ribbon info" style="margin:8px 0">${icon('info')} <span>${sn0.kosongPK.length ? `<b>Unsur ${sn0.kosongPK.map(r => SND_NAMA[r]).join(' dan ')} prodi ini belum dirumuskan.</b> Sampai terisi, CPL hanya bisa mengacu kode ${sn0.kosongPK.map(r => r + '01 sampai ' + kodeSnd(r, 5)).join(' dan ')} tanpa bunyi, dan keselarasan dengan SN Dikti belum dapat diperiksa. ` : ''}${ed ? 'Isi lewat Excel: unduh templat, isi bunyinya, lalu unggah. Atau ketuk Tambah unsur untuk mengisi satu per satu.' : 'Pengisian dilakukan oleh prodi.'} ${ed ? `<button class="btn sm" id="snd-tpl">${icon('download')} Templat unsur P dan KK</button> <button class="btn sm pri" id="snd-imp">${icon('upload')} Unggah unsur</button><input type="file" id="snd-file" accept=".xlsx,.xls" hidden>` : ''}</span></div>
+    <div class="ribbon info" style="margin:8px 0">${icon('info')} <span>${sn0.kosongPK.length ? `<b>Unsur ${sn0.kosongPK.map(r => SND_NAMA[r]).join(' dan ')} prodi ini belum dirumuskan.</b> Sampai terisi, CPL hanya bisa mengacu kode ${sn0.kosongPK.map(r => r + '01 sampai ' + kodeSnd(r, 5)).join(' dan ')} tanpa bunyi, dan keselarasan dengan SN Dikti belum dapat diperiksa. ` : ''}${ed ? 'Isi lewat Excel: unduh templat, isi bunyinya, lalu unggah. Atau ketuk Tambah unsur untuk mengisi satu per satu.' : 'Pengisian dilakukan oleh prodi.'} ${ed && sn0.kosongPK.length && Object.keys(SND_BAKU_PRODI_ID).length ? `<button class="btn sm" id="snd-salin">${icon('plus')} Salin sebagai draf dari prodi lain</button> ` : ''}${ed ? `<button class="btn sm" id="snd-tpl">${icon('download')} Templat unsur P dan KK</button> <button class="btn sm pri" id="snd-imp">${icon('upload')} Unggah unsur</button><input type="file" id="snd-file" accept=".xlsx,.xls" hidden>` : ''}</span></div>
     <details class="small" id="snd-panduan" ${sn0.kosongPK.length ? 'open' : ''} style="margin:0 0 12px"><summary><b>Arah dan aturan pengisian (baca sebelum mengisi)</b></summary>
       <ol style="margin:8px 0 0 18px;display:grid;gap:5px">
         <li><b>Mulai dari yang tetap.</b> Sikap (S) dan Keterampilan Umum (KU) sudah terisi dan mengikuti Lampiran Permendikbud 3/2020 menurut jenjang prodi (sekarang ${jenjangSnd(S, ctx.prodi)}). Tidak perlu diisi; hanya admin yang dapat menambahkan butir institusi (Pasal 7 ayat 2).</li>
@@ -174,6 +175,17 @@ export function cplView(el) {
       onDelete: ada && !ada.baku ? async () => { if (pakai.length) throw new Error(`Unsur ${kode} masih dikaitkan CPL ${pakai.map(c => c.kode).join(', ')}. Lepas dulu dari CPL itu.`); await simpanSnd(r, kode, null, 'Hapus'); } : null });
   };
   el.querySelectorAll('[data-snd-tambah]').forEach(b => b.onclick = () => formSnd(b.dataset.sndTambah));
+  const bS = el.querySelector('#snd-salin');
+  if (bS) bS.onclick = () => {
+    const sumber = Object.keys(SND_BAKU_PRODI_ID).filter(id => id !== ctx.prodi);
+    formDrawer({ title: 'Salin unsur P dan KK sebagai draf', sub: prodiName(), fields: [{ k: 'dari', label: 'Salin dari prodi', type: 'select', opts: sumber.map(id => ({ v: id, t: `${id} · ${((S.prodi.find(p => p.id === id) || {}).nama) || id}` })), help: 'Bunyi unsur tersalin sebagai bahan awal. Sesudah itu SESUAIKAN dengan bidang prodi ini (ketuk satu baris di kartu Master, atau unduh templat, ubah, lalu unggah). Hanya unsur yang kodenya masih kosong di prodi ini yang terisi.' }], obj: { dari: sumber[0] },
+      onSave: async (o) => {
+        const src = SND_BAKU_PRODI_ID[o.dari]; if (!src) return 'Pilih prodi sumber.';
+        const st = S.settings.sndikti = S.settings.sndikti || {}; st.prodi = st.prodi || {}; const t = st.prodi[ctx.prodi] = st.prodi[ctx.prodi] || {};
+        ['P', 'KK'].forEach(r => { if (!sn0.master[r].length) t[r] = { ...(t[r] || {}), ...src[r] }; });
+        await saveSettings(); await addLog(`Salin draf unsur SN Dikti dari ${o.dari} ke ${ctx.prodi}`); toast('Draf unsur disalin. Sesuaikan bunyinya dengan bidang prodi ini.');
+      } });
+  };
   const bT2 = el.querySelector('#snd-tpl'), bI2 = el.querySelector('#snd-imp'), fI2 = el.querySelector('#snd-file');
   if (bT2) { bT2.onclick = () => templatUnsur(ctx.prodi).catch(e => toast('Templat gagal: ' + e.message)); bI2.onclick = () => { fI2.value = ''; fI2.click(); }; fI2.onchange = async () => { const f = fI2.files[0]; if (!f) return; try { if (await imporUnsur(f, ctx.prodi)) rerender(); } catch (e) { toast('Unggah gagal: ' + e.message); } }; }
   el.querySelectorAll('#master-snd tr.click').forEach(t => t.onclick = () => formSnd(ranahSnd(t.dataset.snd), t.dataset.snd));

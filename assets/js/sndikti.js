@@ -7,7 +7,8 @@
    Prodi tanpa rumusan bawaan (prodi usulan) mengisi sendiri; sampai terisi, formulir CPL memakai P01-P05 dan KK01-KK05 tanpa bunyi. */
 import { byProdi, param } from './rules.js';
 import { SND_BAKU_SIKAP, SND_BAKU_KU, SND_BAKU_PRODI } from './sndikti-data.js';
-import { snDari } from './obe.js';
+/** Kode unsur pada CPL (salinan murni dari obe.js agar modul ini tidak saling mengimpor). */
+const snDari = (c) => String(c.sn || '').split(/[,;\n]+/).map(x => x.trim().toUpperCase().replace(/^CPL-?/, '')).filter(Boolean);
 
 export const SND_RANAH = ['S', 'P', 'KU', 'KK'];
 export const SND_NAMA = { S: 'Sikap', P: 'Pengetahuan', KU: 'Keterampilan Umum', KK: 'Keterampilan Khusus' };
@@ -21,7 +22,7 @@ const noSnd = (k) => +String(k).replace(/\D+/g, '') || 0;
 const urut = (a, b) => noSnd(a.kode) - noSnd(b.kode);
 export const kodeSnd = (r, n) => `${r}${String(n).padStart(2, '0')}`;
 
-export const cfgSnd = (S, pid) => ({ maksUnsur: 2, ranahBebas: ['S'], ...((param(S, pid) || {}).sndikti || {}) });
+export const cfgSnd = (S, pid) => ({ maksUnsur: 2, ranahBebas: ['S', 'KU'], ...((param(S, pid) || {}).sndikti || {}) });
 
 /** Jenjang prodi: D3 bila ditandai D3, selain itu D4 (Sarjana Terapan). */
 export const jenjangSnd = (S, pid) => { const p = (S.prodi || []).find(x => x.id === pid); return p && p.jenjang === 'D3' ? 'D3' : 'D4'; };
@@ -82,7 +83,10 @@ export function cekSnd(S, pid) {
     if (!(q.ranahBebas || []).includes(c.ranah) && ks.length > q.maksUnsur) lebih.push({ c, n: ks.length, kodes: ks });
   });
   const belum = Object.values(peta).filter(x => !x.oleh.length).sort((a, b) => SND_RANAH.indexOf(a.ranah) - SND_RANAH.indexOf(b.ranah) || urut(a, b));
-  return { peta, belum, luar, lebih, cfg: q, master: m, kosongPK: ['P', 'KK'].filter(r => !m[r].length), jumlah: Object.keys(peta).length, terwakili: Object.values(peta).filter(x => x.oleh.length).length };
+  /* draf salinan: bunyi P atau KK prodi ini sama persis dengan bunyi bawaan prodi lain (prodi yang punya rumusan bawaan sendiri dikecualikan) */
+  const salinan = [];
+  if (!SND_BAKU_PRODI[pid]) ['P', 'KK'].forEach(r => m[r].forEach(x => { const dari = Object.keys(SND_BAKU_PRODI).find(id => Object.values(SND_BAKU_PRODI[id][r] || {}).includes(x.teks)); if (dari) salinan.push({ kode: x.kode, dari }); }));
+  return { peta, belum, luar, lebih, cfg: q, master: m, kosongPK: ['P', 'KK'].filter(r => !m[r].length), salinan, jumlah: Object.keys(peta).length, terwakili: Object.values(peta).filter(x => x.oleh.length).length };
 }
 
 /* ====== Pengisian P dan KK lewat Excel: pemeriksaan aturan (murni) ====== */

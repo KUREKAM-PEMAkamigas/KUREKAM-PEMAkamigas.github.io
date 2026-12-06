@@ -5,6 +5,7 @@ import { S } from './app.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
 import { htmlBlok, CATATAN_JUDUL } from './rpsdok.js';
 import { kriteriaPi, iabeeOf } from './rules.js';
+import { teksSndPeta } from './sndikti.js';
 import { teknikDari } from './rubrik.js';
 import { APP } from './config.js';
 import { konteksMk, bloomDari, bobotRingkas, bobotSubPenuh, bobotCpmk, rentang, daftarPustaka, tahunDari, pc, namaBerkas, RANAH_NAMA, cplSingkat, BIRU, ABU, BELUM, isiAtau, kepalaFormulir, statusDok } from './dokbantu.js';
@@ -54,6 +55,7 @@ export function modelAcp(m, r) {
     ['Nama Mata Kuliah', m.nama], ['Kode Mata Kuliah', m.kode], ['Program Studi', k.p.nama], ['Jenjang / Level KKNI', 'Sarjana Terapan (D-IV) / Level 6'],
     ['Institusi', 'Politeknik Energi dan Mineral Akamigas (PEM Akamigas)'], ['Semester', String(m.smt)], ['Bobot SKS', sks],
     ['CPL yang Dibebankan', k.cpl.map(c => `${cplSingkat(c)} (${RANAH_NAMA[c.ranah] || c.ranah})`).join('\n') || '-'],
+    ['Unsur SN Dikti yang Diacu', (() => { const pt = teksSndPeta(S, m.prodi), ks = [...new Set(k.cpl.flatMap(c => String(c.sn || '').split(/[,;\n]+/).map(x => x.trim().toUpperCase()).filter(Boolean)))]; return ks.map(x => pt[x] ? `${x}: ${pt[x]}` : x).join('\n') || '-'; })()],
     ['CPMK yang Dituju', cpmkUrut.map(c => c.kode).join(', ') || '-'], ['Bahan Kajian', bk.join('; ') || '-'],
     ['Dosen Pengembang', peng], ['Tahun Penyusunan', tahun],
   ].map((x, i) => (i === 0 ? x : [{ t: `**${x[0]}**`, shade: ABU }, x[1]])) });

@@ -5,6 +5,7 @@ import { S } from './app.js';
 import { APP } from './config.js';
 import { labelKel } from './kode.js';
 import { param, durasi, fmt, kriteriaPi, iabeeOf, cplSingkat, kaprodiDari } from './rules.js';
+import { teksSndPeta } from './sndikti.js';
 import { detect } from './bloom.js';
 import { teknikDari, rubrikDipakai } from './rubrik.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
@@ -111,7 +112,8 @@ export function modelRps(m, r) {
   /* 4. Capaian pembelajaran */
   const cp = [];
   cp.push([{ t: '**Capaian Pembelajaran (CP)**', rs: 1 }, { t: '**CPL-PRODI yang dibebankan pada MK**', span: 2, shade: ABU }]);
-  if (cplMk.length) cplMk.forEach(c => cp.push([{ skip: true }, { t: `**${cplKode(c)}**` }, { t: c.teks }])); else cp.push([{ skip: true }, { t: '', span: 2 }]);
+  const ptSnd = teksSndPeta(S, m.prodi), snBunyi = (c) => { const ks = String(c.sn || '').split(/[,;\n]+/).map(x => x.trim().toUpperCase()).filter(Boolean); return ks.length && ks.length <= 2 && ks.every(k => ptSnd[k]) ? ks.map(k => `\nUnsur SN Dikti ${k}: ${ptSnd[k]}`).join('') : ''; };
+  if (cplMk.length) cplMk.forEach(c => cp.push([{ skip: true }, { t: `**${cplKode(c)}**` }, { t: c.teks + snBunyi(c) }])); else cp.push([{ skip: true }, { t: '', span: 2 }]);
   cp.push([{ skip: true }, { t: '**Capaian Pembelajaran Mata Kuliah (CPMK)**', span: 2, shade: ABU }]);
   if (cpmk.length) cpmk.forEach(c => cp.push([{ skip: true }, { t: `**${c.kode}**` }, { t: c.teks }])); else cp.push([{ skip: true }, { t: '', span: 2 }]);
   cp.push([{ skip: true }, { t: '**Kemampuan Akhir Tiap Tahapan Belajar (Sub-CPMK)**', span: 2, shade: ABU }]);

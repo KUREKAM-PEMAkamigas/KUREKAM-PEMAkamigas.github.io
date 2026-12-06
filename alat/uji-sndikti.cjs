@@ -32,7 +32,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     const cpl = [{ id: 'c1', prodi: 'TP', kode: 'CPL01', ranah: 'S', teks: 'x', sn: 'S01, S02, S03, S04, S05, S06, S07, S08, S09, S10' }, { id: 'c2', prodi: 'TP', kode: 'CPL02', ranah: 'P', teks: 'x', sn: 'P01, P02, P03' }, { id: 'c3', prodi: 'TP', kode: 'CPL03', ranah: 'KK', teks: 'x', sn: 'KK01, KK09' }, { id: 'c4', prodi: 'TP', kode: 'CPL04', ranah: 'KU', teks: 'x', sn: 'KU01' }];
     const Sx = { prodi: [{ id: 'TP' }], settings: {}, cpl, mk: [], rps: [], sub: [], cpmk: [] }, ck = M.cekSnd(Sx, 'TP');
     o.jumlah = [ck.jumlah, ck.terwakili]; o.belum = ck.belum.map(x => x.kode).join(','); o.lebih = ck.lebih.map(x => x.c.kode); o.luar = ck.luar.map(x => x.c.kode + x.k);
-    o.lebihFn = [M.lebihUnsur(Sx, 'TP', 'S', ['S01', 'S02', 'S03']), M.lebihUnsur(Sx, 'TP', 'P', ['P01', 'P02', 'P03']) && 1, M.lebihUnsur(Sx, 'TP', 'P', ['P01', 'P02'])];
+    o.lebihFn = [M.lebihUnsur(Sx, 'TP', 'S', ['S01', 'S02', 'S03']) || M.lebihUnsur(Sx, 'TP', 'KU', ['KU01', 'KU02', 'KU03', 'KU04']), M.lebihUnsur(Sx, 'TP', 'P', ['P01', 'P02', 'P03']) && 1, M.lebihUnsur(Sx, 'TP', 'P', ['P01', 'P02'])];
     const au = A.auditPeta(Sx, 'TP'), a12 = au.items.find(i => i.aturan === 12), a13 = au.items.find(i => i.aturan === 13);
     o.a12 = a12 && [a12.tingkat, a12.id, /WARN-SND-01/.test(a12.judul), /KU02/.test(a12.apa)]; o.a13 = a13 && [a13.tingkat, /CPL02/.test(a13.apa), /KK09/.test(a13.apa), a13.tuju.cpl.length];
     /* prodi tanpa master P/KK: tidak ada peringatan untuk P dan KK */
@@ -48,6 +48,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     const x3 = M.periksaUnsurBaris([bar(2, 'S', 'S01', 'abc'), bar(3, 'KU', '', 'abc')], 'D4', {}); o.px3 = [x3.ok.length, x3.galat.length, x3.catatan.length];
     o.px4 = [M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum bidang pengolahan migas dasar.')], 'D4', {}).peringatan.filter(x => x.no).length, M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum dan secara mendalam bidang migas.')], 'D3', {}).peringatan.filter(x => x.no).length];
     const Sk = { prodi: [{ id: 'TP' }, { id: 'EB' }], settings: {}, cpl: [], mk: [], rps: [], sub: [], cpmk: [] };
+    const Ssl = { ...Sk, settings: { sndikti: { prodi: { EB: { P: { P01: M.masterSnd(Sk, 'TP').P[0].teks, P02: 'Menguasai konsep teoretis secara umum dan mendalam energi baru.' } } } } } }; o.salinan = [M.cekSnd(Ssl, 'EB').salinan.map(x => x.kode + x.dari).join(','), M.cekSnd(Ssl, 'TP').salinan.length, !!A.auditPeta(Ssl, 'EB').items.find(i => i.aturan === 15)];
     o.kosongPK = [M.cekSnd(Sk, 'EB').kosongPK.join(','), M.cekSnd(Sk, 'TP').kosongPK.length, (A.auditPeta(Sk, 'EB').items.find(i => i.aturan === 14) || {}).tingkat, !!A.auditPeta(Sk, 'TP').items.find(i => i.aturan === 14)];
     return o;
   });
@@ -66,7 +67,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(R.belum.includes('KU02') && !R.belum.includes('S10') && !R.belum.includes('P01'), 'unsur belum terwakili', R.belum);
   lapor(JSON.stringify(R.lebih) === '["CPL02"]', 'lebih dari 2 unsur: P ditandai, Sikap bebas', R.lebih);
   lapor(JSON.stringify(R.luar) === '["CPL03KK09"]', 'kode di luar master', R.luar);
-  lapor(R.lebihFn[0] === null && R.lebihFn[1] === 1 && R.lebihFn[2] === null, 'lebihUnsur: Sikap bebas, P lebih dari 2', R.lebihFn);
+  lapor(R.lebihFn[0] === null && R.lebihFn[1] === 1 && R.lebihFn[2] === null, 'lebihUnsur: Sikap dan KU bebas, P lebih dari 2', R.lebihFn);
   lapor(R.a12 && R.a12[0] === 'kuning' && R.a12[1] === 'a12' && R.a12[2] && R.a12[3], 'aturan 12 WARN-SND-01 kuning', R.a12);
   lapor(R.a13 && R.a13[0] === 'kuning' && R.a13[1] && R.a13[2] && R.a13[3] === 2, 'aturan 13 kuning', R.a13);
   lapor(!/P|KK|KU/.test(R.of.replace('KU', '')) || R.of === 'KU' || R.of === 'S,KU' || R.of === 'KU,S', 'prodi tanpa master: tidak ada peringatan P dan KK', R.of);
@@ -75,6 +76,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(JSON.stringify(R.px3) === '[0,0,2]', 'baris S dan KU dilewati dengan catatan', R.px3);
   lapor(JSON.stringify(R.px4) === '[1,1]', 'peringatan kedalaman: D4 tanpa mendalam, D3 dengan mendalam', R.px4);
   lapor(R.kosongPK[0] === 'P,KK' && R.kosongPK[1] === 0 && R.kosongPK[2] === 'kuning' && R.kosongPK[3] === false, 'WARN-SND-02: prodi tanpa P dan KK kuning, prodi berunsur tidak', R.kosongPK);
+  lapor(R.salinan[0] === 'P01TP' && R.salinan[1] === 0 && R.salinan[2], 'WARN-SND-03: bunyi sama persis dengan prodi lain terdeteksi; prodi berunsur sendiri dikecualikan', R.salinan);
   lapor(R.a12 && R.a13, 'aturan 12 dan 13 bernomor di atas 7 sehingga tidak masuk gerbang');
 
   console.log('Antarmuka');
@@ -117,10 +119,17 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   await pg.click('#master-snd tr[data-snd=KK01]'); await pg.waitForTimeout(400);
   lapor(await pg.evaluate(() => !document.querySelector('#fd-del')), 'unsur bawaan tidak bisa dihapus');
   await pg.evaluate(() => document.querySelector('[data-close]').click()); await pg.waitForTimeout(300);
+  const ob = await pg.evaluate(async () => { const O = await import('/assets/js/obe.js'), A = await import('/assets/js/app.js'); const t = O.tabelObe(A.S, 'TP').find(x => x.no === '2'); const b = t.baris.find(r => /^(S|P|KU|KK)\d+$/.test(r[1])); return { kolom: t.kolom.length, bunyi: b ? b[4] : null, kode: b ? b[1] : null }; });
+  lapor(ob.kolom === 5 && ob.bunyi && ob.bunyi.length > 20, 'Tabel OBE lembar 2 memuat kolom bunyi unsur (kolom 5, urutan 1-4 tetap)', ob);
   /* prodi baru: templat dan unggah */
   await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); if (!A.S.prodi.find(p => p.id === 'EB')) A.S.prodi.push({ id: 'EB', nama: 'D4 Teknologi Rekayasa Energi Baru Terbarukan', jenjang: 'D4', usulan: true }); A.ctx.role = 'prodi'; A.ctx.prodi = 'EB'; A.rerender(); }); await pg.waitForTimeout(800);
   let bn = await pg.evaluate(() => { const c = document.querySelector('#master-snd'); return { banner: /belum dirumuskan/.test(c.textContent), buka: document.querySelector('#snd-panduan').open, tpl: !!document.querySelector('#snd-tpl'), imp: !!document.querySelector('#snd-imp'), baris: c.querySelectorAll('tr[data-snd]').length }; });
   lapor(bn.banner && bn.buka && bn.tpl && bn.imp && bn.baris === 19, 'prodi baru: banner belum dirumuskan, panduan terbuka, tombol templat dan unggah, S 10 + KU 9', bn);
+  lapor(await pg.evaluate(() => !!document.querySelector('#snd-salin')), 'tombol salin sebagai draf ada untuk prodi tanpa unsur');
+  await pg.click('#snd-salin'); await pg.waitForTimeout(400); await pg.selectOption('[name=dari]', 'TI'); await pg.click('#fd-save'); await pg.waitForTimeout(900);
+  const sl = await pg.evaluate(async () => { const M = await import('/assets/js/sndikti.js'), A = await import('/assets/js/app.js'), au = await import('/assets/js/auditcpl.js'), m = M.masterSnd(A.S, 'EB'); return { P: m.P.length, KK: m.KK.length, banner: /belum dirumuskan/.test(document.querySelector('#master-snd').textContent), a14: !!au.auditPeta(A.S, 'EB').items.find(i => i.aturan === 14), a15: !!au.auditPeta(A.S, 'EB').items.find(i => i.aturan === 15) }; });
+  lapor(sl.P === 5 && sl.KK === 5 && !sl.banner && !sl.a14 && sl.a15, 'setelah salin: P5 KK5 terisi, WARN-SND-02 hilang, WARN-SND-03 menyala', sl);
+  await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); delete A.S.settings.sndikti.prodi.EB; A.rerender(); }); await pg.waitForTimeout(600);
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#snd-tpl')]); const jalur = '/tmp/sn2/tpl_EB.xlsx'; await dl.saveAs(jalur);
   lapor(dl.suggestedFilename() === 'Template_Unsur_SNDikti_EB.xlsx', 'templat terunduh', dl.suggestedFilename());
   const isi = require('child_process').execFileSync('python3', ['-c', "import openpyxl,sys;w=openpyxl.load_workbook(sys.argv[1]);print(w.sheetnames);u=w['UNSUR'];print(u.max_row,[c.value for c in u[1]],[c.value for c in u[2]]);print(w['PETUNJUK'].max_row,w['DAFTAR'].max_row)", jalur]).toString();

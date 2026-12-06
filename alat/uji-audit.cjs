@@ -67,7 +67,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   });
   console.log('Audit pemetaan CPL');
   lapor(R.murni && R.jumlah100, 'Audit murni: bobot CPL (Hamilton) tidak berubah dan berjumlah 100', R);
-  lapor(R.a1.length === 2 && /terlalu banyak mata kuliah\. Dipetakan ke 8 MK/.test(R.a1[0]), 'Aturan 1: CPL Sikap dan CPL komunikasi yang tersebar di 8 MK diberi peringatan', R.a1);
+  lapor(R.a1.length === 2 && /terlalu banyak mata kuliah \(WARN-CPL-01\)\. Dipetakan ke 8 MK/.test(R.a1[0]), 'Aturan 1: CPL Sikap dan CPL komunikasi yang tersebar di 8 MK diberi peringatan', R.a1);
   lapor(R.kom, 'CPL komunikasi dikenali (KU dengan kata komunikasi); Sikap tidak', R.kom);
   lapor(R.a2.length >= 1 && /minimal 45%/.test(R.a2[0]), 'Aturan 2: proporsi CPL keahlian utama kecil diberi peringatan', R.a2);
   lapor(R.a3.includes('C3') && R.a3.includes('C4') && R.a3.includes('C2') && !R.a3.includes('C6'), 'Aturan 3: KU dan KK tanpa MK berlevel M diberi peringatan; Pengetahuan tidak', R.a3);

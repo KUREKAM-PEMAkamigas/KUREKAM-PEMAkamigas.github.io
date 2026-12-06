@@ -8,6 +8,7 @@ import { BUTIR_IABEE } from './config.js';
 import { detect } from './bloom.js';
 import { unduh, loadXLSX } from './views/ui.js';
 import { tebakRanah } from './obeimpor.js';
+import { teksSndPeta, lebihUnsur } from './sndikti.js';
 import { pratinjauImpor, bedaRingkas, rencanaHapus, awalCadangan, saringLengkapi } from './impor.js';
 
 const RANAH = { S: 'Sikap', P: 'Pengetahuan', KU: 'Keterampilan umum', KK: 'Keterampilan khusus' };
@@ -68,6 +69,7 @@ export async function imporCpl(file, pid) {
     const ib = (c.ib >= 0 ? pecah(row[c.ib]) : []).map(t => t.toLowerCase().replace(/[()]/g, '')); const ibSalah = ib.find(k => !kodeIb.has(k));
     if (ibSalah) { lewat.push(`baris ${no}: butir IABEE "${ibSalah}" bukan a sampai k`); continue; }
     const sn = (c.sn >= 0 ? pecah(row[c.sn]) : []).map(t => t.toUpperCase().replace(/^CPL-?\d*-?/, '').replace(/^([A-Z]+)(\d)$/, '$10$2')).filter(k => new RegExp(`^${ranah}\\d{2}$`).test(k));
+    { const pt = teksSndPeta(S, pid), tak = sn.filter(k => !pt[k]); if (tak.length && Object.keys(pt).some(k => k.startsWith(ranah))) catatan.push(`baris ${no}: unsur ${tak.join(', ')} tidak ada di master unsur SN Dikti prodi; tetap disimpan, lengkapi atau ubah di kartu Master`); const lb = lebihUnsur(S, pid, ranah, sn); if (lb) catatan.push(`baris ${no}: ${lb.n} unsur dikaitkan, anjuran paling banyak ${lb.maks} yang paling relevan`); }
     const b = detect(teks, HINT[ranah]); if (!b) { bloomTanpa++; catatan.push(`baris ${no}: tidak diawali kata kerja operasional Bloom`); } else if (b.kabur) catatan.push(`baris ${no}: kata kerja "${b.verb}" kurang terukur`);
     const sama0 = (x) => nz(x.teks).replace(/\s+/g, ' ').toLowerCase() === teks.toLowerCase();
     let ada = kd ? cpl.find(x => String(x.kode).toUpperCase() === kd.toUpperCase()) : null;

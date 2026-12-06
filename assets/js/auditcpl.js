@@ -80,7 +80,7 @@ export function auditPeta(S, pid) {
     const mkc = mk.filter(m => (m.cpl || []).includes(x.c.id)), tahu = mkc.map(m => ({ m, ok: diukurRps(S, m, x.c.id) })).filter(t => t.ok !== null);
     const catatan = tahu.length ? ` Dari ${mkc.length} MK, ${tahu.filter(t => t.ok).length} sudah punya penilaian yang mengukurnya di RPS dan ${tahu.filter(t => !t.ok).length} belum.` : '';
     const id = `a1-${x.c.id}`;
-    add(id, 1, 'merah', `${kd(x.c)} dipakai di terlalu banyak mata kuliah`,
+    add(id, 1, 'merah', `${kd(x.c)} dipakai di terlalu banyak mata kuliah (WARN-CPL-01)`,
       `Dipetakan ke ${x.mk} MK dengan bobot ${fmt(x.bobot, 2)}% (batas prodi: ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%).${catatan}`,
       'CPL yang tersebar di banyak MK sulit dibuktikan ketercapaiannya, karena tiap MK hanya menyumbang sedikit. Asesor biasanya meminta penilaian yang benar-benar mengukur CPL itu.',
       'Pilih MK yang memang menilai CPL ini secara langsung, lalu lepas pemetaan di MK lain (menu Mata Kuliah dan SKS, kolom CPL).',
@@ -95,7 +95,7 @@ export function auditPeta(S, pid) {
   const inti = A.filter(x => intiRanah.includes(x.c.ranah));
   if (inti.length) {
     const jml = inti.reduce((a, x) => a + x.bobot, 0), ids = inti.map(x => x.c.id);
-    if (jml < Q.intiMinTotal) add('a2-total', 2, 'merah', 'Bobot CPL keahlian utama masih kecil',
+    if (jml < Q.intiMinTotal) add('a2-total', 2, 'merah', 'Bobot CPL keahlian utama masih kecil (WARN-CPL-02)',
       `Total bobot CPL keahlian khusus baru ${fmt(jml, 2)}%; batas prodi minimal ${Q.intiMinTotal}%.`,
       'Lulusan vokasi seharusnya terutama dinilai dari keahlian utamanya. Bobot kecil berarti kurikulum didominasi CPL lain.',
       'Naikkan level pemetaan (I ke R, atau R ke M) pada MK inti keahlian, atau kunci bobot CPL keahlian di kolom Kunci bobot.',
@@ -125,7 +125,7 @@ export function auditPeta(S, pid) {
   const batas = +Q.praktikRSmt || 3, p4 = pasanganPraktikI(S, pid);
   if (p4.length) {
     const nm = new Set(p4.map(t => t.m.id));
-    add('a4', 4, 'merah', `Praktikum semester ${batas} ke atas masih berlevel Pengenalan (I)`,
+    add('a4', 4, 'merah', `Praktikum semester ${batas} ke atas masih berlevel Pengenalan (I) (WARN-MK-01)`,
       `${nm.size} MK praktikum pada ${p4.length} pemetaan CPL masih berlevel I; harus minimal Penguatan (R).`,
       'Praktikum adalah tempat latihan langsung. Pada semester lanjut levelnya seharusnya sudah Penguatan (R) atau lebih.',
       'Tekan "Terapkan Level Praktikum R" (ada pratinjaunya), atau ubah level satu per satu pada daftar MK di bawah.',
@@ -205,6 +205,9 @@ export function auditPeta(S, pid) {
   if (sn.kosongPK.length) add('a14', 14, 'kuning', 'Unsur Pengetahuan dan Keterampilan Khusus prodi belum dirumuskan (WARN-SND-02)', `Prodi ini belum punya rumusan unsur ${sn.kosongPK.map(r => SND_NAMA[r]).join(' dan ')}. CPL hanya dapat mengacu kode tanpa bunyi, sehingga keselarasan dengan SN Dikti belum dapat diperiksa.`,
     'Unsur Pengetahuan dan Keterampilan Khusus adalah penjabaran kedalaman jenjang untuk bidang prodi. Tanpa rumusannya, kode yang dipilih CPL tidak punya makna yang bisa diaudit.',
     'Buka menu CPL, kartu Master unsur SN Dikti: unduh Templat unsur P dan KK, isi bunyinya sesuai aturan awalan, lalu unggah. Bisa juga memakai tombol Tambah unsur.', { sidik: sn.kosongPK.join(','), tuju: {}, tautan: hashCpl });
+  if (sn.salinan.length) add('a15', 15, 'kuning', 'Bunyi unsur SN Dikti masih sama persis dengan prodi lain (WARN-SND-03)', `${sn.salinan.length} unsur masih draf salinan: ${daftar(sn.salinan, x => `${x.kode} (dari ${x.dari})`)}.`,
+    'Unsur Pengetahuan dan Keterampilan Khusus harus menggambarkan bidang prodi ini. Bunyi yang sama persis dengan prodi lain berarti belum disesuaikan.',
+    'Ketuk tiap unsur di kartu Master unsur SN Dikti (menu CPL) lalu ubah bunyinya sesuai bidang prodi, atau unduh templat, sesuaikan, dan unggah.', { sidik: sn.salinan.map(x => x.kode).join(','), tuju: {}, tautan: hashCpl });
   if (sn.belum.length) {
     const kel = {}; sn.belum.forEach(x => { (kel[x.ranah] = kel[x.ranah] || []).push(x.kode); });
     const rinci = Object.keys(kel).map(r => `${SND_NAMA[r]}: ${kel[r].join(', ')}`).join('; ');

@@ -795,3 +795,20 @@ details.dtl { border-top: 1px solid rgba(24,35,58,.08); padding: 8px 0; } detail
 
 .ribbon.ok { background: linear-gradient(90deg, rgba(16, 185, 129, .12), rgba(16, 185, 129, .03)); border-color: rgba(16, 185, 129, .45); color: #0b5a40; }
 .bk-preset .btn { white-space: nowrap; }
+/* Pandu Tinjau: bilah tetap di atas, garis warna pada baris yang perlu diubah, keterangan angka dan calon MK */
+.aud-pandu { position: sticky; top: 8px; z-index: 6; display: grid; gap: 3px; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; border: 1px solid var(--line, #e5e7eb); border-left-width: 6px; background: var(--card, #fff); box-shadow: 0 8px 22px rgba(0, 0, 0, .14); }
+.aud-pandu.aud-merah { border-left-color: #f0616d; }
+.aud-pandu.aud-kuning { border-left-color: #f5a524; }
+.aud-pandu.aud-ok { border-left-color: #10b981; }
+.aud-ph { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.aud-ph .btn { margin-left: auto; }
+.aud-pandu summary { cursor: pointer; color: var(--muted, #64748b); }
+.aud-sasaran { color: #0b4a6f; }
+#view tr.aud-baris > td:first-child { box-shadow: inset 6px 0 0 var(--aud-w, #f5a524); }
+#view tr.aud-b-merah { --aud-w: #f0616d; }
+#view tr.aud-b-kuning { --aud-w: #f5a524; }
+#view tr.aud-baris > td { background: color-mix(in srgb, var(--aud-w, #f5a524) 9%, transparent); }
+.aud-target, .aud-calon { margin-top: 4px; padding: 4px 8px; border-radius: 8px; font-size: 12px; white-space: normal; line-height: 1.4; }
+.aud-t-merah { background: rgba(240, 97, 109, .13); color: #b42335; }
+.aud-t-kuning { background: rgba(245, 165, 36, .16); color: #92400e; }
+.aud-calon .btn { margin-left: 6px; padding: 2px 8px; font-size: 12px; }

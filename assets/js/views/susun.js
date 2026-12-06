@@ -9,7 +9,8 @@ import { chart, AX, PAL } from '../charts.js';
 import { detect, smtMinCpl, alasanOk } from '../bloom.js';
 import { badge } from '../bloom.js';
 import { idCplBaru, ditetapkanProdi, kodeBerikut, tebakBok, kedalamanBk, bokStandarProdi, rencanaSelaras, kelengkapanCpl, iabeeAnjuran, RANAH_CPL, cplTerlaluTinggi, iabeeOf, piOfCpl, byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, durasi, kelasOf } from '../rules.js';
-import { cplKomunikasi } from '../auditcpl.js';
+import { cplKomunikasi, dukunganBkCpl, volumeBk } from '../auditcpl.js';
+import { bobotAntarCpl } from '../bobotcpl.js';
 import { cfgJam, bebanDari, bebanMk, ringkasBok, jamOf, levelBawaan, sksDariJam, PRESET_JAM } from '../jambk.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
@@ -126,6 +127,8 @@ export function bkView(el) {
   const bkTanpa = bk.filter(b => !bok.some(x => x.id === b.bok));
   const bkTanpaKed = bk.filter(b => !b.kedalaman);
   const sksBk = (b) => mk.filter(m => (m.bk || []).includes(b.id)).reduce((a, m) => a + sksOf(m) / Math.max(1, (m.bk || []).length), 0);
+  const chipMk = (b) => { const p = mk.filter(m => (m.bk || []).includes(b.id)).sort((a, c) => a.smt - c.smt); if (!p.length) return '<span class="st bad" title="Bahan baku belum menjadi SKS">belum dimuat MK</span>'; return p.slice(0, 6).map(m => `<a class="tag mkchip" style="--c:#6366f1" href="#mk?smt=${m.smt}&q=${encodeURIComponent(m.kode)}" title="${esc(m.nama)} · semester ${m.smt} · ${sksOf(m)} SKS">${esc(m.kode)}</a>`).join(' ') + (p.length > 6 ? ` <span class="muted">+${p.length - 6}</span>` : ''); };
+  const tandaBk = (b) => { const t = []; if (!mk.some(m => (m.bk || []).includes(b.id))) t.push('<span class="st bad">belum dimuat MK</span>'); if (!(b.cpl || []).length) t.push('<span class="st bad">belum membentuk CPL</span>'); if (!jamOf(b)) t.push('<span class="st near">jam belum diisi</span>'); return t.length ? `<div style="margin-top:3px">${t.join(' ')}</div>` : ''; };
   const cj = cfgJam(S, ctx.prodi), bkTanpaJam = bk.filter(b => !jamOf(b)), rb = ringkasBok(S, ctx.prodi), fj = (v) => fmt(v, v % 1 ? 1 : 0);
   el.innerHTML = `
   ${ed && bkTanpaJam.length ? `<div class="ribbon info" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>${bkTanpaJam.length} bahan kajian belum diberi jam belajar.</b> Jam belajar dasar (jam per semester) menjadi dasar rekomendasi SKS mata kuliah: ${cj.jamSks} jam = 1 SKS. Ketuk bahan kajian di tabel untuk mengisinya, atau isi ${cj.jamBawaan} jam dulu sebagai nilai sementara lalu sesuaikan satu per satu.</span><button class="btn pri sm" id="jam-fix">${icon('spark')} Isi ${cj.jamBawaan} jam sementara</button></div>` : ''}
@@ -142,25 +145,54 @@ export function bkView(el) {
     ${rb.baris.map(r => `<tr><td><b>${esc(r.bok.kode)}</b> ${esc(short(r.bok.nama, 44))}</td><td class="num">${r.n}${r.tanpaJam ? ` <span class="st near" title="${r.tanpaJam} bahan kajian belum diberi jam">${r.tanpaJam} belum berjam</span>` : ''}</td><td class="num">${fj(r.jam)}</td><td class="num">${fmt(r.sks, 2)}</td><td>${bar(r.persen, '#8b5cf6')} <span class="small">${fmt(r.persen, 1)}%</span></td></tr>`).join('')}
     <tr class="sum"><td>Jumlah</td><td class="num">${bk.length}</td><td class="num"><b>${fj(rb.jam)}</b></td><td class="num"><b>${fmt(rb.sks, 2)}</b></td><td></td></tr></tbody></table></div></div>` : ''}
   <div class="card" style="margin-top:18px">${head('Bahan kajian', 'Bagian BoK yang dipilih prodi beserta kedalaman dan jam belajarnya', 'layers', '#8b5cf6', ed ? `<button class="btn sm" id="bk-tpl">${icon('download')} Templat / Ekspor bahan kajian</button> <button class="btn sm" id="bk-imp">${icon('upload')} Impor Excel</button><input type="file" id="bk-file" accept=".xlsx,.xls" hidden> <button class="btn pri sm" id="add-bk">${icon('plus')} Bahan kajian</button>` : ro())}
-    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Bahan kajian</th><th>BoK</th><th>Kedalaman</th><th>CPL</th><th class="num">Jam</th><th class="num">≈ SKS</th><th class="num">MK</th><th class="num">SKS di MK</th></tr></thead><tbody>
-    ${bk.map(b => `<tr class="${ed ? 'click' : ''}" data-id="${b.id}"><td><b>${b.kode}</b></td><td>${esc(b.nama)}</td><td class="small">${(bok.find(x => x.id === b.bok) || {}).kode || '–'}</td><td>${badge(b.kedalaman)}</td><td class="small">${(b.cpl || []).map(id => (S.cpl.find(c => c.id === id) || {}).kode).join(', ') || '<span class="st bad">–</span>'}</td><td class="num">${jamOf(b) ? fj(jamOf(b)) : '<span class="st near">isi</span>'}</td><td class="num">${jamOf(b) ? fmt(sksDariJam(jamOf(b), cj.jamSks), 2) : '–'}</td><td class="num">${mk.filter(m => (m.bk || []).includes(b.id)).length}</td><td class="num">${fmt(sksBk(b), 1)}</td></tr>`).join('')}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Bahan kajian</th><th>BoK</th><th>Kedalaman</th><th>CPL</th><th class="num">Jam</th><th class="num">≈ SKS</th><th>Mata kuliah pembawa</th><th class="num">SKS di MK</th></tr></thead><tbody>
+    ${bk.map(b => `<tr class="${ed ? 'click' : ''}" data-id="${b.id}"><td><b>${b.kode}</b></td><td>${esc(b.nama)}${tandaBk(b)}</td><td class="small">${(bok.find(x => x.id === b.bok) || {}).kode || '–'}</td><td>${badge(b.kedalaman)}</td><td class="small">${(b.cpl || []).map(id => (S.cpl.find(c => c.id === id) || {}).kode).join(', ') || '<span class="st bad">–</span>'}</td><td class="num">${jamOf(b) ? fj(jamOf(b)) : '<span class="st near">isi</span>'}</td><td class="num">${jamOf(b) ? fmt(sksDariJam(jamOf(b), cj.jamSks), 2) : '–'}</td><td class="small">${chipMk(b)}</td><td class="num">${fmt(sksBk(b), 1)}</td></tr>`).join('')}
     </tbody></table></div></div>`;
   chart(el.querySelector('#c-tree'), { tooltip: { formatter: (q) => `${q.name}: ${fmt(q.value, 1)} SKS` }, series: [{ type: 'treemap', roam: false, nodeClick: false, breadcrumb: { show: false }, width: '100%', height: '100%', label: { fontSize: 11 }, upperLabel: { show: true, height: 22, fontWeight: 700, color: '#fff' }, itemStyle: { borderColor: '#fff', borderWidth: 2, gapWidth: 2, borderRadius: 8 },
     data: bok.map((b, i) => ({ name: b.nama, itemStyle: { color: PAL[i % PAL.length] }, children: bk.filter(x => x.bok === b.id).map(x => ({ name: x.nama, value: Math.max(0.5, sksBk(x)) })) })).filter(x => x.children.length) }] });
   const lvOpts = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'P1', 'P2', 'P3', 'P4', 'P5', 'A1', 'A2', 'A3', 'A4', 'A5'].map(v => ({ v, t: v }));
-  const bkForm = (x = { cpl: [], jam: cj.jamBawaan }) => formDrawer({ title: x.id ? 'Ubah bahan kajian ' + x.kode : 'Bahan kajian baru', sub: prodiName(), obj: x,
+  const mkBisa = mk.filter(m => akadMkF(m) && (!m.kunci || ['admin', 'developer'].includes(ctx.role)));
+  const bkForm = (x = { cpl: [], jam: cj.jamBawaan }) => formDrawer({ title: x.id ? 'Ubah bahan kajian ' + x.kode : 'Bahan kajian baru', sub: prodiName(), wide: true, obj: { ...x, mkIds: x.id ? mk.filter(m => (m.bk || []).includes(x.id)).map(m => m.id) : [] },
     fields: [{ k: 'kode', label: 'Kode', type: 'kode', ph: x.kode || kodeBerikut(S, 'bk', ctx.prodi) }, { k: 'nama', label: 'Nama bahan kajian' }, { k: 'bok', label: 'Bagian dari BoK', type: 'select', opts: bok.map(b => ({ v: b.id, t: `${b.kode} · ${b.nama}` })) },
       { k: 'kedalaman', label: 'Kedalaman (level Bloom)', type: 'select', opts: lvOpts },
       { k: 'jam', label: 'Jam belajar dasar (jam per semester)', type: 'number', step: '0.5', help: `Taksiran waktu belajar mahasiswa untuk menguasai bahan kajian ini. ${cj.jamSks} jam = 1 SKS. Dikali faktor level I, R, atau M saat bahan kajian dimuat di sebuah mata kuliah, lalu menjadi dasar rekomendasi SKS.` },
       { k: 'jamPreset', label: '', type: 'html', html: `<div class="bk-preset" style="display:flex;flex-wrap:wrap;gap:6px">${PRESET_JAM.map(j => `<button type="button" class="btn sm" data-jam="${j}">${fj(j)} jam (${fmt(sksDariJam(j, cj.jamSks), 2)} SKS)</button>`).join('')}</div>` },
-      { k: 'cpl', label: 'CPL yang dibentuk', type: 'multi', opts: opts(cpl, c => c.teks), help: 'Sedikitnya satu CPL. Bahan kajian adalah bahan baku, CPL adalah wadah ukurnya.' }],
+      { k: 'cpl', label: 'CPL yang dibentuk', type: 'multi', opts: opts(cpl, c => c.teks), help: 'Sedikitnya satu CPL. Bahan kajian adalah bahan baku, CPL adalah wadah ukurnya.' },
+      { k: 'mkIds', label: 'Mata kuliah pembawa (yang mengajarkan bahan kajian ini)', type: 'multi', opts: mkBisa.map(m => ({ v: m.id, t: `S${m.smt} · ${m.kode} ${short(m.nama, 30)} (${sksOf(m)} SKS)`, title: m.nama })), help: 'Centang MK yang memuat bahan kajian ini. Dari sinilah bahan kajian menjadi SKS dan pekan. Perubahan ikut tersimpan pada MK yang bersangkutan.' },
+      { k: 'bkEval', label: 'Evaluasi bahan kajian ini (berubah langsung saat Bapak/Ibu mengisi)', type: 'html', html: '<div id="bkeval"></div>' }],
     onOpen: (dr) => {
+      const kotE = dr.querySelector('#bkeval'), pid = ctx.prodi, A0 = bobotAntarCpl(S, pid), dk0 = dukunganBkCpl(S, pid), selB = +((param(S, pid).auditCpl || {}).bkSelisih) || 10;
+      const evaluasi = () => {
+        const idBk = x.id || '__baru__', pilCpl = Array.from(dr.querySelectorAll('[data-multi=cpl] input:checked')).map(i => i.value), pilMk = new Set(Array.from(dr.querySelectorAll('[data-multi=mkIds] input:checked')).map(i => i.value));
+        const jam = +dr.querySelector('[name=jam]').value || 0, bokId = dr.querySelector('[name=bok]').value, tawar = new Set(mkBisa.map(m => m.id));
+        const b2 = { ...x, id: idBk, prodi: pid, bok: bokId, cpl: pilCpl, jam: jam || undefined };
+        const S2 = { ...S, bk: S.bk.filter(q => q.id !== idBk).concat([b2]), mk: S.mk.map(m => { if (m.prodi !== pid || !tawar.has(m.id)) return m; const ada = (m.bk || []).filter(i => i !== idBk); return pilMk.has(m.id) ? { ...m, bk: [...ada, idBk] } : { ...m, bk: ada }; }) };
+        const pem = S2.mk.filter(m => m.prodi === pid && (m.bk || []).includes(idBk)), vol = (volumeBk(S2, pid).find(v => v.b.id === idBk) || {}).sks || 0, dk2 = dukunganBkCpl(S2, pid);
+        const baris = [], tambah = (t, k, teks) => baris.push(`<div class="aud-kartu aud-${t}" style="margin-top:6px"><div class="aud-h"><span class="st ${k}">${t === 'merah' ? 'Perbaiki' : 'Cermati'}</span></div><div class="small">${teks}</div></div>`);
+        if (!pilMk.size && !pem.length) tambah('merah', 'bad', '<b>Belum dimuat mata kuliah mana pun.</b> Bahan kajian adalah bahan baku SKS; tanpa MK pembawa ia belum menjadi SKS dan pekan. Centang MK yang mengajarkannya pada kolom "Mata kuliah pembawa" di atas.');
+        if (!pilCpl.length) tambah('merah', 'bad', '<b>Belum membentuk CPL.</b> Pilih CPL yang dibentuk bahan kajian ini pada kolom "CPL yang dibentuk" di atas.');
+        if (!(jam > 0)) tambah('kuning', 'near', '<b>Jam belajar belum diisi.</b> Tanpa jam, rekomendasi SKS mata kuliah pembawa belum bisa dihitung. Pilih salah satu tombol jam di atas.');
+        pem.forEach(m => {
+          const hilang = pilCpl.filter(id => !(m.cpl || []).includes(id)).map(id => (S.cpl.find(c => c.id === id) || {}).kode || id);
+          if (hilang.length) tambah('kuning', 'near', `<b>${esc(m.kode)} ${esc(short(m.nama, 36))}</b> memuat bahan kajian ini tetapi belum dibebani ${esc(hilang.join(', '))}. Buka menu Mata Kuliah dan SKS lalu centang CPL itu pada MK tersebut, atau lepas MK ini dari daftar pembawa.`);
+          const bd = bebanMk(S2, m), c2 = cfgJam(S2, pid);
+          if (bd.lengkap && Math.abs(sksOf(m) - bd.sks) >= c2.selisih) tambah('kuning', 'near', `<b>${esc(m.kode)} ${esc(short(m.nama, 36))}</b>: SKS MK (${sksOf(m)} SKS) tidak sebanding dengan beban jam bahan kajiannya (${fmt(Math.round(bd.total * 100) / 100, bd.total % 1 ? 1 : 0)} jam ≈ ${bd.sks} SKS). Pertimbangkan menyesuaikan jam bahan kajian atau SKS MK.`);
+        });
+        pilCpl.forEach(id => {
+          const A = A0.find(q => q.c.id === id), c = S.cpl.find(q => q.id === id); if (!A || !c) return; const sebelum = (dk0[id] || {}).porsi || 0, sesudah = (dk2[id] || {}).porsi || 0, sel = A.bobot - sesudah;
+          if (A.mk > 0 && Math.abs(sel) > selB) tambah('merah', 'bad', `<b>${esc(c.kode)}</b>: bobot CPL ${fmt(A.bobot, 2)}% tetapi dukungan bahan kajian ${fmt(sesudah, 1)}% (sekarang ${fmt(sebelum, 1)}%), selisih ${fmt(Math.abs(sel), 1)} poin melebihi batas ${selB}. ${sel > 0 ? 'Dukungan kurang: tambah MK pembawa, tambah jam bahan kajian ini, atau tambah bahan kajian lain untuk CPL ini.' : 'Dukungan berlebih: kurangi jam atau MK pembawa, atau naikkan level pemetaan CPL ini pada MK-nya.'}`);
+        });
+        kotE.innerHTML = `<div class="small"><b>Ringkasan:</b> dimuat ${pem.length} MK, volume ${fmt(vol, 1)} SKS${jam > 0 ? `, jam dasar ${fj(jam)} (≈ ${fmt(sksDariJam(jam, cj.jamSks), 2)} SKS)` : ''}.${pilCpl.length ? ` Dukungan per CPL: ${pilCpl.map(id => `${esc((S.cpl.find(c => c.id === id) || {}).kode || id)} ${fmt((dk2[id] || {}).porsi || 0, 1)}%`).join(', ')}.` : ''}</div>${baris.join('') || '<div class="ribbon ok" style="margin-top:6px">Semua pemeriksaan lolos: bahan kajian ini sudah dimuat MK, membentuk CPL, dan sebanding dengan SKS serta bobot CPL.</div>'}`;
+      };
+      dr.addEventListener('change', evaluasi); dr.addEventListener('input', evaluasi); setTimeout(evaluasi, 0);
       const inp = dr.querySelector('[name=jam]'), hint = dr.querySelector('[data-help=jam]'), dasar = hint ? hint.innerHTML : '';
       const ekv = () => { const v = +inp.value; if (hint) hint.innerHTML = dasar + (v > 0 ? `<br><b>${fj(v)} jam ≈ ${fmt(sksDariJam(v, cj.jamSks), 2)} SKS.</b>` : ''); };
       dr.querySelectorAll('[data-jam]').forEach(b => b.onclick = () => { inp.value = b.dataset.jam; inp.dispatchEvent(new Event('input', { bubbles: true })); ekv(); });
       inp.addEventListener('input', ekv); ekv();
     },
-    onSave: async (o) => { if (!o.nama) return 'Nama bahan kajian wajib diisi.'; if (!o.bok) return 'Pilih BoK induk.'; if (!(o.cpl || []).length) return 'Pilih sedikitnya satu CPL yang dibentuk bahan kajian ini.'; if (o.jam != null && !(o.jam > 0 && o.jam <= 400)) return 'Jam belajar harus angka lebih dari 0 dan paling banyak 400 jam per semester, atau dikosongkan.'; o.kode = o.kode || kodeBerikut(S, 'bk', ctx.prodi); o.id = o.id || `${ctx.prodi}-${o.kode}-${Date.now().toString(36)}`; o.prodi = ctx.prodi; await save('bk', o, `Simpan BK ${o.kode} (${ctx.prodi})`); rerender(); },
+    onSave: async (o) => { if (!o.nama) return 'Nama bahan kajian wajib diisi.'; if (!o.bok) return 'Pilih BoK induk.'; if (!(o.cpl || []).length) return 'Pilih sedikitnya satu CPL yang dibentuk bahan kajian ini.'; if (o.jam != null && !(o.jam > 0 && o.jam <= 400)) return 'Jam belajar harus angka lebih dari 0 dan paling banyak 400 jam per semester, atau dikosongkan.'; o.kode = o.kode || kodeBerikut(S, 'bk', ctx.prodi); o.id = o.id || `${ctx.prodi}-${o.kode}-${Date.now().toString(36)}`; o.prodi = ctx.prodi; const pilihMk = new Set(o.mkIds || []); delete o.mkIds; await save('bk', o, `Simpan BK ${o.kode} (${ctx.prodi})`);
+      const ubMk = mkBisa.filter(m => (m.bk || []).includes(o.id) !== pilihMk.has(m.id)).map(m => ({ ...m, bk: pilihMk.has(m.id) ? [...(m.bk || []), o.id] : (m.bk || []).filter(i => i !== o.id) }));
+      if (ubMk.length) await saveMany('mk', ubMk, `Atur MK pembawa bahan kajian ${o.kode}: ${ubMk.length} MK (${ctx.prodi})`); rerender(); },
     onDelete: x.id ? async () => { await remove('bk', x.id, `Hapus BK ${x.kode}`); rerender(); } : null });
   const bokForm = (x = {}) => formDrawer({ title: x.id ? 'Ubah BoK' : 'BoK baru', sub: prodiName(), obj: x, fields: [{ k: 'kode', label: 'Kode', type: 'kode', ph: x.kode || kodeBerikut(S, 'bok', ctx.prodi) }, { k: 'nama', label: 'Nama' }, { k: 'sumber', label: 'Sumber rujukan' }],
     onSave: async (o) => { if (!o.nama) return 'Nama wajib diisi.'; o.kode = o.kode || kodeBerikut(S, 'bok', ctx.prodi); o.id = o.id || `${ctx.prodi}-${o.kode}`; o.prodi = ctx.prodi; await save('bok', o, `Simpan BoK ${o.kode}`); rerender(); },
@@ -182,7 +214,7 @@ export function bkView(el) {
       if (ub.length) await saveMany('bk', ub, `Kaitkan ${ub.length} bahan kajian ke BoK otomatis`); rerender();
     };
     el.querySelector('#add-bk').onclick = () => bkForm(); el.querySelector('#add-bok').onclick = () => bokForm();
-    el.querySelectorAll('tr.click').forEach(r => r.onclick = () => bkForm({ ...S.bk.find(c => c.id === r.dataset.id) }));
+    el.querySelectorAll('tr.click').forEach(r => r.onclick = (e) => { if (e.target.closest('.mkchip')) return; bkForm({ ...S.bk.find(c => c.id === r.dataset.id) }); });
     el.querySelectorAll('.bok.click').forEach(r => r.onclick = () => bokForm({ ...S.bok.find(c => c.id === r.dataset.id) }));
   }
 }
@@ -191,7 +223,7 @@ export function bkView(el) {
 export function mkView(el) {
   const ed = can('susun'), P = param(S);
   const all = byProdi(S.mk, ctx.prodi), R = struktur(S, ctx.prodi);
-  const st = { smt: (/[?&]smt=([1-8])/.exec(location.hash) || [])[1] || '', kel: '', q: '' };
+  const st = { smt: (/[?&]smt=([1-8])/.exec(location.hash) || [])[1] || '', kel: '', q: decodeURIComponent((/[?&]q=([^&]+)/.exec(location.hash) || [])[1] || '').toLowerCase() };
   el.innerHTML = `
   <div class="grid g4">
     ${kpi('Total SKS', R.total, `target minimal ${P.totalSksMin}`, R.total >= P.totalSksMin ? '#10b981' : '#f0616d', 'book')}
@@ -221,7 +253,7 @@ export function mkView(el) {
     if (ed) el.querySelectorAll('#t-mk tr.click').forEach(r => r.onclick = (e) => { if (e.target.closest('.inti-tg')) return; form({ ...S.mk.find(m => m.id === r.dataset.id) }); });
     if (ed) el.querySelectorAll('[data-inti]').forEach(i => { i.onclick = (e) => e.stopPropagation(); i.onchange = async () => { const m = S.mk.find(x => x.id === i.dataset.inti); const doc = { ...m, inti: i.checked }; await save('mk', doc, `${i.checked ? 'Tandai' : 'Lepas'} MK inti ${m.nama} (${ctx.prodi})`); Object.assign(m, doc); draw(); }; });
   };
-  el.querySelector('#q').oninput = e => { st.q = e.target.value.toLowerCase(); draw(); };
+  el.querySelector('#q').value = st.q; el.querySelector('#q').oninput = e => { st.q = e.target.value.toLowerCase(); draw(); };
   if (st.smt) { el.querySelector('#f-smt').value = st.smt; setTimeout(() => { const t = el.querySelector('#t-mk'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 150); }
   el.querySelector('#f-smt').onchange = e => { st.smt = e.target.value; draw(); };
   el.querySelector('#f-kel').onchange = e => { st.kel = e.target.value; draw(); };

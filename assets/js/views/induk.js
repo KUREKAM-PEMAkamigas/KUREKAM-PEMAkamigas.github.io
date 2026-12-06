@@ -265,7 +265,7 @@ function tParam(el, ed, adm) {
   /* penanda perubahan belum disimpan */
   /* Parameter per prodi: jenjang, jumlah semester, total SKS, jumlah MK, Capstone, magang, target SKS per semester. */
   { let pp = ctx.prodi && S.prodi.find(x => x.id === ctx.prodi) ? ctx.prodi : (S.prodi[0] || {}).id;
-    const gambar = () => { const pr = S.prodi.find(x => x.id === pp) || {}, Q = param(S, pp), n = Q.jumlahSemester || 8, lock = adm ? '' : 'disabled';
+    const gambar = () => { const pr = S.prodi.find(x => x.id === pp) || {}, Q = param(S, pp), n = Q.jumlahSemester || 8, admPp = adm || ctx.role === 'wadir', lock = admPp ? '' : 'disabled';
       const nn = (id, v) => `<input class="inp pnum" type="number" id="${id}" value="${v == null ? '' : v}" ${lock}>`;
       const bx = el.querySelector('#pp-box'); if (!bx) return;
       bx.innerHTML = `<div class="pform">
@@ -282,7 +282,7 @@ function tParam(el, ed, adm) {
         <div class="pfrow"><span>Audit praktikum: level R mulai semester</span>${nn('pp-prsm', Q.auditCpl.praktikRSmt)}<small>praktikum pada semester ini ke atas yang masih berlevel I diberi peringatan</small></div>
         <div class="pfrow"><span>Magang: PKL inti dan MK konversi</span><span class="duo">${nn('pp-mgi', Q.magangInti)}${nn('pp-mgk', Q.magangKonversi)}</span><small>SKS</small></div>
         ${Array.from({ length: n }, (_, i) => i + 1).map(sm => `<div class="pfrow"><span>Target SKS semester ${sm}</span>${nn('pp-k' + sm, (Q.kerangka[sm] || [])[0])}<small>${sm === n ? 'semester terakhir' : ''}</small></div>`).join('')}
-        ${adm ? '<div class="pfrow"><span></span><button class="btn pri" id="pp-simpan">Simpan parameter prodi ini</button><button class="btn ghost" id="pp-reset">Kembalikan ke bawaan jenjang</button></div>' : ''}</div>`;
+        ${admPp ? '<div class="pfrow"><span></span><button class="btn pri" id="pp-simpan">Simpan parameter prodi ini</button><button class="btn ghost" id="pp-reset">Kembalikan ke bawaan jenjang</button></div>' : ''}</div>`;
       bx.querySelector('#pp-pid').onchange = (e) => { pp = e.target.value; gambar(); };
       if (!adm) return;
       const val = (id) => { const x = bx.querySelector('#' + id).value; return x === '' ? null : +x; };
@@ -293,7 +293,8 @@ function tParam(el, ed, adm) {
         const o = { jumlahSemester: sem, totalSksMin: val('pp-smin'), totalSksMax: val('pp-smax'), mkProdiMin: val('pp-mmin'), mkProdiMax: val('pp-mmax'), capstoneSks: val('pp-caps') ?? 0, magangInti: val('pp-mgi'), magangKonversi: val('pp-mgk'), ...(val('pp-nil') > 0 ? { piMinNilai: val('pp-nil') } : {}), ...(val('pp-pct') > 0 ? { piMinPersen: val('pp-pct') } : {}), auditCpl: { ...(val('pp-sebmk') > 0 ? { sebarMaxMk: val('pp-sebmk') } : {}), ...(val('pp-sebbb') > 0 ? { sebarMaxBobot: val('pp-sebbb') } : {}), ...(val('pp-intit') > 0 ? { intiMinTiap: val('pp-intit') } : {}), ...(val('pp-intiT') > 0 ? { intiMinTotal: val('pp-intiT') } : {}), ...(val('pp-prsm') > 0 ? { praktikRSmt: val('pp-prsm') } : {}), ...(val('pp-bksel') > 0 ? { bkSelisih: val('pp-bksel') } : {}) }, masaStudiNormal: Math.ceil(sem / 2) * 2 === sem ? sem : sem, kerangka: ker };
         if (!(o.totalSksMin > 0) || o.totalSksMax < o.totalSksMin) { toast('Total SKS minimal dan maksimal tidak sah.'); return; }
         S.settings.paramProdi = { ...(S.settings.paramProdi || {}), [pp]: o };
-        await saveSettings(); await addLog(`Ubah parameter prodi ${pp}: ${sem} semester, SKS ${o.totalSksMin}-${o.totalSksMax}`); toast('Parameter prodi ' + pp + ' disimpan.'); rerender();
+        const qa = Q.auditCpl || {}, ba = Object.keys(o.auditCpl || {}).filter(k => JSON.stringify(qa[k]) !== JSON.stringify(o.auditCpl[k])).map(k => `${k} ${qa[k]} menjadi ${o.auditCpl[k]}`);
+        await saveSettings(); await addLog(`Ubah parameter prodi ${pp}: ${sem} semester, SKS ${o.totalSksMin}-${o.totalSksMax}${ba.length ? `; batas audit CPL: ${ba.join(', ')}` : ''}`); toast('Parameter prodi ' + pp + ' disimpan.'); rerender();
       };
     };
     el.insertAdjacentHTML('beforeend', `<div class="card" style="margin-top:18px">${head('Parameter per prodi', 'Dipakai pemeriksa, gerbang tahap, dan kesesuaian untuk prodi yang dipilih. Prodi usulan D3 memakai profil 6 semester.', 'gear', '#8b5cf6')}<div id="pp-box"></div></div>`);

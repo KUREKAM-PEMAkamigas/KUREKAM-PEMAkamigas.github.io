@@ -2,12 +2,13 @@
    Fungsi murni: hanya membaca S dan tidak mengubah perhitungan bobot (Hamilton, Top-Down, Bottom-Up) di bobotcpl.js.
    Aturan memakai RANAH CPL (S, P, KU, KK), bukan nomor kode, karena nomor kode berurutan otomatis dan berbeda tiap prodi.
    Ambang adalah anjuran kebijakan prodi (param.auditCpl), bukan kutipan standar IABEE atau LAM Teknik.
-   Tingkat: hijau (sesuai), kuning (perlu peninjauan), merah (galat validasi). */
+   Tingkat: hijau (sesuai), kuning (perlu peninjauan, anjuran jam BK), merah (aturan wajib: harus diperbaiki, tidak dapat dilewati dengan penandaan apa pun).
+   Satu-satunya cara berbeda: Admin atau Wakil Direktur I mengubah batas prodi di Data Induk (tercatat di log dan tampil di panel audit). */
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
 import { cekSksBk } from './jambk.js';
 
-export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Error validasi' };
+export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Wajib diperbaiki' };
 const kd = (c) => c.kode || c.id;
 const khusus = (m) => /magang|tugas akhir/i.test(m.kel || '') || /^(tugas akhir|magang|praktik kerja lapangan|pkl)\b/i.test(m.nama || '');
 
@@ -48,19 +49,28 @@ export function dukunganBkCpl(S, pid) {
   return o;
 }
 
-/** Catatan "sudah ditinjau" (hanya untuk temuan kuning): S.settings.auditDitinjau[pid][idTemuan] = { alasan, oleh, tgl, sidik }. Berlaku selama sidik temuan sama. */
-export const ditinjauOf = (S, pid) => (((S.settings || {}).auditDitinjau || {})[pid]) || {};
-
 /** Hasil { items, ditinjau, perMk, ringkas, status }.
     items: temuan AKTIF [{ id, aturan, tingkat, judul, apa, kenapa, tindak, pesan, tuju, cpl?, perbaikan?, sidik }].
-    ditinjau: temuan kuning yang sudah ditinjau prodi (tidak dihitung dan tidak mengunci). perMk: { idMk: [{ aturan, tingkat, ringkas, pesan, itemId }] }.
-    tuju: sasaran tombol Tinjau { cpl: [id], mk: [id], kunci: bool }. */
+    ditinjau: selalu kosong (penandaan "sudah ditinjau" dihapus; aturan wajib ditaati). perMk: { idMk: [{ aturan, tingkat, ringkas, pesan, itemId }] }.
+    tuju: sasaran tombol Tinjau { cpl: [id], mk: [id], kunci: bool, level: ['idMk|idCpl'] }.
+    target: kalimat sasaran angka. sasaranCpl: { idCpl: teks }. sasaranMk: { idMk: [{ teks, aksi?: { cpl, level } }] } = apa yang perlu diubah pada baris itu. */
 export function auditPeta(S, pid) {
-  const Q = { ...(param(S, pid).auditCpl || {}) }, A = bobotAntarCpl(S, pid), mk = byProdi(S.mk, pid), cpl = byProdi(S.cpl, pid), tinjau = ditinjauOf(S, pid);
+  const Q = { ...(param(S, pid).auditCpl || {}) }, A = bobotAntarCpl(S, pid), mk = byProdi(S.mk, pid), cpl = byProdi(S.cpl, pid);
   const semua = [], perMkSemua = [];
   const add = (id, aturan, tingkat, judul, apa, kenapa, tindak, x = {}) => semua.push({ id, aturan, tingkat, judul, apa, kenapa, tindak, pesan: `${judul}. ${apa}`, tuju: {}, sidik: '', ...x });
   const addMk = (itemId, mkId, aturan, tingkat, ringkas, pesan) => perMkSemua.push({ itemId, mkId, aturan, tingkat, ringkas, pesan });
   const pecah = (v) => Array.isArray(v) ? v : [];
+  const NEXT = { I: 'R', R: 'M' }, PREV = { M: 'R', R: 'I' }, KV = { I: 1, R: 2, M: 3 };
+  const bawaCpl = (cid) => mk.filter(m => (m.cpl || []).includes(cid));
+  /* calon MK yang levelnya dinaikkan (urut: tambahan K terbesar, lalu semester lebih tinggi) */
+  const calonNaik = (cid, n = 3, urut = 'gain') => bawaCpl(cid).filter(m => irmOf(m, cid) !== 'M').map(m => { const lv = irmOf(m, cid), nx = NEXT[lv]; return { m, cid, lv, nx, gain: sksOf(m) * (KV[nx] - KV[lv]) }; })
+    .sort((a, b) => urut === 'smt' ? (b.m.smt - a.m.smt || b.gain - a.gain) : (b.gain - a.gain || b.m.smt - a.m.smt)).slice(0, n);
+  const calonTurun = (cid, n = 3) => bawaCpl(cid).filter(m => irmOf(m, cid) !== 'I').map(m => { const lv = irmOf(m, cid), pv = PREV[lv]; return { m, cid, lv, nx: pv, gain: sksOf(m) * (KV[lv] - KV[pv]) }; }).sort((a, b) => b.gain - a.gain || a.m.smt - b.m.smt).slice(0, n);
+  const susunSasaran = (x, calon, jenis) => {
+    const sm = { ...(x.sasaranMk || {}) }, lv = [...((x.tuju || {}).level || [])];
+    calon.forEach(c => { (sm[c.m.id] = sm[c.m.id] || []).push({ teks: `${jenis === 'turun' ? 'Calon diturunkan' : 'Calon dinaikkan'}: ${kd(S.cpl.find(q => q.id === c.cid) || { id: c.cid })} level ${c.lv} menjadi ${c.nx} (${jenis === 'turun' ? 'mengurangi' : 'menambah'} ${c.gain} poin K).`, aksi: { cpl: c.cid, level: c.nx } }); lv.push(`${c.m.id}|${c.cid}`); });
+    return { ...x, sasaranMk: sm, tuju: { ...(x.tuju || {}), level: lv } };
+  };
   const sebarRanah = pecah(Q.sebarRanah), intiRanah = pecah(Q.intiRanah), masteryRanah = pecah(Q.masteryRanah);
 
   /* Aturan 1: CPL Sikap dan CPL komunikasi dipakai di terlalu banyak MK */
@@ -69,50 +79,58 @@ export function auditPeta(S, pid) {
     const mkc = mk.filter(m => (m.cpl || []).includes(x.c.id)), tahu = mkc.map(m => ({ m, ok: diukurRps(S, m, x.c.id) })).filter(t => t.ok !== null);
     const catatan = tahu.length ? ` Dari ${mkc.length} MK, ${tahu.filter(t => t.ok).length} sudah punya penilaian yang mengukurnya di RPS dan ${tahu.filter(t => !t.ok).length} belum.` : '';
     const id = `a1-${x.c.id}`;
-    add(id, 1, 'kuning', `${kd(x.c)} dipakai di terlalu banyak mata kuliah`,
-      `Dipetakan ke ${x.mk} MK dengan bobot ${fmt(x.bobot, 2)}% (batas anjuran prodi: ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%).${catatan}`,
+    add(id, 1, 'merah', `${kd(x.c)} dipakai di terlalu banyak mata kuliah`,
+      `Dipetakan ke ${x.mk} MK dengan bobot ${fmt(x.bobot, 2)}% (batas prodi: ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%).${catatan}`,
       'CPL yang tersebar di banyak MK sulit dibuktikan ketercapaiannya, karena tiap MK hanya menyumbang sedikit. Asesor biasanya meminta penilaian yang benar-benar mengukur CPL itu.',
-      'Pilih MK yang memang menilai CPL ini secara langsung, lalu lepas pemetaan di MK lain (menu Mata Kuliah dan SKS, kolom CPL). Bila memang disengaja, tekan "Sudah ditinjau".',
-      { cpl: x.c.id, sidik: String(x.mk), tuju: { cpl: [x.c.id], mk: mkc.map(m => m.id) } });
-    tahu.filter(t => !t.ok).forEach(t => addMk(id, t.m.id, 1, 'kuning', `Belum ada penilaian di RPS yang mengukur ${kd(x.c)}; pertimbangkan melepas pemetaannya.`, `RPS belum memuat penilaian berbobot yang mengukur ${kd(x.c)}, padahal CPL ini dipakai di terlalu banyak MK.`));
+      'Pilih MK yang memang menilai CPL ini secara langsung, lalu lepas pemetaan di MK lain (menu Mata Kuliah dan SKS, kolom CPL).',
+      { cpl: x.c.id, sidik: String(x.mk), tuju: { cpl: [x.c.id], mk: mkc.map(m => m.id) },
+        target: `Kurangi pemetaan ${kd(x.c)} sampai paling banyak ${Q.sebarMaxMk} MK (lepas sedikitnya ${Math.max(0, x.mk - Q.sebarMaxMk)} MK) dan bobot di bawah ${Q.sebarMaxBobot}%.`,
+        sasaranCpl: { [x.c.id]: `Sekarang ${x.mk} MK dan bobot ${fmt(x.bobot, 2)}%. Batas: ${Q.sebarMaxMk} MK atau ${Q.sebarMaxBobot}%.` },
+        sasaranMk: Object.fromEntries(mkc.map(m => { const ok = diukurRps(S, m, x.c.id); return [m.id, [{ teks: ok === false ? 'Calon dilepas: RPS belum memuat penilaian yang mengukur CPL ini.' : ok ? 'Sebaiknya dipertahankan: RPS sudah menilai CPL ini.' : 'Periksa dulu: RPS belum ada, belum diketahui apakah CPL ini dinilai.' }]]; })) });
+    tahu.filter(t => !t.ok).forEach(t => addMk(id, t.m.id, 1, 'merah', `Belum ada penilaian di RPS yang mengukur ${kd(x.c)}; pertimbangkan melepas pemetaannya.`, `RPS belum memuat penilaian berbobot yang mengukur ${kd(x.c)}, padahal CPL ini dipakai di terlalu banyak MK.`));
   });
 
   /* Aturan 2: bobot CPL inti keahlian terlalu kecil */
   const inti = A.filter(x => intiRanah.includes(x.c.ranah));
   if (inti.length) {
     const jml = inti.reduce((a, x) => a + x.bobot, 0), ids = inti.map(x => x.c.id);
-    if (jml < Q.intiMinTotal) add('a2-total', 2, 'kuning', 'Bobot CPL keahlian utama masih kecil',
-      `Total bobot CPL keahlian khusus baru ${fmt(jml, 2)}%; anjuran prodi minimal ${Q.intiMinTotal}%.`,
+    if (jml < Q.intiMinTotal) add('a2-total', 2, 'merah', 'Bobot CPL keahlian utama masih kecil',
+      `Total bobot CPL keahlian khusus baru ${fmt(jml, 2)}%; batas prodi minimal ${Q.intiMinTotal}%.`,
       'Lulusan vokasi seharusnya terutama dinilai dari keahlian utamanya. Bobot kecil berarti kurikulum didominasi CPL lain.',
       'Naikkan level pemetaan (I ke R, atau R ke M) pada MK inti keahlian, atau kunci bobot CPL keahlian di kolom Kunci bobot.',
-      { tuju: { cpl: ids } });
-    inti.filter(x => x.mk > 0 && x.bobot < Q.intiMinTiap).forEach(x => add(`a2-${x.c.id}`, 2, 'kuning', `Bobot ${kd(x.c)} hanya ${fmt(x.bobot, 2)}%`,
-      `Batas anjuran minimal ${Q.intiMinTiap}% untuk setiap CPL keahlian utama.`,
+      (() => { const c = ids.flatMap(id => calonNaik(id, 3)).sort((a, b) => b.gain - a.gain || b.m.smt - a.m.smt).slice(0, 5);
+        return susunSasaran({ tuju: { cpl: ids, mk: [...new Set(ids.flatMap(id => bawaCpl(id).map(m => m.id)))] }, target: `Naikkan total bobot CPL keahlian utama dari ${fmt(jml, 2)}% ke minimal ${Q.intiMinTotal}% (kurang ${fmt(Q.intiMinTotal - jml, 2)} poin).`,
+          sasaranCpl: Object.fromEntries(inti.map(x => [x.c.id, `Bobot ${fmt(x.bobot, 2)}%. Bagian dari total keahlian utama ${fmt(jml, 2)}% (perlu minimal ${Q.intiMinTotal}%).`])) }, c, 'naik'); })());
+    inti.filter(x => x.mk > 0 && x.bobot < Q.intiMinTiap).forEach(x => add(`a2-${x.c.id}`, 2, 'merah', `Bobot ${kd(x.c)} hanya ${fmt(x.bobot, 2)}%`,
+      `Batas prodi minimal ${Q.intiMinTiap}% untuk setiap CPL keahlian utama.`,
       'CPL dengan bobot sangat kecil nyaris tidak berpengaruh pada nilai lulusan.',
       'Naikkan level pemetaan pada MK yang menilai CPL ini, atau kunci bobotnya di kolom Kunci bobot.',
-      { cpl: x.c.id, tuju: { cpl: [x.c.id] } }));
+      susunSasaran({ cpl: x.c.id, tuju: { cpl: [x.c.id], mk: bawaCpl(x.c.id).map(m => m.id) }, target: `Naikkan bobot ${kd(x.c)} dari ${fmt(x.bobot, 2)}% ke minimal ${Q.intiMinTiap}% (kurang ${fmt(Q.intiMinTiap - x.bobot, 2)} poin).`,
+        sasaranCpl: { [x.c.id]: `Bobot ${fmt(x.bobot, 2)}%, perlu minimal ${Q.intiMinTiap}% (kurang ${fmt(Q.intiMinTiap - x.bobot, 2)} poin).` } }, calonNaik(x.c.id, 3), 'naik')));
   }
 
   /* Aturan 3: belum ada MK berlevel M */
   A.filter(x => masteryRanah.includes(x.c.ranah) && x.mk > 0).forEach(x => {
     if (mk.some(m => (m.cpl || []).includes(x.c.id) && irmOf(m, x.c.id) === 'M')) return;
-    add(`a3-${x.c.id}`, 3, 'kuning', `${kd(x.c)} belum punya mata kuliah berlevel Penguasaan (M)`,
+    add(`a3-${x.c.id}`, 3, 'merah', `${kd(x.c)} belum punya mata kuliah berlevel Penguasaan (M)`,
       'Belum ada MK yang menjadi titik evaluasi capaian akhir CPL ini.',
       'Level M menandai MK tempat mahasiswa diuji sampai menguasai CPL. Tanpa itu, capaian akhir CPL sulit dibuktikan.',
       'Pilih MK semester atas (umumnya semester 6 ke atas) yang menilai CPL ini, lalu ubah levelnya menjadi M di daftar MK di bawah.',
-      { cpl: x.c.id, tuju: { cpl: [x.c.id], mk: mk.filter(m => (m.cpl || []).includes(x.c.id)).map(m => m.id) } });
+      susunSasaran({ cpl: x.c.id, tuju: { cpl: [x.c.id], mk: bawaCpl(x.c.id).map(m => m.id) }, target: `Jadikan sedikitnya satu MK berlevel M untuk ${kd(x.c)}.`,
+        sasaranCpl: { [x.c.id]: `Dimuat ${x.mk} MK, belum ada yang berlevel M.` } }, calonNaik(x.c.id, 2, 'smt'), 'naik'));
   });
 
   /* Aturan 4: praktikum semester lanjut masih berlevel I */
   const batas = +Q.praktikRSmt || 3, p4 = pasanganPraktikI(S, pid);
   if (p4.length) {
     const nm = new Set(p4.map(t => t.m.id));
-    add('a4', 4, 'kuning', `Praktikum semester ${batas} ke atas masih berlevel Pengenalan (I)`,
-      `${nm.size} MK praktikum pada ${p4.length} pemetaan CPL masih berlevel I; disarankan minimal Penguatan (R).`,
+    add('a4', 4, 'merah', `Praktikum semester ${batas} ke atas masih berlevel Pengenalan (I)`,
+      `${nm.size} MK praktikum pada ${p4.length} pemetaan CPL masih berlevel I; harus minimal Penguatan (R).`,
       'Praktikum adalah tempat latihan langsung. Pada semester lanjut levelnya seharusnya sudah Penguatan (R) atau lebih.',
       'Tekan "Terapkan Level Praktikum R" (ada pratinjaunya), atau ubah level satu per satu pada daftar MK di bawah.',
-      { perbaikan: 'praktikR', sidik: String(p4.length), tuju: { mk: [...nm], level: p4.map(t => `${t.m.id}|${t.id}`) } });
-    p4.forEach(({ m, id }) => addMk('a4', m.id, 4, 'kuning', `Praktikum semester ${m.smt}: ${kd(cpl.find(c => c.id === id) || { id })} masih level I, disarankan R.`, `MK Praktikum di Semester >= ${batas} disarankan minimal berlevel R (Reinforce).`));
+      { perbaikan: 'praktikR', sidik: String(p4.length), tuju: { mk: [...nm], level: p4.map(t => `${t.m.id}|${t.id}`) }, target: `Naikkan ${p4.length} pemetaan praktikum dari level I ke R (satu tombol, atau satu per satu).`,
+        sasaranMk: Object.fromEntries([...nm].map(id => [id, p4.filter(t => t.m.id === id).map(t => ({ teks: `Naikkan ${kd(cpl.find(c => c.id === t.id) || { id: t.id })} dari I ke R.`, aksi: { cpl: t.id, level: 'R' } }))])) });
+    p4.forEach(({ m, id }) => addMk('a4', m.id, 4, 'merah', `Praktikum semester ${m.smt}: ${kd(cpl.find(c => c.id === id) || { id })} masih level I, disarankan R.`, `MK Praktikum di Semester >= ${batas} disarankan minimal berlevel R (Reinforce).`));
   }
 
   /* Aturan 5: kunci bobot tidak sah (merah) */
@@ -121,24 +139,29 @@ export function auditPeta(S, pid) {
   if (kunci.length && bebas.length && jk >= 100 - 1e-9) add('a5', 5, 'merah', 'Kunci bobot tidak sah: CPL lain mendapat 0%',
     `Bobot yang dikunci berjumlah ${fmt(jk, 2)}%, sehingga ${bebas.length} CPL lain (${bebas.slice(0, 5).map(kd).join(', ')}${bebas.length > 5 ? ', dan lainnya' : ''}) mendapat 0%.`,
     'CPL dengan bobot 0% tidak ikut dihitung, sehingga nilai CPL lulusan menjadi salah.',
-    'Turunkan angka kunci hingga jumlahnya di bawah 100%, atau kunci semua CPL sampai tepat 100%.', { tuju: sasaranKunci });
+    'Turunkan angka kunci hingga jumlahnya di bawah 100%, atau kunci semua CPL sampai tepat 100%.', { tuju: sasaranKunci, target: `Turunkan jumlah kunci dari ${fmt(jk, 2)}% ke di bawah 100%.`, sasaranCpl: Object.fromEntries(kunci.map(c => [c.id, `Dikunci ${fmt(+c.bobotProdi, 2)}%.`])) });
   else if (kunci.length && !bebas.length && Math.abs(jk - 100) > 0.005) add('a5', 5, 'merah', 'Kunci bobot tidak sah: jumlahnya bukan 100%',
-    `Semua CPL dikunci tetapi jumlahnya ${fmt(jk, 2)}%.`, 'Jumlah bobot CPL satu prodi harus tepat 100%.', 'Ubah angka kunci sampai jumlahnya tepat 100%, atau kosongkan sebagian agar dihitung otomatis.', { tuju: sasaranKunci });
+    `Semua CPL dikunci tetapi jumlahnya ${fmt(jk, 2)}%.`, 'Jumlah bobot CPL satu prodi harus tepat 100%.', 'Ubah angka kunci sampai jumlahnya tepat 100%, atau kosongkan sebagian agar dihitung otomatis.', { tuju: sasaranKunci, target: `Ubah jumlah kunci dari ${fmt(jk, 2)}% menjadi tepat 100%.`, sasaranCpl: Object.fromEntries(kunci.map(c => [c.id, `Dikunci ${fmt(+c.bobotProdi, 2)}%.`])) });
 
   /* Aturan 6: CPL belum dipetakan ke MK mana pun (merah) */
   A.filter(x => x.mk === 0).forEach(x => add(`a6-${x.c.id}`, 6, 'merah', `${kd(x.c)} belum dipetakan ke mata kuliah`,
-    'CPL ini belum dimuat oleh mata kuliah mana pun, sehingga bobotnya 0%.', 'CPL tanpa mata kuliah tidak pernah dinilai.', 'Tambahkan CPL ini pada MK yang menilainya (menu Mata Kuliah dan SKS, kolom CPL).', { cpl: x.c.id, tuju: { cpl: [x.c.id] } }));
+    'CPL ini belum dimuat oleh mata kuliah mana pun, sehingga bobotnya 0%.', 'CPL tanpa mata kuliah tidak pernah dinilai.', 'Tambahkan CPL ini pada MK yang menilainya (menu Mata Kuliah dan SKS, kolom CPL).',
+    (() => { const bkc = new Set((S.bk || []).filter(b => (b.cpl || []).includes(x.c.id)).map(b => b.id)), calon = mk.filter(m => (m.bk || []).some(id => bkc.has(id)));
+      return { cpl: x.c.id, tuju: { cpl: [x.c.id], mk: calon.map(m => m.id) }, target: `Tambahkan ${kd(x.c)} pada sedikitnya satu mata kuliah.`, sasaranCpl: { [x.c.id]: 'Belum dimuat MK mana pun (bobot 0%).' },
+        sasaranMk: Object.fromEntries(calon.map(m => [m.id, [{ teks: `Calon: MK ini memuat bahan kajian pembentuk ${kd(x.c)}. Buka Mata Kuliah dan SKS, lalu centang ${kd(x.c)}.` }]])) }; })()));
 
   /* Aturan 7: bobot CPL tidak sebanding dengan dukungan bahan kajiannya (BK = bahan baku, CPL = wadah ukur) */
   const dk = dukunganBkCpl(S, pid), totBk = Object.values(dk).reduce((a, x) => a + x.sks, 0), selBk = +Q.bkSelisih || 10;
   if (totBk > 0) A.filter(x => x.mk > 0).forEach(x => {
     const d = dk[x.c.id]; if (!d) return; const sel = x.bobot - d.porsi;
     if (Math.abs(sel) <= selBk) return;
-    add(`a7-${x.c.id}`, 7, 'kuning', `Bobot ${kd(x.c)} tidak sebanding dengan bahan kajiannya`,
-      `Bobot CPL ${fmt(x.bobot, 2)}%, sedangkan dukungan bahan kajian hanya ${fmt(d.porsi, 1)}% dari seluruh bahan kajian (${fmt(d.sks, 1)} SKS). Selisih ${fmt(Math.abs(sel), 1)} poin; batas anjuran ${selBk} poin.`,
+    add(`a7-${x.c.id}`, 7, 'merah', `Bobot ${kd(x.c)} tidak sebanding dengan bahan kajiannya`,
+      `Bobot CPL ${fmt(x.bobot, 2)}%, sedangkan dukungan bahan kajian ${fmt(d.porsi, 1)}% dari seluruh bahan kajian (${fmt(d.sks, 1)} SKS). Selisih ${fmt(Math.abs(sel), 1)} poin; batas prodi ${selBk} poin.`,
       'Bahan kajian adalah bahan baku pembentuk SKS dan pekan, sedangkan CPL adalah wadah ukur yang menerima bobot. Selisih besar berarti pemetaan CPL, bahan kajian, dan mata kuliah atau level I/R/M belum konsisten.',
       sel > 0 ? 'Periksa apakah CPL ini sudah dibentuk cukup bahan kajian (menu Bahan Kajian), atau turunkan level pemetaannya pada MK yang kurang mendukung.' : 'Periksa apakah bahan kajian pembentuk CPL ini sudah dimuat mata kuliah dengan level R atau M yang cukup.',
-      { cpl: x.c.id, sidik: '', tuju: { cpl: [x.c.id] }, tautan: { teks: 'Buka Bahan Kajian', hash: '#bk' } });
+      susunSasaran({ cpl: x.c.id, sidik: '', tuju: { cpl: [x.c.id], mk: bawaCpl(x.c.id).map(m => m.id) }, tautan: { teks: 'Buka Bahan Kajian', hash: '#bk' },
+        target: sel > 0 ? `Turunkan bobot ${kd(x.c)} (sekarang ${fmt(x.bobot, 2)}%) mendekati dukungan bahan kajian ${fmt(d.porsi, 1)}%, atau tambah bahan kajian pembentuknya.` : `Naikkan bobot ${kd(x.c)} (sekarang ${fmt(x.bobot, 2)}%) mendekati dukungan bahan kajian ${fmt(d.porsi, 1)}%, atau kurangi bahan kajian pembentuknya.`,
+        sasaranCpl: { [x.c.id]: `Bobot ${fmt(x.bobot, 2)}% dibanding dukungan bahan kajian ${fmt(d.porsi, 1)}% (selisih ${fmt(Math.abs(sel), 1)} poin, batas ${selBk}).` } }, sel > 0 ? calonTurun(x.c.id, 3) : calonNaik(x.c.id, 3), sel > 0 ? 'turun' : 'naik'));
   });
 
   /* Aturan 8 sampai 10: SKS dan bahan kajian (panduan jam BK). Anjuran kuning; SKS tidak diubah otomatis. */
@@ -161,9 +184,7 @@ export function auditPeta(S, pid) {
     'CPL adalah wadah ukur; bahan kajian adalah bahan bakunya. CPL tanpa bahan kajian tidak punya materi yang dapat diajarkan dan dinilai.',
     'Buka menu Bahan Kajian, pilih bahan kajian yang membentuk CPL itu, lalu centang CPL tersebut pada kolom "CPL yang dibentuk".', { sidik: sb.bk03.map(c => c.id).join(','), tuju: { cpl: sb.bk03.map(c => c.id) }, tautan: hashBk });
 
-  /* Pisahkan temuan yang sudah ditinjau (khusus kuning; sidik harus masih sama) */
-  const sah = (i) => i.tingkat === 'kuning' && tinjau[i.id] && String(tinjau[i.id].sidik || '') === i.sidik;
-  const items = semua.filter(i => !sah(i)), ditinjau = semua.filter(sah).map(i => ({ ...i, tinjau: tinjau[i.id] }));
+  const items = semua, ditinjau = [];
   const perMk = {}; perMkSemua.filter(x => items.some(i => i.id === x.itemId)).forEach(x => { (perMk[x.mkId] = perMk[x.mkId] || []).push(x); });
   const n = (t) => items.filter(i => i.tingkat === t).length;
   const status = n('merah') ? 'merah' : n('kuning') ? 'kuning' : 'hijau';

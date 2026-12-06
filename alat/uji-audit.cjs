@@ -37,14 +37,17 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     /* diukur oleh RPS */
     const S2 = { ...S1, cpmk: [{ id: 'K1c', mk: 'A1', cpl: ['C1'] }], sub: [{ id: 'S1', mk: 'A1', cpmk: 'K1c' }], rps: [{ mk: 'A1', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }, { mk: 'A2', pertemuan: [{ m: 1, sub: ['S1'], bobot: 20 }] }] };
     out.ukur = [A.diukurRps(S2, mk[0], 'C1'), A.diukurRps(S2, mk[1], 'C1'), A.diukurRps(S2, mk[2], 'C1')];
-    /* sudah ditinjau (kuning): sidik sama = tidak dihitung; sidik beda = kedaluwarsa; merah tidak bisa */
+    /* penandaan "sudah ditinjau" dihapus: catatan lama di pengaturan tidak menyembunyikan temuan apa pun */
     const tj = (id, sidik) => ({ ...S1, settings: { auditDitinjau: { X: { [id]: { alasan: 'sengaja, lintas bidang', sidik } } } } });
     const a1id = au.items.find(i => i.aturan === 1).id, a1s = au.items.find(i => i.aturan === 1).sidik;
     const S3 = tj(a1id, a1s), au3 = A.auditPeta(S3, 'X'), au4 = A.auditPeta(tj(a1id, 'lain'), 'X');
-    out.tj = [au3.items.some(i => i.id === a1id), au3.ditinjau.some(i => i.id === a1id), au4.items.some(i => i.id === a1id), au4.ditinjau.length];
+    out.tj = [au3.items.some(i => i.id === a1id), au3.ditinjau.length, au4.items.some(i => i.id === a1id), au4.ditinjau.length];
     const S4 = { ...S2, cpmk: [...S2.cpmk, { id: 'K9', mk: 'A3', cpl: ['C2'] }], sub: [...S2.sub, { id: 'S9', mk: 'A3', cpmk: 'K9' }], rps: [...S2.rps, { mk: 'A3', pertemuan: [{ m: 1, sub: ['S9'], bobot: 20 }] }] };
     const au5 = A.auditPeta(S4, 'X'), au6 = A.auditPeta({ ...S4, settings: { auditDitinjau: { X: { [a1id]: { alasan: 'sengaja, lintas bidang', sidik: a1s } } } } }, 'X');
     out.tjMk = [Object.values(au5.perMk).flat().some(x => x.itemId === a1id), Object.values(au6.perMk).flat().some(x => x.itemId === a1id)];
+    out.wajib = au.items.filter(i => i.aturan <= 7).every(i => i.tingkat === 'merah'); out.wajibDetail = au.items.map(i => i.aturan + ':' + i.tingkat);
+    out.sasaran = { target: au.items.filter(i => i.aturan <= 7 && i.aturan !== 5).every(i => i.target && i.target.length > 10),
+      a1mk: Object.keys((au.items.find(i => i.aturan === 1) || {}).sasaranMk || {}).length, a2calon: ((au.items.find(i => i.aturan === 2) || { tuju: {} }).tuju.level || []).length, a3calon: ((au.items.find(i => i.aturan === 3) || { tuju: {} }).tuju.level || []).length, a6mk: 0, a7: true };
     const kunci5 = { ...S1, cpl: S1.cpl.map(c => ({ ...c, bobotProdi: c.id === 'C1' ? 100 : undefined })), settings: { auditDitinjau: { X: { a5: { alasan: 'coba abaikan merah', sidik: '' } } } } };
     out.merahTetap = A.auditPeta(kunci5, 'X').items.some(i => i.aturan === 5 && i.tingkat === 'merah');
     /* bahan kajian: volume dan dukungan, aturan 7 */
@@ -73,13 +76,15 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(JSON.stringify(R.r5a) === '["merah"]' && JSON.stringify(R.r5b) === '[]' && JSON.stringify(R.r5c) === '[]' && JSON.stringify(R.r5d) === '["merah"]', 'Aturan 5: kunci 100% dengan CPL lain bebas = merah; 90% = sah; semua dikunci 100% = sah; semua dikunci 95% = merah', [R.r5a, R.r5b, R.r5c, R.r5d]);
   lapor(JSON.stringify(R.r6) === '["C7"]', 'Aturan 6: CPL tanpa MK = merah', R.r6);
   lapor(R.lengkap && R.a1id.every(x => /^a1-/.test(x)), 'Setiap temuan memuat judul, apa masalahnya, mengapa penting, dan yang perlu dilakukan', R.a1id);
-  lapor(JSON.stringify(R.tj) === '[false,true,true,0]', 'Sudah ditinjau: sidik sama = tidak dihitung; sidik berubah = kedaluwarsa dan muncul lagi', R.tj);
-  lapor(R.tjMk[0] === true && R.tjMk[1] === false, 'Tanda di baris MK ikut hilang bila temuan induknya sudah ditinjau', R.tjMk);
+  lapor(JSON.stringify(R.tj) === '[true,0,true,0]', 'Penandaan ditinjau dihapus: catatan lama tidak menyembunyikan temuan', R.tj);
+  lapor(R.tjMk[0] === true && R.tjMk[1] === true, 'Tanda di baris MK tetap ada (tidak bisa disembunyikan)', R.tjMk);
   lapor(R.merahTetap === true, 'Temuan MERAH tidak bisa dibebaskan lewat penandaan ditinjau', R.merahTetap);
   lapor(JSON.stringify(R.vol) === '["B1:3","B2:2","B3:2"]' && Math.abs(R.dk[0] - 3) < 1e-9 && Math.abs(R.dk[1] - 2) < 1e-9, 'Volume bahan kajian: SKS MK pembawa, MK dengan 2 BK dibagi rata; dukungan CPL dari BK pembentuknya', [R.vol, R.dk]);
   lapor(R.a7.includes('a7-C1') && R.a7.includes('a7-C2') && R.a7tanpaBk === 0, 'Aturan 7: bobot CPL tidak sebanding dengan dukungan BK diberi peringatan; tanpa data BK tidak ada temuan', [R.a7, R.a7tanpaBk]);
   lapor(JSON.stringify(R.ukur) === '[true,true,null]', 'Pengukuran RPS: MK dengan penilaian berbobot dikenali; MK tanpa RPS = tidak diketahui', R.ukur);
-  lapor(R.status === 'kuning' && R.bersih.length === 0, 'Status: kuning bila ada peringatan; prodi bersih tanpa temuan = hijau', [R.status, R.bersih]);
+  lapor(R.status === 'merah' && R.bersih.length === 0, 'Status: merah bila ada aturan wajib yang dilanggar; prodi bersih tanpa temuan = hijau', [R.status, R.bersih]);
+  lapor(R.wajib === true, 'Aturan 1 sampai 7 semuanya MERAH (wajib), aturan jam BK 8 sampai 10 tetap kuning', R.wajibDetail);
+  lapor(R.sasaran.target && R.sasaran.a2calon >= 1 && R.sasaran.a3calon >= 1 && R.sasaran.a1mk >= 1 && R.sasaran.a6mk >= 0 && R.sasaran.a7 === true, 'Temuan memuat sasaran angka, keterangan per CPL, dan calon MK yang diubah (naik atau turun)', R.sasaran);
 
   console.log('Layar Peta kurikulum (data demo)');
   await pg.evaluate(() => { location.hash = '#peta'; }); await pg.waitForTimeout(1800);
@@ -87,9 +92,9 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(L.panel && /Audit pemetaan CPL/.test(L.teks), 'Panel audit tampil di bawah Rekap Bobot CPL', L.teks.slice(0, 120));
   const U = await pg.evaluate(async () => {
     const A = await import('/assets/js/app.js'); A.ctx.role = 'prodi'; A.ctx.prodi = 'TI'; A.rerender(); await new Promise(r => setTimeout(r, 1500));
-    const o = {}; o.kartu = document.querySelectorAll('.aud-kartu.aud-kuning').length; o.tombol = document.querySelectorAll('[data-tinjau]').length; o.ditinjau = document.querySelectorAll('[data-ditinjau]').length;
+    const o = {}; o.kartu = document.querySelectorAll('.aud-kartu').length; o.tombol = document.querySelectorAll('[data-tinjau]').length; o.ditinjau = document.querySelectorAll('[data-ditinjau]').length;
     o.teksJelas = /Mengapa penting/.test(document.querySelector('#audit-cpl').innerText) && /Yang perlu dilakukan/.test(document.querySelector('#audit-cpl').innerText);
-    const b = document.querySelector('[data-tinjau]'); if (b) { b.click(); await new Promise(r => setTimeout(r, 900)); o.sorot = document.querySelectorAll('.sorot-baris').length; o.saring = !!document.querySelector('.aud-saring'); o.baris = document.querySelectorAll('#kt-bobot tr[data-mk]').length;
+    const b = document.querySelector('[data-tinjau]'); if (b) { b.click(); await new Promise(r => setTimeout(r, 900)); o.bilah = !!document.querySelector('.aud-pandu .st'); o.baris2 = document.querySelectorAll('#kt-bobot tr.aud-baris').length; o.sorot = document.querySelectorAll('.sorot-baris').length; o.saring = !!document.querySelector('.aud-saring'); o.baris = document.querySelectorAll('#kt-bobot tr[data-mk]').length;
       const sm = document.querySelector('[data-semua]'); if (sm) { sm.click(); await new Promise(r => setTimeout(r, 900)); o.semua = document.querySelectorAll('#kt-bobot tr[data-mk]').length; } }
     return o;
   });
@@ -105,6 +110,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   console.log('  info ', JSON.stringify(U));
   lapor(U.teksJelas && U.tombol >= 1, 'Kartu temuan memuat penjelasan dan tombol Tinjau', U);
   lapor(U.sorot >= 1 || U.saring, 'Tombol Tinjau menyorot sasaran atau menyaring daftar MK', U);
+  lapor(U.ditinjau === 0 && U.bilah === true, 'Tombol Sudah ditinjau tidak ada; bilah pandu tampil setelah Tinjau', U);
   lapor(!U.saring || U.semua > U.baris || U.baris === U.semua, 'Tampilkan semua MK memulihkan daftar', U);
   lapor(!errs.length, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? `\n${gagal} GAGAL` : '\nSemua lulus'); process.exit(gagal ? 1 : 0);

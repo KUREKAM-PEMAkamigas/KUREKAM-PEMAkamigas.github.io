@@ -94,6 +94,27 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(L.ringkas && L.kolom, 'Menu Bahan kajian: ringkasan jam per BoK dan kolom Jam dan ≈ SKS', [L.ringkas, L.kolom]);
   lapor(L.formBk && L.preset === '22.5' && L.ekv, 'Formulir BK: isian jam, lima tombol preset, ekuivalensi SKS', [L.formBk, L.preset, L.ekv]);
   lapor(L.badge > 0 && L.formMk && L.pilihLevel >= 1, 'Menu Mata Kuliah: badge BK dan panel kalkulator di formulir (pilih level I/R/M per BK)', [L.badge, L.formMk, L.pilihLevel]);
+  /* Evaluasi bahan kajian dan pilihan MK pembawa (data demo) */
+  const E = await pg.evaluate(async () => {
+    const app = await import('/assets/js/app.js'), tunggu = (ms) => new Promise(r => setTimeout(r, ms)), o = {};
+    document.querySelectorAll('[data-close]').forEach(b => b.click()); await tunggu(400);
+    app.ctx.role = 'prodi'; app.ctx.prodi = 'TI'; location.hash = '#bk'; app.rerender(); await tunggu(900);
+    o.chip = document.querySelectorAll('#view a.mkchip').length; o.tanda = document.querySelectorAll('#view .st.bad, #view .st.near').length;
+    const tr = document.querySelector('#view tr.click[data-id]'); if (!tr) return { gagal: 'tr', hash: location.hash, n: document.querySelectorAll('#view tr').length }; const id = tr.dataset.id; tr.click(); await tunggu(500);
+    const dr = document.querySelector('#fd'); o.ada = !!dr.querySelector('[data-multi=mkIds]') && !!dr.querySelector('#bkeval');
+    await tunggu(100); o.teks1 = dr.querySelector('#bkeval').innerText.slice(0, 120);
+    const sebelum = new Set(app.S.mk.filter(m => (m.bk || []).includes(id)).map(m => m.id));
+    const calon = [...dr.querySelectorAll('[data-multi=mkIds] input')].find(i => !i.checked && !i.disabled); if (!calon) return { gagal: 'calon', n: dr.querySelectorAll('[data-multi=mkIds] input').length, adaFd: document.querySelectorAll('#fd').length }; calon.click(); await tunggu(200);
+    o.teks2 = dr.querySelector('#bkeval').innerText.slice(0, 120); o.berubah = o.teks1 !== o.teks2;
+    document.querySelector('#fd-save').click(); await tunggu(900);
+    const sesudah = new Set(app.S.mk.filter(m => (m.bk || []).includes(id)).map(m => m.id));
+    o.tersimpan = sesudah.size === sebelum.size + 1 && sesudah.has(calon.value); o.bkBersih = app.S.bk.find(b => b.id === id).mkIds === undefined;
+    return o;
+  });
+  console.log('  info', JSON.stringify(E));
+  lapor(E.chip > 0 && E.tanda >= 0, 'Daftar bahan kajian: kode MK pembawa bisa diketuk (tautan ke menu MK)', [E.chip]);
+  lapor(E.ada && E.teks1.length > 10 && E.berubah, 'Form BK: panel Evaluasi dan pilihan MK pembawa; evaluasi berubah langsung saat MK dicentang', [E.ada, E.teks1, E.teks2]);
+  lapor(E.tersimpan && E.bkBersih, 'Menyimpan BK ikut memperbarui MK pembawa (dan tidak menyimpan bidang bantu mkIds)', E);
   lapor(errs.length === 0, 'Tanpa galat skrip', errs);
   await b.close(); console.log(gagal ? gagal + ' GAGAL' : 'Semua lulus'); process.exit(gagal ? 1 : 0);
 })();

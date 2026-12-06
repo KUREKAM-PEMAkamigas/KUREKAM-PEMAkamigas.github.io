@@ -23,6 +23,9 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     o.ranah = ['S01', 'KU09', 'KK03', 'P5', 'X1', ''].map(M.ranahSnd);
     o.kko = [M.saranRanahKko('Menganalisis masalah rekayasa', 'P').saran, M.saranRanahKko('Mampu merancang sistem', 'P').saran, M.saranRanahKko('Menguasai konsep teoretis', 'P').saran, M.saranRanahKko('Menguasai konsep teoretis', 'KK').saran, M.saranRanahKko('Mampu melaksanakan uji', 'KK').saran, M.saranRanahKko('', 'P').saran];
     const S1 = { ...S0, settings: { sndikti: { prodi: { TP: { P: { P01: 'Menguasai konsep baru yang diubah prodi.', P06: 'Menguasai tambahan unsur enam.' } } }, bersama: { S: { S11: 'Sikap tambahan sebelas untuk uji.' } } } } };
+    const SD3 = { ...S0, prodi: [...S0.prodi, { id: 'FS', jenjang: 'D3' }] }, md3 = M.masterSnd(SD3, 'FS'); o.d3 = [md3.KU.length, md3.jenjang, /^Mampu menyelesaikan pekerjaan berlingkup luas/.test(md3.KU[0].teks), md3.S.length, md3.P.length, M.masterSnd(SD3, 'TP').KU.length, M.masterSnd(SD3, 'TP').jenjang];
+    o.resmi = [M.masterSnd(S0, 'TP').S[7].teks, /^Mampu mengkaji kasus/.test(M.masterSnd(S0, 'TP').KU[2].teks), M.masterSnd(S0, 'TP').S.every(x => /\.$/.test(x.teks))];
+    const SK = { ...SD3, settings: { sndikti: { jenjang: { D3: { KU: { KU09: 'Mampu menambah butir D3 institusi uji.' } } } } } }; o.kuD3 = [M.masterSnd(SK, 'FS').KU.length, M.masterSnd(SK, 'TP').KU.length];
     const m1 = M.masterSnd(S1, 'TP'); o.ubah = [m1.P[0].teks, m1.P[0].diubah, m1.P.length, m1.P[5].baku, m1.S.length, M.masterSnd(S1, 'LG').S.length, M.masterSnd(S1, 'LG').P[0].diubah];
     const S2 = { ...S0, settings: { sndikti: { prodi: { TP: { P: { P06: null } } } } } }; o.hapus = M.masterSnd(S2, 'TP').P.length;
     /* pemeriksaan */
@@ -45,6 +48,9 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(JSON.stringify(R.ranah) === '["S","KU","KK","P","",""]', 'ranah dari kode', R.ranah);
   lapor(JSON.stringify(R.kko) === '["KK","KK","","P","",""]', 'saran ranah dari kata kerja', R.kko);
   lapor(R.ubah[0] === 'Menguasai konsep baru yang diubah prodi.' && R.ubah[1] && R.ubah[2] === 6 && !R.ubah[3] && R.ubah[4] === 11 && R.ubah[5] === 11 && R.ubah[6] === false, 'penimpaan, tambahan, S bersama, tidak bocor ke prodi lain', R.ubah);
+  lapor(JSON.stringify(R.d3) === '[8,"D3",true,10,0,9,"D4"]', 'prodi D3: KU 8 butir resmi, prodi D4: 9 butir, S sama', R.d3);
+  lapor(R.resmi[0] === 'Menginternalisasi nilai, norma, dan etika akademik.' && R.resmi[1] && R.resmi[2], 'bunyi Sikap dan KU mengikuti naskah Lampiran 3/2020', R.resmi);
+  lapor(JSON.stringify(R.kuD3) === '[9,9]', 'tambahan KU D3 hanya untuk jenjang D3 (D4 tetap 9)', R.kuD3);
   lapor(R.hapus === 5, 'null pada kode tambahan menghapusnya', R.hapus);
   lapor(JSON.stringify(R.jumlah) === '[29,6]' || R.jumlah[0] === 29, 'jumlah unsur master 29', R.jumlah);
   lapor(R.belum.includes('KU02') && !R.belum.includes('S10') && !R.belum.includes('P01'), 'unsur belum terwakili', R.belum);

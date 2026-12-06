@@ -1,17 +1,17 @@
 /* KUREKAM · Master unsur SN Dikti (S, P, KU, KK) dan pemeriksaannya.
    Fungsi murni: hanya membaca S. Perubahan disimpan pemanggil di S.settings.sndikti, bentuknya:
-     { bersama: { S: { S11: 'teks' }, KU: { ... } }, prodi: { TP: { P: { P06: 'teks', P01: 'teks diubah' }, KK: { ... } } } }
+     { bersama: { S: { S11: 'teks' } }, jenjang: { D4: { KU: { KU10: 'teks' } } }, prodi: { TP: { P: { P06: 'teks', P01: 'teks diubah' }, KK: { ... } } } }
    Nilai teks menimpa bunyi bawaan; kode baru (di luar bawaan) ditambahkan; nilai null pada kode baru berarti dihapus.
-   Rumusan bawaan bersumber dari dokumen institusi (lihat sndikti-data.js), bukan salinan lampiran regulasi:
-   Permendiktisaintek 39/2025 hanya menetapkan empat kompetensi CPL (Pasal 7) dan tidak memuat daftar berkode.
+   Sikap dan KU bawaan mengikuti naskah Lampiran Permendikbud 3/2020; P dan KK adalah rumusan institusi (lihat sndikti-data.js).
+   Permendiktisaintek 39/2025 sendiri tidak memuat daftar berkode.
    Prodi tanpa rumusan bawaan (prodi usulan) mengisi sendiri; sampai terisi, formulir CPL memakai P01-P05 dan KK01-KK05 tanpa bunyi. */
 import { byProdi, param } from './rules.js';
-import { SND_BAKU_BERSAMA, SND_BAKU_PRODI } from './sndikti-data.js';
+import { SND_BAKU_SIKAP, SND_BAKU_KU, SND_BAKU_PRODI } from './sndikti-data.js';
 import { snDari } from './obe.js';
 
 export const SND_RANAH = ['S', 'P', 'KU', 'KK'];
 export const SND_NAMA = { S: 'Sikap', P: 'Pengetahuan', KU: 'Keterampilan Umum', KK: 'Keterampilan Khusus' };
-/** Ranah yang dipakai bersama semua prodi (diubah admin); P dan KK khusus tiap prodi (diubah prodi). */
+/** Ranah yang ditetapkan nasional dan diubah admin (S bersama semua prodi, KU menurut jenjang); P dan KK khusus tiap prodi (diubah prodi). */
 export const SND_BERSAMA_RANAH = ['S', 'KU'];
 export const SND_CADANGAN = { S: 10, P: 5, KU: 9, KK: 5 };
 
@@ -23,16 +23,20 @@ export const kodeSnd = (r, n) => `${r}${String(n).padStart(2, '0')}`;
 
 export const cfgSnd = (S, pid) => ({ maksUnsur: 2, ranahBebas: ['S'], ...((param(S, pid) || {}).sndikti || {}) });
 
-/** Master unsur untuk satu prodi: { S:[{kode,teks,baku,diubah}], P, KU, KK, perProdi }. perProdi false = prodi belum punya rumusan P dan KK. */
+/** Jenjang prodi: D3 bila ditandai D3, selain itu D4 (Sarjana Terapan). */
+export const jenjangSnd = (S, pid) => { const p = (S.prodi || []).find(x => x.id === pid); return p && p.jenjang === 'D3' ? 'D3' : 'D4'; };
+
+/** Master unsur untuk satu prodi: { S:[{kode,teks,baku,diubah}], P, KU, KK, perProdi, jenjang }.
+    S berlaku untuk semua prodi; KU menurut jenjang prodi (D3 8 butir, D4 9 butir); P dan KK khusus prodi.
+    perProdi false = prodi belum punya rumusan P dan KK. */
 export function masterSnd(S, pid) {
-  const st = (S.settings && S.settings.sndikti) || {}, out = { perProdi: false };
+  const st = (S.settings && S.settings.sndikti) || {}, jj = jenjangSnd(S, pid), out = { perProdi: false, jenjang: jj };
   SND_RANAH.forEach(r => {
-    const bersama = SND_BERSAMA_RANAH.includes(r);
-    const baku = bersama ? (SND_BAKU_BERSAMA[r] || {}) : ((SND_BAKU_PRODI[pid] || {})[r] || {});
-    const ubah = bersama ? ((st.bersama || {})[r] || {}) : ((((st.prodi || {})[pid]) || {})[r] || {});
+    const baku = r === 'S' ? SND_BAKU_SIKAP : r === 'KU' ? (SND_BAKU_KU[jj] || {}) : ((SND_BAKU_PRODI[pid] || {})[r] || {});
+    const ubah = r === 'S' ? ((st.bersama || {}).S || {}) : r === 'KU' ? ((((st.jenjang || {})[jj]) || {}).KU || {}) : ((((st.prodi || {})[pid]) || {})[r] || {});
     const kode = new Set([...Object.keys(baku), ...Object.keys(ubah).filter(k => ubah[k] != null || k in baku)]);
     out[r] = [...kode].filter(k => !(ubah[k] === null && !(k in baku))).map(k => ({ kode: k, teks: ubah[k] != null ? ubah[k] : baku[k], baku: k in baku, diubah: k in baku && ubah[k] != null && ubah[k] !== baku[k] })).sort(urut);
-    if (!bersama && out[r].length) out.perProdi = true;
+    if (!SND_BERSAMA_RANAH.includes(r) && out[r].length) out.perProdi = true;
   });
   return out;
 }

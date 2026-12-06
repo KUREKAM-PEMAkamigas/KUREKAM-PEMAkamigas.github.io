@@ -1,26 +1,39 @@
-/* KUREKAM · Data bawaan master unsur SN Dikti (dari dokumen institusi; dapat diubah lewat S.settings.sndikti). */
-export const SND_BAKU_BERSAMA = {
-  "S": {
-    "S01": "Bertakwa kepada Tuhan Yang Maha Esa dan mampu menunjukkan sikap religius.",
-    "S02": "Menjunjung tinggi nilai kemanusiaan dalam menjalankan tugas berdasarkan agama, moral, dan etika.",
-    "S03": "Berkontribusi dalam peningkatan mutu kehidupan bermasyarakat, berbangsa, bernegara, dan kemajuan peradaban berdasarkan Pancasila.",
-    "S04": "Berperan sebagai warga negara yang bangga dan cinta tanah air, memiliki nasionalisme serta rasa tanggung jawab pada negara dan bangsa.",
-    "S05": "Menghargai keanekaragaman budaya, pandangan, agama, dan kepercayaan, serta pendapat atau temuan orisinal orang lain.",
-    "S06": "Bekerja sama dan memiliki kepekaan sosial serta kepedulian terhadap masyarakat dan lingkungan.",
-    "S07": "Taat hukum dan disiplin dalam kehidupan bermasyarakat dan bernegara.",
-    "S08": "Menginternalisasi nilai, norma, dan etika akademik serta etika profesi sektor energi dan sumber daya mineral.",
-    "S09": "Menunjukkan sikap bertanggung jawab atas pekerjaan di bidang keahliannya secara mandiri.",
-    "S10": "Menginternalisasi semangat kemandirian, kejuangan, kewirausahaan, serta budaya keselamatan, kesehatan kerja, dan lindung lingkungan (K3L)."
+/* KUREKAM · Data bawaan master unsur SN Dikti.
+   Sikap (S01-S10) dan Keterampilan Umum (KU, 8 butir D3 dan 9 butir D4) mengikuti naskah Lampiran Permendikbud 3/2020 (hlm. 58, 59-62, 62-64)
+   sebagaimana dalam berkas "Unsur Kompetensi SN-Dikti Lengkap D3 dan D4" dari pengguna; kode S01 dan seterusnya adalah penomoran institusi atas butir huruf a, b, dan seterusnya.
+   Pengetahuan (P) dan Keterampilan Khusus (KK) adalah rumusan institusi tiap prodi D4 (dokumen Panduan Unsur SN-Dikti 5 Prodi). Semua dapat diubah lewat S.settings.sndikti. */
+export const SND_BAKU_SIKAP = {
+  "S01": "Bertakwa kepada Tuhan Yang Maha Esa dan mampu menunjukkan sikap religius.",
+  "S02": "Menjunjung tinggi nilai kemanusiaan dalam menjalankan tugas berdasarkan agama, moral, dan etika.",
+  "S03": "Berkontribusi dalam peningkatan mutu kehidupan bermasyarakat, berbangsa, bernegara, dan kemajuan peradaban berdasarkan Pancasila.",
+  "S04": "Berperan sebagai warga negara yang bangga dan cinta tanah air, memiliki nasionalisme serta rasa tanggungjawab pada negara dan bangsa.",
+  "S05": "Menghargai keanekaragaman budaya, pandangan, agama, dan kepercayaan, serta pendapat atau temuan orisinal orang lain.",
+  "S06": "Bekerja sama dan memiliki kepekaan sosial serta kepedulian terhadap masyarakat dan lingkungan.",
+  "S07": "Taat hukum dan disiplin dalam kehidupan bermasyarakat dan bernegara.",
+  "S08": "Menginternalisasi nilai, norma, dan etika akademik.",
+  "S09": "Menunjukkan sikap bertanggungjawab atas pekerjaan di bidang keahliannya secara mandiri.",
+  "S10": "Menginternalisasi semangat kemandirian, kejuangan, dan kewirausahaan."
+};
+export const SND_BAKU_KU = {
+  "D3": {
+    "KU01": "Mampu menyelesaikan pekerjaan berlingkup luas dan menganalisis data dengan beragam metode yang sesuai, baik yang belum maupun yang sudah baku.",
+    "KU02": "Mampu menunjukkan kinerja bermutu dan terukur.",
+    "KU03": "Mampu memecahkan masalah pekerjaan dengan sifat dan konteks yang sesuai dengan bidang keahlian terapannya didasarkan pada pemikiran logis, inovatif, dan bertanggung jawab atas hasilnya secara mandiri.",
+    "KU04": "Mampu menyusun laporan hasil dan proses kerja secara akurat dan sahih serta mengomunikasikannya secara efektif kepada pihak lain yang membutuhkan.",
+    "KU05": "Mampu bekerja sama, berkomunikasi, dan berinovatif dalam pekerjaannya.",
+    "KU06": "Mampu bertanggung-jawab atas pencapaian hasil kerja kelompok dan melakukan supervisi dan evaluasi terhadap penyelesaian pekerjaan yang ditugaskan kepada pekerja yang berada di bawah tanggungjawabnya.",
+    "KU07": "Mampu melakukan proses evaluasi diri terhadap kelompok kerja yang berada di bawah tanggung jawabnya, dan mengelola pengembangan kompetensi kerja secara mandiri.",
+    "KU08": "Mampu mendokumentasikan, menyimpan, mengamankan, dan menemukan kembali data untuk menjamin kesahihan dan mencegah plagiasi."
   },
-  "KU": {
-    "KU01": "Mampu menerapkan pemikiran logis, kritis, inovatif, bermutu, dan terukur dalam melakukan pekerjaan spesifik di bidang keahliannya serta sesuai standar kompetensi kerja.",
-    "KU02": "Mampu menunjukkan kinerja mandiri, bermutu, dan terukur dalam melaksanakan tugas operasional maupun proyek rekayasa.",
-    "KU03": "Mampu mengkaji kasus penerapan ilmu pengetahuan dan teknologi yang memperhatikan dan menerapkan nilai humaniora sesuai bidang keahliannya.",
-    "KU04": "Mampu menyusun hasil kajian tersebut dalam bentuk kertas kerja, spesifikasi desain, atau esai seni, dan mengunggahnya dalam laman perguruan tinggi.",
-    "KU05": "Mampu mengambil keputusan secara tepat berdasarkan prosedur baku, spesifikasi desain, persyaratan keselamatan dan keamanan kerja dalam melakukan supervisi dan evaluasi pekerjaannya.",
+  "D4": {
+    "KU01": "Mampu menerapkan pemikiran logis, kritis, inovatif, bermutu, dan terukur dalam melakukan pekerjaan yang spesifik di bidang keahliannya serta sesuai dengan standar kompetensi kerja bidang yang bersangkutan.",
+    "KU02": "Mampu menunjukkan kinerja mandiri, bermutu dan terukur.",
+    "KU03": "Mampu mengkaji kasus penerapan ilmu pengetahuan dan teknologi yang memperhatikan dan menerapkan nilai humaniora sesuai dengan bidang keahliannya dalam rangka menghasilkan prototype, prosedur baku, desain atau karya seni, menyusun hasil kajiannya dalam bentuk kertas kerja, spesifikasi desain, atau esai seni, dan mengunggahnya dalam laman perguruan tinggi.",
+    "KU04": "Mampu menyusun hasil kajian tersebut di atas dalam bentuk kertas kerja, spesifikasi desain, atau esai seni, dan mengunggahnya dalam laman perguruan tinggi.",
+    "KU05": "Mampu mengambil keputusan secara tepat berdasarkan prosedur baku, spesifikasi desain, persyaratan keselamatan dan keamanan kerja dalam melakukan supervisi dan evaluasi pada pekerjaannya.",
     "KU06": "Mampu memelihara dan mengembangkan jaringan kerja sama dan hasil kerja sama di dalam maupun di luar lembaganya.",
-    "KU07": "Mampu bertanggung jawab atas pencapaian hasil kerja kelompok dan melakukan supervisi dan evaluasi terhadap penyelesaian pekerjaan yang ditugaskan kepada pekerja di bawah tanggung jawabnya.",
-    "KU08": "Mampu melakukan proses evaluasi diri terhadap kelompok kerja yang berada di bawah tanggung jawabnya, dan mampu mengelola pembelajaran secara mandiri.",
+    "KU07": "Mampu bertanggungjawab atas pencapaian hasil kerja kelompok dan melakukan supervisi dan evaluasi terhadap penyelesaian pekerjaan yang ditugaskan kepada pekerja yang berada di bawah tanggungjawabnya.",
+    "KU08": "Mampu melakukan proses evaluasi diri terhadap kelompok kerja yang berada dibawah tanggung jawabnya, dan mampu mengelola pembelajaran secara mandiri.",
     "KU09": "Mampu mendokumentasikan, menyimpan, mengamankan, dan menemukan kembali data untuk menjamin kesahihan dan mencegah plagiasi."
   }
 };

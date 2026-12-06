@@ -2,7 +2,7 @@
 import { templatCpl, imporCpl } from '../cplexcel.js';
 import { templatMk, imporMk } from '../mkexcel.js';
 import { templatBok, imporBok, templatBk, imporBk } from '../bokexcel.js';
-import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, addLog, toast } from '../app.js';
+import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, addLog, toast, saveSettings } from '../app.js';
 import { labelKel, labelGrup, kodeBaruMk, usulKodeProdi, KODE_USULAN, awalPraktik } from '../kode.js';
 import { KELOMPOK, KAT_IABEE, GRUP, BUTIR_IABEE } from '../config.js';
 import { chart, AX, PAL } from '../charts.js';
@@ -11,6 +11,7 @@ import { badge } from '../bloom.js';
 import { idCplBaru, ditetapkanProdi, kodeBerikut, tebakBok, kedalamanBk, bokStandarProdi, rencanaSelaras, kelengkapanCpl, iabeeAnjuran, RANAH_CPL, cplTerlaluTinggi, iabeeOf, piOfCpl, byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, durasi, kelasOf } from '../rules.js';
 import { cplKomunikasi, dukunganBkCpl, volumeBk } from '../auditcpl.js';
 import { bobotAntarCpl } from '../bobotcpl.js';
+import { masterSnd, pilihanSnd, cekSnd, saranRanahKko, lebihUnsur, ranahSnd, kodeSnd, SND_RANAH, SND_NAMA, SND_BERSAMA_RANAH, cfgSnd } from '../sndikti.js';
 import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, ringkasBok, jamOf, levelBawaan, levelBkMk, sksDariJam, PRESET_JAM } from '../jambk.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
@@ -72,7 +73,13 @@ export function cplView(el) {
     <div class="klp-row"><span>Butir IABEE (a) sampai (k) yang belum tercakup CPL manapun: ${kl.butirKosong.length ? kl.butirKosong.map(b => `<b>(${b.k})</b> ${esc(b.ringkas)}`).join(', ') : 'tidak ada'}</span><span class="st ${kl.butirKosong.length ? 'bad' : 'ok'}">${kl.butirKosong.length ? kl.butirKosong.length + ' butir' : 'lengkap'}</span></div>
     <div class="klp-row"><span>Profil lulusan yang belum didukung CPL: ${kl.plKosong.length ? kl.plKosong.map(x => `<b>${x.kode}</b> ${esc(x.nama)}`).join(', ') : 'tidak ada'}</span><span class="st ${kl.plKosong.length ? 'bad' : 'ok'}">${kl.plKosong.length ? kl.plKosong.length + ' profil' : 'lengkap'}</span></div>
     <p class="note">Kode CPL dibuat otomatis (ranah dan nomor urut). Saat membuat CPL baru, hubungkan dengan profil lulusan (wajib minimal satu) dan butir IABEE; butir yang kurang lazim untuk ranahnya tampak pudar dan hanya memberi peringatan. Minimal tiap ranah diatur di Data Induk, Parameter.</p></div>`;
-  el.innerHTML = panel + `
+  const sn0 = cekSnd(S, ctx.prodi), bolehUbah = (r) => SND_BERSAMA_RANAH.includes(r) ? can('parameter') : ed;
+  const kartuSnd = `<div class="card" id="master-snd" style="margin-bottom:18px">${head('Master unsur SN Dikti', `${sn0.terwakili} dari ${sn0.jumlah} unsur sudah dikaitkan CPL prodi${sn0.belum.length ? `; ${sn0.belum.length} belum terwakili (WARN-SND-01)` : ''}`, 'target', sn0.belum.length ? '#f5a524' : '#10b981')}
+    ${SND_RANAH.map(r => { const list = sn0.master[r]; return `<div class="klp-row" style="align-items:center"><b>${SND_NAMA[r]} (${r}) · ${list.length} unsur ${SND_BERSAMA_RANAH.includes(r) ? '· berlaku untuk semua prodi' : '· khusus prodi ini'}</b><span class="sp"></span>${bolehUbah(r) ? `<button class="btn sm" data-snd-tambah="${r}">${icon('plus')} Tambah unsur ${r}</button>` : ''}</div>
+      ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Bunyi unsur</th><th>Dikaitkan oleh CPL</th></tr></thead><tbody>${list.map(x => { const o = sn0.peta[x.kode].oleh; return `<tr class="${bolehUbah(r) ? 'click' : ''}" data-snd="${x.kode}"><td><b>${x.kode}</b>${x.baku ? '' : '<div class="small muted">tambahan</div>'}${x.diubah ? '<div class="small muted">diubah</div>' : ''}</td><td>${esc(x.teks)}</td><td>${o.length ? o.map(c => `<span class="tag" style="--c:${PAL[SND_RANAH.indexOf(r)]}">${esc(c.kode)}</span>`).join(' ') : '<span class="st near">belum terwakili</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : `<div class="small muted" style="padding:6px 0 10px">Prodi ini belum punya rumusan unsur ${SND_NAMA[r].toLowerCase()}. ${bolehUbah(r) ? 'Tekan tombol Tambah unsur untuk mengisinya; sementara itu formulir CPL memakai kode ' + r + '01 sampai ' + kodeSnd(r, 5) + ' tanpa bunyi.' : ''}</div>`}`; }).join('')}
+    ${sn0.luar.length ? `<div class="ribbon info" style="margin-top:10px">${icon('info')} <span>${sn0.luar.length} kode unsur pada CPL tidak ada di master: ${sn0.luar.slice(0, 6).map(x => `${esc(x.c.kode)} ${x.k}`).join(', ')}${sn0.luar.length > 6 ? ', dan lainnya' : ''}.</span></div>` : ''}
+    <p class="note">Satu CPL cukup mengacu 1 sampai 2 unsur yang paling relevan (CPL Sikap boleh lebih banyak) agar mudah ditelusuri di RPS dan diaudit. Sikap dan Keterampilan Umum berlaku untuk semua prodi dan hanya diubah admin; Pengetahuan dan Keterampilan Khusus diubah prodi masing-masing. Bunyi unsur adalah rumusan institusi yang dapat diubah, bukan salinan lampiran regulasi: Permendiktisaintek 39/2025 hanya menetapkan empat kompetensi CPL dan tidak memuat daftar berkode. ${ed ? 'Ketuk satu baris untuk mengubah bunyinya.' : ''}</p></div>`;
+  el.innerHTML = panel + kartuSnd + `
   <div class="grid g-21">
     <div class="card">${head('Capaian Pembelajaran Lulusan', prodiName() + ' · level dideteksi otomatis dari kata kerja operasional (Taksonomi Bloom)', 'target', '#0ea5e9', ed ? `<button class="btn sm" id="cpl-tpl">${icon('download')} Templat / Ekspor</button> <button class="btn sm" id="cpl-imp">${icon('upload')} Impor Excel</button><input type="file" id="cpl-file" accept=".xlsx,.xls" hidden> <button class="btn pri sm" id="add">${icon('plus')} CPL</button>` : ro())}
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Ranah</th><th>Rumusan</th><th>Bloom</th><th>PL</th><th>IABEE</th><th class="num">PI</th><th class="num">MK</th></tr></thead><tbody>
@@ -102,22 +109,60 @@ export function cplView(el) {
         dr.querySelector('[data-help=iabee]').innerHTML = `Lazimnya ranah ${RANAH[rn()].toLowerCase()} dikaitkan dengan butir ${aj.map(k => `(${k})`).join(' ')}; butir lain tampak pudar. ${luar.length ? `<span class="st near">Peringatan: ${luar.map(k => `(${k})`).join(' ')} kurang lazim untuk ranah ini. Boleh disimpan bila ada alasannya.</span>` : ''}`;
       };
       const sn = dr.querySelector('[data-multi=sn]'), snAwal = String(x.sn || '').split(/[,;\s]+/).map(t => t.trim().toUpperCase().replace(/^CPL-?/, '')).filter(Boolean); let awal = true;
+      const hSn = dr.querySelector('[data-help=sn]'), tz = dr.querySelector('[name=teks]'), bantuSn = hSn.innerHTML;
+      /* peringatan hidup: terlalu banyak unsur, unsur lain ranah, dan saran ranah dari kata kerja rumusan */
+      const periksaSn = () => {
+        const r = rn(), pilih = Array.from(sn.querySelectorAll('input:checked')).map(i => i.value), msg = [];
+        const lb = lebihUnsur(S, ctx.prodi, r, pilih); if (lb) msg.push(`<span class="st near">Peringatan: ${lb.n} unsur dipilih. Anjurannya paling banyak ${lb.maks} unsur yang paling relevan supaya mudah ditelusuri dan diaudit.</span>`);
+        const lain = pilih.filter(v => ranahSnd(v) !== r); if (lain.length) msg.push(`<span class="st near">Unsur ${lain.join(', ')} bukan unsur ranah ${RANAH[r].toLowerCase()}. Hapus centangnya atau ganti ranah.</span>`);
+        const sr = saranRanahKko(tz.value, r); if (sr.saran) msg.push(`<span class="st near">Saran ranah: ${esc(sr.alasan)}</span> <button type="button" class="btn sm" data-ranah-saran="${sr.saran}">Ubah ranah ke ${RANAH[sr.saran].toLowerCase()}</button>`);
+        hSn.innerHTML = bantuSn + (msg.length ? `<div style="margin-top:6px;display:grid;gap:6px">${msg.map(m => `<div>${m}</div>`).join('')}</div>` : '');
+        hSn.querySelectorAll('[data-ranah-saran]').forEach(bt => bt.onclick = () => { const sel = dr.querySelector('[name=ranah]'); sel.value = bt.dataset.ranahSaran; sel.dispatchEvent(new Event('change')); });
+      };
       const gambarSn = () => {
         const pilih = new Set(awal ? snAwal : Array.from(sn.querySelectorAll('input:checked')).map(i => i.value)), r = rn(); awal = false;
-        const semua = [...Array.from({ length: 10 }, (_, i) => `${r}${String(i + 1).padStart(2, '0')}`), ...Array.from(pilih).filter(v => !v.startsWith(r))];
-        sn.innerHTML = semua.map(v => `<label class="cp ${pilih.has(v) ? 'on' : ''}" data-v="${v}"><input type="checkbox" value="${v}" ${pilih.has(v) ? 'checked' : ''}>${v}</label>`).join('');
-        sn.querySelectorAll('input').forEach(i => i.onchange = () => i.parentElement.classList.toggle('on', i.checked));
+        const md = pilihanSnd(S, ctx.prodi, r), ada = new Set(md.map(q => q.kode)), peta = {}; SND_RANAH.forEach(q => masterSnd(S, ctx.prodi)[q].forEach(z => { peta[z.kode] = z.teks; }));
+        const baris = [...md, ...Array.from(pilih).filter(v => !ada.has(v)).map(v => ({ kode: v, teks: peta[v] || '', master: !!peta[v], luar: true }))];
+        sn.innerHTML = baris.map(q => `<label class="cp snrow ${pilih.has(q.kode) ? 'on' : ''}" data-v="${q.kode}"><input type="checkbox" value="${q.kode}" ${pilih.has(q.kode) ? 'checked' : ''}><b>${q.kode}</b><span>${q.teks ? esc(q.teks) : q.master === false ? '<i>kode ini belum ada di master unsur prodi</i>' : '<i>bunyi unsur belum diisi (isi di kartu Master unsur SN Dikti)</i>'}${q.luar && q.teks ? ` <i class="muted">(ranah lain)</i>` : ''}</span></label>`).join('');
+        sn.querySelectorAll('input').forEach(i => i.onchange = () => { i.parentElement.classList.toggle('on', i.checked); periksaSn(); });
+        periksaSn();
       };
+      tz.addEventListener('input', periksaSn);
       gambarSn(); dr.querySelector('[name=ranah]').addEventListener('change', () => { gambarSn(); tampil(); }); dr.querySelectorAll('[data-multi=iabee] input').forEach(i => i.addEventListener('change', tampil)); tampil();
     },
     fields: [{ k: 'kode', label: 'Kode', type: 'kode', ph: x.kode || kodeBerikut(S, 'cpl', ctx.prodi) }, { k: 'ranah', label: 'Ranah', type: 'select', opts: Object.entries(RANAH).map(([v, t]) => ({ v, t })) },
-      { k: 'sn', label: 'Unsur SN Dikti (pilih, boleh lebih dari satu)', type: 'multi', opts: [], help: 'Ditulis di RPS setelah kode CPL, misalnya CPL04-P03. Pilihan mengikuti ranah.' },
+      { k: 'sn', label: 'Unsur SN Dikti yang diacu (pilih 1 sampai 2 yang paling relevan)', type: 'multi', opts: [], help: 'Pilihan mengikuti ranah dan menampilkan bunyi lengkap tiap unsur dari master prodi. Ditulis di RPS setelah kode CPL, misalnya CPL04-P03. Sikap boleh mengacu lebih banyak unsur.' },
       { k: 'teks', label: 'Rumusan CPL', type: 'textarea', rows: 3, live: liveBloom(() => RANAH_HINT[document.querySelector('[name=ranah]').value]) },
       { k: 'pl', label: 'Mendukung profil lulusan', type: 'multi', opts: opts(pl) }, { k: 'tanda', label: 'Tanda audit pemetaan', type: 'multi', opts: [{ v: 'komunikasi', t: 'CPL komunikasi (diaudit seperti CPL Sikap: jangan terlalu tersebar)' }], help: 'Opsional. CPL ranah Sikap otomatis diaudit; centang ini untuk CPL komunikasi atau yang bersifat lintas MK.' }, { k: 'iabee', label: 'Butir kompetensi lulusan IABEE (boleh lebih dari satu)', type: 'multi', opts: BUTIR_IABEE.map(b => ({ v: b.k, t: `(${b.k}) ${b.ringkas}`, title: b.teks })), help: 'Arahkan kursor ke butir untuk membaca rumusan lengkapnya (Kriteria IABEE 1.2.2).' }],
     onSave: async (o) => { if (!o.teks) return 'Rumusan wajib diisi.'; if (!(o.pl || []).length) return 'Pilih minimal satu profil lulusan yang didukung CPL ini.'; o.sn = (o.sn || []).join(', '); o.komunikasi = (o.tanda || []).includes('komunikasi'); delete o.tanda; if (!o.id) o.kode = kodeBerikut(S, 'cpl', ctx.prodi); o.id = o.id || idCplBaru(S, ctx.prodi, o.kode); o.prodi = ctx.prodi; await save('cpl', o, `Simpan CPL ${o.kode} (${ctx.prodi})`); await urutkanCpl(); rerender(); },
     onDelete: x.id ? async () => { await remove('cpl', x.id, `Hapus CPL ${x.kode}`); await urutkanCpl(); rerender(); } : null });
   const bs = el.querySelector('#selaras'); if (bs) bs.onclick = async () => { if (!(await tanya('Kode CPL, CPMK, Sub-CPMK, dan PI lama diganti ke format baku. Keterkaitan tidak berubah, tetapi dokumen yang sudah dicetak masih memuat kode lama. Lanjutkan?', 'Selaraskan'))) return; for (const k of ['cpl', 'cpmk', 'sub', 'pi']) if (sel[k].length) await saveMany(k, sel[k], `Selaraskan kode ${k.toUpperCase()} ke format baku (${ctx.prodi})`); rerender(); };
-  if (ed) { el.querySelector('#add').onclick = () => form(); el.querySelectorAll('[data-tambah]').forEach(b => b.onclick = () => form({ ranah: b.dataset.tambah, pl: [], iabee: [] })); el.querySelectorAll('tr.click').forEach(r => r.onclick = () => form({ ...S.cpl.find(c => c.id === r.dataset.id) })); }
+  /* Master unsur SN Dikti: ubah bunyi, tambah, hapus (hanya yang tambahan), kembalikan ke bawaan */
+  const simpanSnd = async (r, kode, teks, ket) => {
+    const st = S.settings.sndikti = S.settings.sndikti || {}, bersama = SND_BERSAMA_RANAH.includes(r);
+    const peta = bersama ? (st.bersama = st.bersama || {}) : ((st.prodi = st.prodi || {})[ctx.prodi] = (st.prodi || {})[ctx.prodi] || {});
+    peta[r] = { ...(peta[r] || {}) }; if (teks === undefined) delete peta[r][kode]; else peta[r][kode] = teks;
+    await saveSettings(); await addLog(`${ket} unsur SN Dikti ${kode}${bersama ? ' (semua prodi)' : ' (' + ctx.prodi + ')'}`);
+  };
+  const formSnd = (r, kode) => {
+    const ada = kode ? sn0.master[r].find(x => x.kode === kode) : null, pakai = ada ? sn0.peta[kode].oleh : [];
+    formDrawer({ title: ada ? `Ubah unsur ${kode}` : `Tambah unsur ${SND_NAMA[r]}`, sub: `${SND_NAMA[r]}${SND_BERSAMA_RANAH.includes(r) ? ' · berlaku untuk semua prodi' : ' · ' + prodiName()}`,
+      obj: { teks: ada ? ada.teks : '', kode: ada ? kode : kodeSnd(r, (sn0.master[r].reduce((a, x) => Math.max(a, +x.kode.replace(/\D/g, '') || 0), 0)) + 1) },
+      fields: [ada ? { k: 'kd', type: 'html', label: 'Kode', html: `<span class="tag" style="--c:#0ea5e9">${kode}</span>` } : { k: 'kode', label: `Kode (awalan ${r} disusul nomor, misalnya ${kodeSnd(r, 6)})` },
+        { k: 'teks', label: 'Bunyi unsur', type: 'textarea', rows: 4, help: r === 'P' ? 'Pengetahuan lazimnya diawali “Menguasai konsep teoretis …”.' : r === 'KK' ? 'Keterampilan Khusus lazimnya diawali “Mampu menganalisis / melaksanakan / merancang …”.' : '' }],
+      extra: ada && ada.baku && ada.diubah ? `<div class="drawer-act" style="margin-top:6px"><button type="button" class="btn sm" id="snd-reset">Kembalikan ke bunyi bawaan</button></div>` : '',
+      onOpen: (dr) => { const b = dr.querySelector('#snd-reset'); if (b) b.onclick = async () => { await simpanSnd(r, kode, undefined, 'Kembalikan bunyi bawaan'); closeDrawer(); rerender(); }; },
+      onSave: async (o) => {
+        if (String(o.teks || '').trim().length < 15) return 'Bunyi unsur terlalu pendek. Tuliskan rumusan lengkapnya.';
+        const k = ada ? kode : String(o.kode || '').trim().toUpperCase();
+        if (!ada) { if (ranahSnd(k) !== r) return `Kode harus berawalan ${r} disusul nomor, misalnya ${kodeSnd(r, 6)}.`; if (sn0.master[r].some(x => x.kode === k)) return `Kode ${k} sudah ada.`; }
+        await simpanSnd(r, k, o.teks.trim(), ada ? 'Ubah bunyi' : 'Tambah');
+      },
+      onDelete: ada && !ada.baku ? async () => { if (pakai.length) throw new Error(`Unsur ${kode} masih dikaitkan CPL ${pakai.map(c => c.kode).join(', ')}. Lepas dulu dari CPL itu.`); await simpanSnd(r, kode, null, 'Hapus'); } : null });
+  };
+  el.querySelectorAll('[data-snd-tambah]').forEach(b => b.onclick = () => formSnd(b.dataset.sndTambah));
+  el.querySelectorAll('#master-snd tr.click').forEach(t => t.onclick = () => formSnd(ranahSnd(t.dataset.snd), t.dataset.snd));
+  if (ed) { el.querySelector('#add').onclick = () => form(); el.querySelectorAll('[data-tambah]').forEach(b => b.onclick = () => form({ ranah: b.dataset.tambah, pl: [], iabee: [] })); el.querySelectorAll('tr.click[data-id]').forEach(r => r.onclick = () => form({ ...S.cpl.find(c => c.id === r.dataset.id) })); }
 }
 
 /* ================= BoK & Bahan Kajian ================= */

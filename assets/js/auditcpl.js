@@ -7,6 +7,7 @@
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
 import { cekSksBk, cekRambuBk, jamOf } from './jambk.js';
+import { cekSnd, SND_NAMA } from './sndikti.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Wajib diperbaiki' };
 const kd = (c) => c.kode || c.id;
@@ -197,6 +198,26 @@ export function auditPeta(S, pid) {
       'Buka MK terkait lalu sesuaikan level atau pindahkan bahan kajian ke semester yang tepat; untuk jam, buka menu Bahan Kajian dan pilih jam yang sah.', { sidik: bagian.join('|'), tuju: { mk: mkIds }, tautan: rb.jam.length && !mkIds.length ? hashBk : hashMk });
     rb.level.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `Level ${x.lv} untuk ${x.b.kode} di luar rambu semester ${x.m.smt}.`, 'Level bahan kajian di luar rambu semester.'));
     rb.dalam.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `${x.b.kode} (${x.b.kedalaman}) terlalu dalam untuk semester ${x.m.smt}.`, 'Bahan kajian terlalu dalam untuk semester ini.'));
+  }
+
+  /* Aturan 12 dan 13: keselarasan CPL dengan master unsur SN Dikti (anjuran kuning; tidak mengunci gerbang). */
+  const sn = cekSnd(S, pid), hashCpl = { teks: 'Buka CPL', hash: '#cpl' };
+  if (sn.belum.length) {
+    const kel = {}; sn.belum.forEach(x => { (kel[x.ranah] = kel[x.ranah] || []).push(x.kode); });
+    const rinci = Object.keys(kel).map(r => `${SND_NAMA[r]}: ${kel[r].join(', ')}`).join('; ');
+    add('a12', 12, 'kuning', 'Ada unsur SN Dikti yang belum terwakili CPL mana pun (WARN-SND-01)', `${sn.belum.length} dari ${sn.jumlah} unsur belum dikaitkan oleh satu CPL pun. ${rinci}.`,
+      'Unsur SN Dikti adalah acuan nasional lulusan. Unsur yang tidak dikaitkan CPL manapun berarti ada kompetensi acuan yang tidak punya wadah ukur di kurikulum prodi.',
+      'Buka menu CPL, ubah CPL yang paling relevan dan centang unsur itu (cukup 1 sampai 2 unsur per CPL, kecuali Sikap), atau tambah CPL baru bila memang belum ada yang mewakili.',
+      { sidik: sn.belum.map(x => x.kode).join(','), tuju: {}, tautan: hashCpl });
+  }
+  if (sn.lebih.length || sn.luar.length) {
+    const b = [];
+    if (sn.lebih.length) b.push(`${sn.lebih.length} CPL mengaitkan lebih dari ${sn.cfg.maksUnsur} unsur: ${daftar(sn.lebih, x => `${kd(x.c)} (${x.n} unsur: ${x.kodes.join(', ')})`)}`);
+    if (sn.luar.length) b.push(`${sn.luar.length} kode unsur tidak ada di master: ${daftar(sn.luar, x => `${kd(x.c)} ${x.k}`)}`);
+    add('a13', 13, 'kuning', 'Pengaitan unsur SN Dikti terlalu lebar atau memakai kode di luar master', b.join('. ') + '.',
+      'CPL yang dikaitkan ke terlalu banyak unsur sulit ditelusuri dan diaudit, dan kode di luar master tidak punya bunyi acuan.',
+      'Pilih 1 sampai 2 unsur yang paling relevan untuk tiap CPL (Sikap boleh lebih banyak). Kode di luar master: pilih kode yang ada, atau tambahkan lewat kartu Master unsur SN Dikti bila memang perlu.',
+      { sidik: b.join('|'), tuju: { cpl: [...sn.lebih.map(x => x.c.id), ...sn.luar.map(x => x.c.id)] }, tautan: hashCpl });
   }
 
   const items = semua, ditinjau = [];

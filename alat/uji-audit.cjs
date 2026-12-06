@@ -62,7 +62,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     /* prodi bersih: hijau */
     const bersih = { prodi: [{ id: 'X' }], settings: {}, cpl: [{ id: 'C1', kode: 'C1', ranah: 'P', teks: 's', prodi: 'X' }, { id: 'C3', kode: 'C3', ranah: 'KK', teks: 'k', prodi: 'X' }],
       mk: [{ ...mkx('M1', 3, 3, 0, ['C1'], {}), bk: ['B1'] }, { ...mkx('M2', 6, 3, 0, ['C3'], {}), bk: ['B2'] }, { ...mkx('M3', 7, 3, 0, ['C3'], {}), bk: ['B2'] }], bk: [{ id: 'B1', prodi: 'X', jam: 90, cpl: ['C1'] }, { id: 'B2', prodi: 'X', jam: 67.5, cpl: ['C3'] }], bok: [], rps: [], sub: [], cpmk: [] };
-    out.bersih = A.auditPeta(bersih, 'X').items.map(i => i.aturan + ':' + i.tingkat);
+    out.bersih = A.auditPeta(bersih, 'X').items.filter(i => i.aturan <= 11).map(i => i.aturan + ':' + i.tingkat);
     return out;
   });
   console.log('Audit pemetaan CPL');

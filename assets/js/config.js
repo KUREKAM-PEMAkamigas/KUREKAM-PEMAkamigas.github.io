@@ -111,6 +111,7 @@ export const PARAM_DEFAULT = {
   /* Butir IABEE (a sampai k) yang lazim dibebankan pada tiap ranah CPL: hanya peringatan, tidak memblokir */
   cplIabee: { S: ['g', 'h', 'k'], KU: ['h', 'i', 'j', 'k'], P: ['a', 'f'], KK: ['a', 'b', 'c', 'd', 'e', 'j'] },
   /* Audit pemetaan CPL (anjuran kebijakan prodi, bukan kutipan standar): kuning = peninjauan, merah hanya untuk kunci bobot yang tidak sah. Dapat diubah per prodi di Data Induk. */
+  sndikti: { maksUnsur: 2, ranahBebas: ['S'] },
   auditCpl: { sebarMaxMk: 6, sebarMaxBobot: 10, sebarRanah: ['S'], intiRanah: ['KK'], intiMinTiap: 8, intiMinTotal: 45, masteryRanah: ['KU', 'KK'], praktikRSmt: 3, bkSelisih: 10 },
   /* Jam belajar Bahan Kajian (panduan jam BK): 1 SKS = 45 jam; faktor beban I/R/M BERBEDA dari indeks K; selisih SKS aktual dan kebutuhan yang diperingatkan; porsi CPL dalam MK dari jam BK bila datanya lengkap */
   jamPerSks: 45, pekanSemester: 16, faktorBeban: { I: 1, R: 1.5, M: 2 }, bkJamBawaan: 30, sksBkSelisih: 1, porsiDasarBk: true,

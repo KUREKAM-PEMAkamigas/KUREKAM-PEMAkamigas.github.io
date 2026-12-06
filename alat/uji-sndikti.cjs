@@ -47,6 +47,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     o.px2 = x2.galat.map(g => g.no).join(',');
     const x3 = M.periksaUnsurBaris([bar(2, 'S', 'S01', 'abc'), bar(3, 'KU', '', 'abc')], 'D4', {}); o.px3 = [x3.ok.length, x3.galat.length, x3.catatan.length];
     o.px4 = [M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum bidang pengolahan migas dasar.')], 'D4', {}).peringatan.filter(x => x.no).length, M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum dan secara mendalam bidang migas.')], 'D3', {}).peringatan.filter(x => x.no).length];
+    const CD = await import('/assets/js/sndikti-data.js'); o.contoh = ['OF', 'FS', 'PM', 'EB'].map(id => { const j = ['FS', 'PM'].includes(id) ? 'D3' : 'D4', rows = ['P', 'KK'].flatMap(r => Object.entries(CD.SND_CONTOH_PRODI[id][r]).map(([k, v], i) => ({ no: i + 2, ranah: r, kode: k, teks: v }))), x = M.periksaUnsurBaris(rows, j, {}); return [id, x.ok.length, x.galat.map(g => g.pesan).join('|'), x.peringatan.map(g => g.pesan).join('|')]; });
     const Sk = { prodi: [{ id: 'TP' }, { id: 'EB' }], settings: {}, cpl: [], mk: [], rps: [], sub: [], cpmk: [] };
     const Ssl = { ...Sk, settings: { sndikti: { prodi: { EB: { P: { P01: M.masterSnd(Sk, 'TP').P[0].teks, P02: 'Menguasai konsep teoretis secara umum dan mendalam energi baru.' } } } } } }; o.salinan = [M.cekSnd(Ssl, 'EB').salinan.map(x => x.kode + x.dari).join(','), M.cekSnd(Ssl, 'TP').salinan.length, !!A.auditPeta(Ssl, 'EB').items.find(i => i.aturan === 15)];
     o.kosongPK = [M.cekSnd(Sk, 'EB').kosongPK.join(','), M.cekSnd(Sk, 'TP').kosongPK.length, (A.auditPeta(Sk, 'EB').items.find(i => i.aturan === 14) || {}).tingkat, !!A.auditPeta(Sk, 'TP').items.find(i => i.aturan === 14)];
@@ -73,6 +74,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(!/P|KK|KU/.test(R.of.replace('KU', '')) || R.of === 'KU' || R.of === 'S,KU' || R.of === 'KU,S', 'prodi tanpa master: tidak ada peringatan P dan KK', R.of);
   lapor(R.px1[0] === 3 && R.px1[1] === 0 && R.px1[2] === 'P02' && R.px1[3] && !R.px1[4], 'unggah valid: kode kosong diberi nomor berikutnya, P01 dianggap pembaruan', R.px1);
   lapor(R.px2 === '2,3,4,5,6,7', 'unggah salah: awalan, kode lintas ranah, terlalu pendek, ranah asing, kode ganda ditolak (nomor baris)', R.px2);
+  lapor(R.contoh.every(c => c[1] === 10 && !c[2]), 'contoh ilustrasi OF, FS, PM, EB lolos pemeriksaan aturan (10 butir tanpa pelanggaran)', R.contoh);
   lapor(JSON.stringify(R.px3) === '[0,0,2]', 'baris S dan KU dilewati dengan catatan', R.px3);
   lapor(JSON.stringify(R.px4) === '[1,1]', 'peringatan kedalaman: D4 tanpa mendalam, D3 dengan mendalam', R.px4);
   lapor(R.kosongPK[0] === 'P,KK' && R.kosongPK[1] === 0 && R.kosongPK[2] === 'kuning' && R.kosongPK[3] === false, 'WARN-SND-02: prodi tanpa P dan KK kuning, prodi berunsur tidak', R.kosongPK);
@@ -129,6 +131,11 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   await pg.click('#snd-salin'); await pg.waitForTimeout(400); await pg.selectOption('[name=dari]', 'TI'); await pg.click('#fd-save'); await pg.waitForTimeout(900);
   const sl = await pg.evaluate(async () => { const M = await import('/assets/js/sndikti.js'), A = await import('/assets/js/app.js'), au = await import('/assets/js/auditcpl.js'), m = M.masterSnd(A.S, 'EB'); return { P: m.P.length, KK: m.KK.length, banner: /belum dirumuskan/.test(document.querySelector('#master-snd').textContent), a14: !!au.auditPeta(A.S, 'EB').items.find(i => i.aturan === 14), a15: !!au.auditPeta(A.S, 'EB').items.find(i => i.aturan === 15) }; });
   lapor(sl.P === 5 && sl.KK === 5 && !sl.banner && !sl.a14 && sl.a15, 'setelah salin: P5 KK5 terisi, WARN-SND-02 hilang, WARN-SND-03 menyala', sl);
+  await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); delete A.S.settings.sndikti.prodi.EB; A.rerender(); }); await pg.waitForTimeout(600);
+  await pg.click('#snd-salin'); await pg.waitForTimeout(400);
+  const defDari = await pg.evaluate(() => document.querySelector('[name=dari]').value); await pg.click('#fd-save'); await pg.waitForTimeout(900);
+  const slc = await pg.evaluate(async () => { const M = await import('/assets/js/sndikti.js'), A = await import('/assets/js/app.js'), m = M.masterSnd(A.S, 'EB'), ck = M.cekSnd(A.S, 'EB'); return { P: m.P.length, KK: m.KK.length, p2: m.P[1].teks.slice(0, 60), salinan: ck.salinan.map(x => x.dari).filter((v, i, a) => a.indexOf(v) === i).join(',') }; });
+  lapor(defDari === 'CONTOH' && slc.P === 5 && slc.KK === 5 && /^Menguasai konsep teoretis secara mendalam/.test(slc.p2) && slc.salinan === 'contoh ilustrasi', 'prodi baru EB: contoh ilustrasi jadi pilihan bawaan salin, terisi 5+5, WARN-SND-03 menandai "contoh ilustrasi"', [defDari, slc]);
   await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); delete A.S.settings.sndikti.prodi.EB; A.rerender(); }); await pg.waitForTimeout(600);
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#snd-tpl')]); const jalur = '/tmp/sn2/tpl_EB.xlsx'; await dl.saveAs(jalur);
   lapor(dl.suggestedFilename() === 'Template_Unsur_SNDikti_EB.xlsx', 'templat terunduh', dl.suggestedFilename());

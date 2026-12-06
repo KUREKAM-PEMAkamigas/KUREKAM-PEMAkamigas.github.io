@@ -6,7 +6,7 @@
    Permendiktisaintek 39/2025 sendiri tidak memuat daftar berkode.
    Prodi tanpa rumusan bawaan (prodi usulan) mengisi sendiri; sampai terisi, formulir CPL memakai P01-P05 dan KK01-KK05 tanpa bunyi. */
 import { byProdi, param } from './rules.js';
-import { SND_BAKU_SIKAP, SND_BAKU_KU, SND_BAKU_PRODI } from './sndikti-data.js';
+import { SND_BAKU_SIKAP, SND_BAKU_KU, SND_BAKU_PRODI, SND_CONTOH_PRODI } from './sndikti-data.js';
 /** Kode unsur pada CPL (salinan murni dari obe.js agar modul ini tidak saling mengimpor). */
 const snDari = (c) => String(c.sn || '').split(/[,;\n]+/).map(x => x.trim().toUpperCase().replace(/^CPL-?/, '')).filter(Boolean);
 
@@ -83,9 +83,9 @@ export function cekSnd(S, pid) {
     if (!(q.ranahBebas || []).includes(c.ranah) && ks.length > q.maksUnsur) lebih.push({ c, n: ks.length, kodes: ks });
   });
   const belum = Object.values(peta).filter(x => !x.oleh.length).sort((a, b) => SND_RANAH.indexOf(a.ranah) - SND_RANAH.indexOf(b.ranah) || urut(a, b));
-  /* draf salinan: bunyi P atau KK prodi ini sama persis dengan bunyi bawaan prodi lain (prodi yang punya rumusan bawaan sendiri dikecualikan) */
+  /* draf salinan: bunyi P atau KK prodi ini sama persis dengan bunyi bawaan prodi lain atau contoh ilustrasi (prodi yang punya rumusan bawaan sendiri dikecualikan) */
   const salinan = [];
-  if (!SND_BAKU_PRODI[pid]) ['P', 'KK'].forEach(r => m[r].forEach(x => { const dari = Object.keys(SND_BAKU_PRODI).find(id => Object.values(SND_BAKU_PRODI[id][r] || {}).includes(x.teks)); if (dari) salinan.push({ kode: x.kode, dari }); }));
+  if (!SND_BAKU_PRODI[pid]) ['P', 'KK'].forEach(r => m[r].forEach(x => { const dari = Object.keys(SND_BAKU_PRODI).find(id => Object.values(SND_BAKU_PRODI[id][r] || {}).includes(x.teks)) || (Object.keys(SND_CONTOH_PRODI).some(id => Object.values(SND_CONTOH_PRODI[id][r] || {}).includes(x.teks)) ? 'contoh ilustrasi' : ''); if (dari) salinan.push({ kode: x.kode, dari }); }));
   return { peta, belum, luar, lebih, cfg: q, master: m, kosongPK: ['P', 'KK'].filter(r => !m[r].length), salinan, jumlah: Object.keys(peta).length, terwakili: Object.values(peta).filter(x => x.oleh.length).length };
 }
 

@@ -4,6 +4,7 @@
 import { S, saveSettings, addLog, toast, esc } from './app.js';
 import { masterSnd, periksaUnsurBaris, ranahPkDari, SND_NAMA, SND_MIN_PK, SND_MAKS_PK, SND_PANJANG_MIN } from './sndikti.js';
 import { unduh, loadXLSX, pratinjau } from './views/ui.js';
+import { SND_CONTOH_PRODI } from './sndikti-data.js';
 
 const nz = (v) => String(v == null ? '' : v).trim();
 const norm = (v) => nz(v).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -29,6 +30,11 @@ export async function templatUnsur(pid) {
   const wp = X.utils.aoa_to_sheet(ptk); wp['!cols'] = [{ wch: 150 }]; X.utils.book_append_sheet(wb, wp, 'PETUNJUK');
   const daf = [[`RUJUKAN (hanya baca): Sikap dan Keterampilan Umum ${jj} menurut Lampiran Permendikbud 3/2020`], [], ['Kode', 'Sikap'], ...m.S.map(x => [x.kode, x.teks]), [], ['Kode', `Keterampilan Umum ${jj}`], ...m.KU.map(x => [x.kode, x.teks])];
   const wd = X.utils.aoa_to_sheet(daf); wd['!cols'] = [{ wch: 12 }, { wch: 140 }]; X.utils.book_append_sheet(wb, wd, 'DAFTAR');
+  const ct = SND_CONTOH_PRODI[pid];
+  if (ct && !(m.P.length || m.KK.length)) {
+    const wc = X.utils.aoa_to_sheet([[`CONTOH ILUSTRASI untuk ${nama} (jenjang ${jj}). Hanya arah, bukan rumusan resmi: kembangkan dan sesuaikan dengan profil lulusan, Body of Knowledge, dan kebutuhan industri prodi. Salin ke lembar UNSUR setelah diubah.`], [], ['Ranah', 'Kode', 'Bunyi unsur (contoh)'], ...['P', 'KK'].flatMap(r => Object.entries(ct[r]).map(([k, v]) => [r, k, v]))]);
+    wc['!cols'] = [{ wch: 10 }, { wch: 10 }, { wch: 150 }]; X.utils.book_append_sheet(wb, wc, 'CONTOH');
+  }
   unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })]), `Template_Unsur_SNDikti_${pid}.xlsx`);
 }
 

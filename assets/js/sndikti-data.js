@@ -119,3 +119,73 @@ export const SND_BAKU_PRODI = {
     }
   }
 };
+
+/* Contoh ILUSTRASI P dan KK untuk empat prodi baru (OF, FS, PM, EB). Bukan rumusan resmi: hanya arah supaya penyusun punya gambaran,
+   dan harus dikembangkan serta disesuaikan prodi (profil lulusan, Body of Knowledge, SKKNI, LAM Teknik atau IABEE).
+   Tidak masuk master; dipakai sebagai bahan salinan draf dan lembar CONTOH di templat Excel. Selama bunyinya belum diubah, audit memberi WARN-SND-03. */
+export const SND_CONTOH_PRODI = {
+  "OF": {
+    "P": {
+      "P01": "Menguasai konsep teoretis matematika, fisika, mekanika fluida, termodinamika, dan komputasi rekayasa untuk mendukung analisis rekayasa energi lepas pantai.",
+      "P02": "Menguasai konsep teoretis secara mendalam mengenai oseanografi, hidrodinamika, serta beban gelombang, angin, dan arus pada struktur lepas pantai.",
+      "P03": "Menguasai konsep teoretis secara mendalam mengenai struktur anjungan lepas pantai (tetap dan terapung), bahan, pondasi, dan integritas struktur.",
+      "P04": "Menguasai konsep teoretis sistem bawah laut (subsea), perpipaan dan riser lepas pantai, serta fasilitas produksi terapung (FPSO).",
+      "P05": "Menguasai pengetahuan faktual mengenai keselamatan operasi lepas pantai, perlindungan lingkungan laut, standar API, DNV, dan ISO, serta pemanfaatan energi angin lepas pantai."
+    },
+    "KK": {
+      "KK01": "Mampu menganalisis masalah rekayasa terdefinisi luas pada beban lingkungan, stabilitas, dan integritas struktur lepas pantai berdasarkan data metocean.",
+      "KK02": "Mampu melaksanakan inspeksi, pemeliharaan, dan operasi fasilitas anjungan serta sistem bawah laut sesuai SOP dan standar API serta DNV.",
+      "KK03": "Mampu merancang struktur, perpipaan, dan sistem tambat sederhana untuk fasilitas lepas pantai menggunakan perangkat lunak rekayasa.",
+      "KK04": "Mampu mensupervisi pekerjaan konstruksi, instalasi, dan pengangkatan (lifting) di lokasi lepas pantai dengan memperhatikan keselamatan.",
+      "KK05": "Mampu menerapkan sistem keselamatan lepas pantai (HSE, tanggap darurat, evakuasi) dan prosedur lindung lingkungan laut."
+    }
+  },
+  "FS": {
+    "P": {
+      "P01": "Menguasai konsep teoretis secara umum matematika terapan, fisika, kimia, dan sifat bahan berbahaya untuk mendukung pekerjaan keselamatan dan kebakaran.",
+      "P02": "Menguasai konsep teoretis secara umum mengenai teori api, perilaku kebakaran, dan klasifikasi bahaya pada fasilitas migas.",
+      "P03": "Menguasai konsep teoretis secara umum mengenai sistem proteksi kebakaran aktif dan pasif serta sistem deteksi dan alarm.",
+      "P04": "Menguasai konsep teoretis secara umum mengenai identifikasi bahaya, penilaian risiko, dan investigasi insiden kerja.",
+      "P05": "Menguasai pengetahuan faktual mengenai peraturan keselamatan dan kesehatan kerja (undang-undang, peraturan menteri, standar NFPA) serta kesehatan kerja dan lingkungan sektor migas."
+    },
+    "KK": {
+      "KK01": "Mampu menyelesaikan pekerjaan identifikasi bahaya dan penilaian risiko berlingkup luas pada fasilitas migas dengan metode yang sesuai.",
+      "KK02": "Mampu mengoperasikan dan memelihara peralatan pemadam, sistem hidran, serta sistem deteksi dan alarm kebakaran sesuai SOP dan standar NFPA.",
+      "KK03": "Mampu menguji dan menginspeksi kelayakan alat proteksi kebakaran serta alat pelindung diri, dan melaporkan hasilnya.",
+      "KK04": "Mampu melaksanakan penanggulangan keadaan darurat (pemadaman, evakuasi, pertolongan pertama) dan latihan tanggap darurat sesuai prosedur.",
+      "KK05": "Mampu menyusun dokumen dan melaksanakan prosedur izin kerja, penyelidikan insiden, serta penyuluhan K3 kepada pekerja yang berada di bawah tanggung jawabnya."
+    }
+  },
+  "PM": {
+    "P": {
+      "P01": "Menguasai konsep teoretis secara umum matematika terapan, fisika, kimia, serta neraca massa dan energi untuk pengolahan migas.",
+      "P02": "Menguasai konsep teoretis secara umum mengenai sifat minyak bumi, gas bumi, dan produk olahannya serta metode pengujian mutu di laboratorium.",
+      "P03": "Menguasai konsep teoretis secara umum mengenai unit operasi pemisahan dan perpindahan panas (distilasi, absorpsi, penukar panas) di kilang.",
+      "P04": "Menguasai konsep teoretis secara umum mengenai unit proses kilang, utilitas, dan instrumentasi pengendalian dasar.",
+      "P05": "Menguasai pengetahuan faktual mengenai keselamatan proses, pengelolaan limbah kilang, dan efisiensi energi."
+    },
+    "KK": {
+      "KK01": "Mampu menyelesaikan pekerjaan analisis data operasi unit pengolahan berlingkup luas dengan metode yang sesuai.",
+      "KK02": "Mampu melakukan pengujian sifat fisika dan kimia bahan baku serta produk migas sesuai standar ASTM dan SOP laboratorium.",
+      "KK03": "Mampu mengoperasikan dan memantau parameter unit proses dan utilitas kilang serta menangani gangguan operasi sederhana.",
+      "KK04": "Mampu memelihara dan menguji kinerja peralatan proses tingkat dasar (pompa, penukar panas, kolom) serta melaporkan hasilnya.",
+      "KK05": "Mampu melaksanakan prosedur keselamatan proses dan pengelolaan limbah kilang sesuai regulasi K3L."
+    }
+  },
+  "EB": {
+    "P": {
+      "P01": "Menguasai konsep teoretis matematika, fisika, kimia, termodinamika, dan kelistrikan dasar untuk mendukung analisis rekayasa energi baru terbarukan.",
+      "P02": "Menguasai konsep teoretis secara mendalam mengenai konversi energi surya, angin, biomassa atau biofuel, dan panas bumi.",
+      "P03": "Menguasai konsep teoretis secara mendalam mengenai hidrogen, penyimpanan energi (baterai), dan sistem kelistrikan terbarukan (inverter dan jaringan mikro).",
+      "P04": "Menguasai konsep teoretis sistem kendali, instrumentasi, integrasi pembangkit terbarukan ke jaringan, serta pemantauan berbasis digital.",
+      "P05": "Menguasai pengetahuan faktual mengenai kebijakan transisi energi, ekonomi energi, pengelolaan karbon, dan keselamatan instalasi energi terbarukan."
+    },
+    "KK": {
+      "KK01": "Mampu menganalisis masalah rekayasa terdefinisi luas pada potensi sumber, kinerja konversi, dan efisiensi sistem energi baru terbarukan berdasarkan data lapangan.",
+      "KK02": "Mampu merancang sistem pembangkit energi terbarukan skala kecil sampai menengah (PLTS, PLTB, biogas atau biofuel) beserta penyimpanan energinya menggunakan perangkat lunak simulasi.",
+      "KK03": "Mampu melaksanakan instalasi, komisioning, pengujian kinerja, dan pemeliharaan sistem energi terbarukan sesuai SOP dan standar IEC.",
+      "KK04": "Mampu mengoperasikan dan mengoptimasi integrasi sistem energi terbarukan dengan sistem kendali dan pemantauan digital.",
+      "KK05": "Mampu menerapkan K3, lindung lingkungan, serta analisis kelayakan tekno-ekonomi dan emisi karbon proyek energi terbarukan."
+    }
+  }
+};

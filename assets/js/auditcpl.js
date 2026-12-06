@@ -205,15 +205,15 @@ export function auditPeta(S, pid) {
   if (sn.kosongPK.length) add('a14', 14, 'kuning', 'Unsur Pengetahuan dan Keterampilan Khusus prodi belum dirumuskan (WARN-SND-02)', `Prodi ini belum punya rumusan unsur ${sn.kosongPK.map(r => SND_NAMA[r]).join(' dan ')}. CPL hanya dapat mengacu kode tanpa bunyi, sehingga keselarasan dengan SN Dikti belum dapat diperiksa.`,
     'Unsur Pengetahuan dan Keterampilan Khusus adalah penjabaran kedalaman jenjang untuk bidang prodi. Tanpa rumusannya, kode yang dipilih CPL tidak punya makna yang bisa diaudit.',
     'Buka menu CPL, kartu Master unsur SN Dikti: unduh Templat unsur P dan KK, isi bunyinya sesuai aturan awalan, lalu unggah. Bisa juga memakai tombol Tambah unsur.', { sidik: sn.kosongPK.join(','), tuju: {}, tautan: hashCpl });
-  if (sn.salinan.length) add('a15', 15, 'kuning', 'Bunyi unsur SN Dikti masih sama persis dengan prodi lain (WARN-SND-03)', `${sn.salinan.length} unsur masih draf salinan: ${daftar(sn.salinan, x => `${x.kode} (dari ${x.dari})`)}.`,
-    'Unsur Pengetahuan dan Keterampilan Khusus harus menggambarkan bidang prodi ini. Bunyi yang sama persis dengan prodi lain berarti belum disesuaikan.',
+  if (sn.salinan.length) add('a15', 15, 'kuning', 'Bunyi unsur SN Dikti masih sama persis dengan prodi lain atau contoh ilustrasi (WARN-SND-03)', `${sn.salinan.length} unsur masih draf salinan: ${daftar(sn.salinan, x => `${x.kode} (dari ${x.dari})`)}.`,
+    'Unsur Pengetahuan dan Keterampilan Khusus harus menggambarkan bidang prodi ini. Bunyi yang sama persis dengan prodi lain atau dengan contoh ilustrasi berarti belum disesuaikan.',
     'Ketuk tiap unsur di kartu Master unsur SN Dikti (menu CPL) lalu ubah bunyinya sesuai bidang prodi, atau unduh templat, sesuaikan, dan unggah.', { sidik: sn.salinan.map(x => x.kode).join(','), tuju: {}, tautan: hashCpl });
   if (sn.belum.length) {
     const kel = {}; sn.belum.forEach(x => { (kel[x.ranah] = kel[x.ranah] || []).push(x.kode); });
     const rinci = Object.keys(kel).map(r => `${SND_NAMA[r]}: ${kel[r].join(', ')}`).join('; ');
     add('a12', 12, 'kuning', 'Ada unsur SN Dikti yang belum terwakili CPL mana pun (WARN-SND-01)', `${sn.belum.length} dari ${sn.jumlah} unsur belum dikaitkan oleh satu CPL pun. ${rinci}.`,
       'Unsur SN Dikti adalah acuan nasional lulusan. Unsur yang tidak dikaitkan CPL manapun berarti ada kompetensi acuan yang tidak punya wadah ukur di kurikulum prodi.',
-      'Buka menu CPL, ubah CPL yang paling relevan dan centang unsur itu (cukup 1 sampai 2 unsur per CPL, kecuali Sikap), atau tambah CPL baru bila memang belum ada yang mewakili.',
+      'Buka menu CPL, ubah CPL yang paling relevan dan centang unsur itu (cukup 1 sampai 2 unsur per CPL, kecuali Sikap dan Keterampilan Umum), atau tambah CPL baru bila memang belum ada yang mewakili.',
       { sidik: sn.belum.map(x => x.kode).join(','), tuju: {}, tautan: hashCpl });
   }
   if (sn.lebih.length || sn.luar.length) {
@@ -222,7 +222,7 @@ export function auditPeta(S, pid) {
     if (sn.luar.length) b.push(`${sn.luar.length} kode unsur tidak ada di master: ${daftar(sn.luar, x => `${kd(x.c)} ${x.k}`)}`);
     add('a13', 13, 'kuning', 'Pengaitan unsur SN Dikti terlalu lebar atau memakai kode di luar master', b.join('. ') + '.',
       'CPL yang dikaitkan ke terlalu banyak unsur sulit ditelusuri dan diaudit, dan kode di luar master tidak punya bunyi acuan.',
-      'Pilih 1 sampai 2 unsur yang paling relevan untuk tiap CPL (Sikap boleh lebih banyak). Kode di luar master: pilih kode yang ada, atau tambahkan lewat kartu Master unsur SN Dikti bila memang perlu.',
+      'Pilih 1 sampai 2 unsur yang paling relevan untuk tiap CPL (Sikap dan Keterampilan Umum boleh lebih banyak). Kode di luar master: pilih kode yang ada, atau tambahkan lewat kartu Master unsur SN Dikti bila memang perlu.',
       { sidik: b.join('|'), tuju: { cpl: [...sn.lebih.map(x => x.c.id), ...sn.luar.map(x => x.c.id)] }, tautan: hashCpl });
   }
 

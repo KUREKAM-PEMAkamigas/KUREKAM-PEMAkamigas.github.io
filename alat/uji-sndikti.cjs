@@ -39,6 +39,16 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     const So = { prodi: [{ id: 'OF' }], settings: {}, cpl: cpl.map(c => ({ ...c, prodi: 'OF', sn: c.ranah === 'S' ? 'S01' : '' })), mk: [], rps: [], sub: [], cpmk: [] }; o.of = M.cekSnd(So, 'OF').belum.map(x => x.ranah).filter((v, i, a) => a.indexOf(v) === i).join(',');
     /* gerbang tidak terkunci oleh aturan 12 dan 13 */
     o.gerbang = au.items.filter(i => i.aturan <= 7).length;
+    const bar = (no, r, k, t) => ({ no, ranah: r, kode: k, teks: t });
+    const P1 = 'Menguasai konsep teoretis secara umum dan secara mendalam mengenai sistem perpipaan migas.';
+    const x1 = M.periksaUnsurBaris([bar(2, 'P', 'P01', P1), bar(3, 'Pengetahuan', '', P1.replace('perpipaan', 'tangki')), bar(4, 'KK', 'KK01', 'Mampu merancang sistem perpipaan sesuai standar dan spesifikasi desain.')], 'D4', { P: ['P01'], KK: [] });
+    o.px1 = [x1.ok.length, x1.galat.length, x1.ok[1].kode, x1.ok[1].baru, x1.ok[0].baru];
+    const x2 = M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Memahami konsep dasar perpipaan dan tangki migas.'), bar(3, 'KK', 'P02', 'Mampu merancang sistem perpipaan sesuai standar.'), bar(4, 'KK', 'KK01', 'Menguasai konsep rancangan sistem perpipaan migas.'), bar(5, 'P', 'P03', 'pendek'), bar(6, 'X', 'P04', P1), bar(7, 'P', 'P01', P1)], 'D4', {});
+    o.px2 = x2.galat.map(g => g.no).join(',');
+    const x3 = M.periksaUnsurBaris([bar(2, 'S', 'S01', 'abc'), bar(3, 'KU', '', 'abc')], 'D4', {}); o.px3 = [x3.ok.length, x3.galat.length, x3.catatan.length];
+    o.px4 = [M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum bidang pengolahan migas dasar.')], 'D4', {}).peringatan.filter(x => x.no).length, M.periksaUnsurBaris([bar(2, 'P', 'P01', 'Menguasai konsep teoretis secara umum dan secara mendalam bidang migas.')], 'D3', {}).peringatan.filter(x => x.no).length];
+    const Sk = { prodi: [{ id: 'TP' }, { id: 'EB' }], settings: {}, cpl: [], mk: [], rps: [], sub: [], cpmk: [] };
+    o.kosongPK = [M.cekSnd(Sk, 'EB').kosongPK.join(','), M.cekSnd(Sk, 'TP').kosongPK.length, (A.auditPeta(Sk, 'EB').items.find(i => i.aturan === 14) || {}).tingkat, !!A.auditPeta(Sk, 'TP').items.find(i => i.aturan === 14)];
     return o;
   });
   lapor(JSON.stringify(R.jml) === '[10,5,9,5]' && R.perProdi, 'TP: S10, P5, KU9, KK5', R.jml);
@@ -60,6 +70,11 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(R.a12 && R.a12[0] === 'kuning' && R.a12[1] === 'a12' && R.a12[2] && R.a12[3], 'aturan 12 WARN-SND-01 kuning', R.a12);
   lapor(R.a13 && R.a13[0] === 'kuning' && R.a13[1] && R.a13[2] && R.a13[3] === 2, 'aturan 13 kuning', R.a13);
   lapor(!/P|KK|KU/.test(R.of.replace('KU', '')) || R.of === 'KU' || R.of === 'S,KU' || R.of === 'KU,S', 'prodi tanpa master: tidak ada peringatan P dan KK', R.of);
+  lapor(R.px1[0] === 3 && R.px1[1] === 0 && R.px1[2] === 'P02' && R.px1[3] && !R.px1[4], 'unggah valid: kode kosong diberi nomor berikutnya, P01 dianggap pembaruan', R.px1);
+  lapor(R.px2 === '2,3,4,5,6,7', 'unggah salah: awalan, kode lintas ranah, terlalu pendek, ranah asing, kode ganda ditolak (nomor baris)', R.px2);
+  lapor(JSON.stringify(R.px3) === '[0,0,2]', 'baris S dan KU dilewati dengan catatan', R.px3);
+  lapor(JSON.stringify(R.px4) === '[1,1]', 'peringatan kedalaman: D4 tanpa mendalam, D3 dengan mendalam', R.px4);
+  lapor(R.kosongPK[0] === 'P,KK' && R.kosongPK[1] === 0 && R.kosongPK[2] === 'kuning' && R.kosongPK[3] === false, 'WARN-SND-02: prodi tanpa P dan KK kuning, prodi berunsur tidak', R.kosongPK);
   lapor(R.a12 && R.a13, 'aturan 12 dan 13 bernomor di atas 7 sehingga tidak masuk gerbang');
 
   console.log('Antarmuka');
@@ -102,6 +117,35 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   await pg.click('#master-snd tr[data-snd=KK01]'); await pg.waitForTimeout(400);
   lapor(await pg.evaluate(() => !document.querySelector('#fd-del')), 'unsur bawaan tidak bisa dihapus');
   await pg.evaluate(() => document.querySelector('[data-close]').click()); await pg.waitForTimeout(300);
+  /* prodi baru: templat dan unggah */
+  await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); if (!A.S.prodi.find(p => p.id === 'EB')) A.S.prodi.push({ id: 'EB', nama: 'D4 Teknologi Rekayasa Energi Baru Terbarukan', jenjang: 'D4', usulan: true }); A.ctx.role = 'prodi'; A.ctx.prodi = 'EB'; A.rerender(); }); await pg.waitForTimeout(800);
+  let bn = await pg.evaluate(() => { const c = document.querySelector('#master-snd'); return { banner: /belum dirumuskan/.test(c.textContent), buka: document.querySelector('#snd-panduan').open, tpl: !!document.querySelector('#snd-tpl'), imp: !!document.querySelector('#snd-imp'), baris: c.querySelectorAll('tr[data-snd]').length }; });
+  lapor(bn.banner && bn.buka && bn.tpl && bn.imp && bn.baris === 19, 'prodi baru: banner belum dirumuskan, panduan terbuka, tombol templat dan unggah, S 10 + KU 9', bn);
+  const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#snd-tpl')]); const jalur = '/tmp/sn2/tpl_EB.xlsx'; await dl.saveAs(jalur);
+  lapor(dl.suggestedFilename() === 'Template_Unsur_SNDikti_EB.xlsx', 'templat terunduh', dl.suggestedFilename());
+  const isi = require('child_process').execFileSync('python3', ['-c', "import openpyxl,sys;w=openpyxl.load_workbook(sys.argv[1]);print(w.sheetnames);u=w['UNSUR'];print(u.max_row,[c.value for c in u[1]],[c.value for c in u[2]]);print(w['PETUNJUK'].max_row,w['DAFTAR'].max_row)", jalur]).toString();
+  lapor(/'UNSUR', 'PETUNJUK', 'DAFTAR'/.test(isi) && /11 \['Ranah/.test(isi), 'templat: lembar UNSUR (10 baris kosong), PETUNJUK, DAFTAR', isi.slice(0, 200));
+  const buatXlsx = (rows) => pg.evaluate(async (r) => { const X = window.XLSX || await (await import('/assets/js/views/ui.js')).loadXLSX(); const ws = X.utils.aoa_to_sheet(r); const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'UNSUR'); return Array.from(new Uint8Array(X.write(wb, { bookType: 'xlsx', type: 'array' }))); }, rows);
+  const head = ['Ranah (P atau KK)', 'Kode (kosongkan untuk unsur baru)', 'Bunyi unsur'];
+  const salah = await buatXlsx([head, ['P', 'P01', 'Memahami konsep dasar energi terbarukan.'], ['KK', 'KK01', 'Mampu merancang sistem pembangkit surya atap sesuai standar.']]);
+  await pg.setInputFiles('#snd-file', { name: 'salah.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(salah) }); await pg.waitForTimeout(1200);
+  const md = await pg.evaluate(() => { const m = document.querySelector('.modal'); return m ? m.textContent : ''; });
+  lapor(/melanggar aturan wajib/.test(md) && /Baris 2/.test(md) && /Menguasai/.test(md), 'unggah salah ditolak dengan nomor baris dan aturan awalan', md.slice(0, 220));
+  await pg.click('.modal [data-y]'); await pg.waitForTimeout(300);
+  lapor(await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); return !(A.S.settings.sndikti && A.S.settings.sndikti.prodi && A.S.settings.sndikti.prodi.EB); }), 'unggah salah tidak menyimpan apa pun');
+  const P = ['energi surya fotovoltaik', 'energi angin', 'biomassa dan biofuel', 'panas bumi', 'penyimpanan energi'].map(t => 'Menguasai konsep teoretis secara umum dan secara mendalam mengenai ' + t + '.');
+  const K = ['menganalisis', 'merancang', 'melaksanakan', 'mengoptimasi', 'mensupervisi'].map(t => 'Mampu ' + t + ' sistem energi baru terbarukan sesuai standar dan spesifikasi teknis.');
+  const benar = await buatXlsx([head, ...P.map(t => ['P', '', t]), ...K.map(t => ['KK', '', t])]);
+  await pg.setInputFiles('#snd-file', { name: 'benar.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(benar) }); await pg.waitForTimeout(1200);
+  const md2 = await pg.evaluate(() => { const m = document.querySelector('.modal'); return m ? m.textContent : ''; });
+  lapor(/10<\/b> unsur baru|10 unsur baru/.test(md2) || /10unsur baru/.test(md2.replace(/\s/g, '')) , 'unggah benar menampilkan ringkasan 10 unsur baru', md2.slice(0, 160));
+  await pg.click('.modal [data-y]'); await pg.waitForTimeout(1000);
+  const hs = await pg.evaluate(async () => { const M = await import('/assets/js/sndikti.js'), A = await import('/assets/js/app.js'), m = M.masterSnd(A.S, 'EB'), c = document.querySelector('#master-snd'); return { P: m.P.map(x => x.kode).join(','), KK: m.KK.length, banner: /belum dirumuskan/.test(c.textContent), baris: c.querySelectorAll('tr[data-snd]').length, a14: !!(await import('/assets/js/auditcpl.js')).auditPeta(A.S, 'EB').items.find(i => i.aturan === 14) }; });
+  lapor(hs.P === 'P01,P02,P03,P04,P05' && hs.KK === 5 && !hs.banner && hs.baris === 29 && !hs.a14, 'setelah unggah: kode P01-P05 dan KK01-KK05, banner hilang, 29 baris, WARN-SND-02 hilang', hs);
+  await pg.click('#add'); await pg.waitForTimeout(400); await pg.selectOption('[name=ranah]', 'P'); await pg.waitForTimeout(200);
+  lapor(await pg.evaluate(() => /energi surya/.test(document.querySelector('[data-multi=sn] .snrow').textContent)), 'formulir CPL prodi baru menampilkan bunyi hasil unggahan');
+  await pg.evaluate(() => document.querySelector('[data-close]').click()); await pg.waitForTimeout(300);
+  await pg.screenshot({ path: '/tmp/sn2/f_prodibaru.png' });
   /* admin: S terbuka, prodi: tidak */
   await pg.evaluate(async () => { const A = await import('/assets/js/app.js'); A.ctx.role = 'admin'; A.rerender(); }); await pg.waitForTimeout(600);
   lapor(await pg.evaluate(() => document.querySelectorAll('#master-snd [data-snd-tambah]').length) === 4, 'admin boleh menambah di keempat ranah');

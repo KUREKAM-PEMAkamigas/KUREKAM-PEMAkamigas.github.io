@@ -82,5 +82,41 @@ export function cekSnd(S, pid) {
     if (!(q.ranahBebas || []).includes(c.ranah) && ks.length > q.maksUnsur) lebih.push({ c, n: ks.length, kodes: ks });
   });
   const belum = Object.values(peta).filter(x => !x.oleh.length).sort((a, b) => SND_RANAH.indexOf(a.ranah) - SND_RANAH.indexOf(b.ranah) || urut(a, b));
-  return { peta, belum, luar, lebih, cfg: q, master: m, jumlah: Object.keys(peta).length, terwakili: Object.values(peta).filter(x => x.oleh.length).length };
+  return { peta, belum, luar, lebih, cfg: q, master: m, kosongPK: ['P', 'KK'].filter(r => !m[r].length), jumlah: Object.keys(peta).length, terwakili: Object.values(peta).filter(x => x.oleh.length).length };
+}
+
+/* ====== Pengisian P dan KK lewat Excel: pemeriksaan aturan (murni) ====== */
+export const AWAL_SND = { P: /^menguasai\b/i, KK: /^mampu\b/i };
+export const SND_MIN_PK = 3, SND_MAKS_PK = 10, SND_PANJANG_MIN = 25;
+const RANAH_NAMA_PK = { p: 'P', pengetahuan: 'P', kk: 'KK', keterampilankhusus: 'KK', s: 'S', sikap: 'S', ku: 'KU', keterampilanumum: 'KU' };
+export const ranahPkDari = (v) => RANAH_NAMA_PK[String(v || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
+
+/** Periksa baris isian unsur P dan KK dari Excel.
+    baris: [{ no, ranah, kode, teks }]; jj: 'D3'|'D4'; ada: { P:[kode], KK:[kode] } (kode yang sudah di aplikasi).
+    Hasil { ok:[{no,ranah,kode,teks,baru}], galat:[{no,pesan}], peringatan:[{no,pesan}], catatan:[...] }.
+    Galat menahan penyimpanan; peringatan hanya diberitahukan. */
+export function periksaUnsurBaris(baris, jj, ada = {}) {
+  const ok = [], galat = [], peringatan = [], catatan = [], lihat = new Set(), maks = { P: 0, KK: 0 };
+  ['P', 'KK'].forEach(r => (ada[r] || []).forEach(k => { maks[r] = Math.max(maks[r], noSnd(k)); }));
+  baris.forEach(b => { const r = ranahPkDari(b.ranah); if (r && b.kode) { const k = String(b.kode).trim().toUpperCase(); if (ranahSnd(k) === r) maks[r] = Math.max(maks[r], noSnd(k)); } });
+  baris.forEach(b => {
+    const r = ranahPkDari(b.ranah), teks = String(b.teks || '').replace(/\s+/g, ' ').trim(), no = b.no;
+    if (!r) { galat.push({ no, pesan: `ranah "${b.ranah || ''}" tidak dikenal. Isi P atau KK.` }); return; }
+    if (r === 'S' || r === 'KU') { catatan.push(`baris ${no}: unsur ${r} ditetapkan nasional dan hanya diubah admin, baris ini dilewati.`); return; }
+    let kode = String(b.kode || '').trim().toUpperCase(), baru = false;
+    if (kode && ranahSnd(kode) !== r) { galat.push({ no, pesan: `kode ${kode} tidak sesuai ranah ${r}. Kode ${r} diawali ${r} disusul nomor, misalnya ${kodeSnd(r, 1)}.` }); return; }
+    if (!kode) { maks[r] += 1; kode = kodeSnd(r, maks[r]); baru = true; catatan.push(`baris ${no}: kode kosong, diberi ${kode}.`); }
+    if (lihat.has(kode)) { galat.push({ no, pesan: `kode ${kode} muncul lebih dari sekali di Excel.` }); return; }
+    lihat.add(kode);
+    if (teks.length < SND_PANJANG_MIN) { galat.push({ no, pesan: `bunyi ${kode} terlalu pendek (kurang dari ${SND_PANJANG_MIN} huruf). Tuliskan rumusan lengkap.` }); return; }
+    if (!AWAL_SND[r].test(teks)) { galat.push({ no, pesan: r === 'P' ? `bunyi ${kode} harus diawali "Menguasai" (contoh: Menguasai konsep teoretis … ).` : `bunyi ${kode} harus diawali "Mampu" disusul kata kerja kerja (contoh: Mampu menganalisis … ).` }); return; }
+    if (r === 'P') {
+      if (jj === 'D4' && !/mendalam|bagian khusus/i.test(teks)) peringatan.push({ no, pesan: `${kode}: untuk D4 lazimnya memuat konsep teoretis umum dan bagian khusus yang mendalam (Pasal 9 ayat 2). Periksa apakah kedalamannya sudah tertulis.` });
+      if (jj === 'D3' && /mendalam/i.test(teks)) peringatan.push({ no, pesan: `${kode}: untuk D3 batas kedalamannya konsep teoretis secara umum (Pasal 9 ayat 2); kata "mendalam" lazimnya untuk D4.` });
+    }
+    if (/\b(menguasai|memahami)\b/i.test(teks.split(/\s+/).slice(0, 3).join(' ')) && r === 'KK') peringatan.push({ no, pesan: `${kode}: Keterampilan Khusus sebaiknya diawali "Mampu"; penguasaan konsep termasuk ranah Pengetahuan.` });
+    ok.push({ no, ranah: r, kode, teks, baru: !(ada[r] || []).includes(kode) });
+  });
+  ['P', 'KK'].forEach(r => { const n = new Set([...(ada[r] || []), ...ok.filter(x => x.ranah === r).map(x => x.kode)]).size; if (ok.some(x => x.ranah === r) && (n < SND_MIN_PK || n > SND_MAKS_PK)) peringatan.push({ no: 0, pesan: `jumlah unsur ${SND_NAMA[r]} menjadi ${n}. Lazimnya ${SND_MIN_PK} sampai ${SND_MAKS_PK} butir per prodi.` }); });
+  return { ok, galat, peringatan, catatan };
 }

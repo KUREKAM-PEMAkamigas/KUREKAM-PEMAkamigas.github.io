@@ -202,6 +202,9 @@ export function auditPeta(S, pid) {
 
   /* Aturan 12 dan 13: keselarasan CPL dengan master unsur SN Dikti (anjuran kuning; tidak mengunci gerbang). */
   const sn = cekSnd(S, pid), hashCpl = { teks: 'Buka CPL', hash: '#cpl' };
+  if (sn.kosongPK.length) add('a14', 14, 'kuning', 'Unsur Pengetahuan dan Keterampilan Khusus prodi belum dirumuskan (WARN-SND-02)', `Prodi ini belum punya rumusan unsur ${sn.kosongPK.map(r => SND_NAMA[r]).join(' dan ')}. CPL hanya dapat mengacu kode tanpa bunyi, sehingga keselarasan dengan SN Dikti belum dapat diperiksa.`,
+    'Unsur Pengetahuan dan Keterampilan Khusus adalah penjabaran kedalaman jenjang untuk bidang prodi. Tanpa rumusannya, kode yang dipilih CPL tidak punya makna yang bisa diaudit.',
+    'Buka menu CPL, kartu Master unsur SN Dikti: unduh Templat unsur P dan KK, isi bunyinya sesuai aturan awalan, lalu unggah. Bisa juga memakai tombol Tambah unsur.', { sidik: sn.kosongPK.join(','), tuju: {}, tautan: hashCpl });
   if (sn.belum.length) {
     const kel = {}; sn.belum.forEach(x => { (kel[x.ranah] = kel[x.ranah] || []).push(x.kode); });
     const rinci = Object.keys(kel).map(r => `${SND_NAMA[r]}: ${kel[r].join(', ')}`).join('; ');

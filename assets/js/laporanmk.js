@@ -128,7 +128,7 @@ function blokKelas(M, o) {
   B.push({ k: 'tbl', w: [3000, W - 3000], sz, rows: id.map(x => [{ t: `**${x[0]}**`, shade: ABU }, x[1]]) });
 
   B.push({ k: 'h', lvl: 1, t: '2. Pemetaan CPL, CPMK, Sub-CPMK, dan Penilaian' });
-  B.push({ k: 'p', t: 'Skor CPMK adalah rata-rata berbobot komponen penilaian yang mengukurnya; skor CPL adalah rata-rata berbobot CPMK yang memuat CPL itu; skor Sub-CPMK adalah rata-rata berbobot komponen yang dipetakan ke Sub-CPMK tersebut.', sz: 19 });
+  B.push({ k: 'p', t: 'Bobot Sub-CPMK dihitung dari skor taksonomi Bloom dikali minggu efektif (Sj × Wj) dengan pembulatan Hamilton, bobot CPMK adalah jumlah bobot Sub-CPMK-nya, dan porsi CPL pada mata kuliah mengikuti level I/R/M (K = SKS × indeks). Nilai Sub-CPMK = Σ (skor × bobot komponen pada Sub-CPMK itu) ÷ bobot Sub-CPMK; nilai CPMK = Σ (nilai Sub-CPMK × bobotnya) ÷ bobot CPMK; nilai CPL pada mata kuliah adalah rata-rata berbobot CPMK yang memuat CPL itu; nilai akhir = Σ (nilai CPMK × bobot CPMK), sama dengan hitungan komponen tradisional.', sz: 19 });
   const cplMk = Array.from(new Set(M.cp.flatMap(c => c.cpl || []))).map(i => S.cpl.find(c => c.id === i)).filter(Boolean).sort(urut);
   if (cplMk.length) B.push({ k: 'tbl', w: [1500, W - 1500], sz, head: 1, rows: [kep(['CPL', 'Rumusan CPL yang dibebankan'], sz), ...cplMk.map(c => [{ t: `**${c.kode}**` }, c.teks || ''])] });
   const w2 = [1400, W - 1400 - 1500 - 2400 - 1500, 1500, 2400, 1500];

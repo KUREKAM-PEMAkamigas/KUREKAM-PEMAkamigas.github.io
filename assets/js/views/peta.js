@@ -5,6 +5,7 @@ import { GRUP, BUTIR_IABEE } from '../config.js';
 import { chart, AX, PAL } from '../charts.js';
 import { byProdi, struktur, param, jpOf, sksOf, grupOf, warnaGrup, fmt, jpRange, trace, iabeeOf } from '../rules.js';
 import { head, ro, prodiName, short } from './ui.js';
+import { IRM, NAMA_IRM, irmOf, bobotAntarCpl, porsiCplMk, modeCplOf, skorK } from '../bobotcpl.js';
 
 export function petaView(el) {
   const P = param(S), R = struktur(S, ctx.prodi), mk = byProdi(S.mk, ctx.prodi), ed = can('susun');
@@ -22,6 +23,7 @@ export function petaView(el) {
   <div class="card" style="margin-top:18px">${head('Alur prasyarat', 'Garis menghubungkan MK prasyarat ke MK lanjutannya. Kolom = semester.', 'link', '#f472b6')}<div class="chart" id="c-pre"></div></div>
   <div class="card" style="margin-top:18px">${head('Jaringan CPL → bahan kajian → mata kuliah', 'Lebar pita = SKS. Sentuh atau arahkan kursor untuk menelusuri dukungan suatu CPL.', 'layers', '#8b5cf6')}<div class="chart" style="height:600px" id="c-san"></div></div>`;
 
+  kartuBobotCpl(el, mk, ed);
   const sm = [1, 2, 3, 4, 5, 6, 7, 8];
   chart(el.querySelector('#c-tp'), { tooltip: { trigger: 'axis' }, legend: { top: 0 }, grid: { left: 8, right: 8, top: 34, bottom: 8, containLabel: true },
     xAxis: { type: 'category', data: sm.map(s => 'S' + s), ...AX }, yAxis: [{ type: 'value', name: 'SKS', ...AX }, { type: 'value', name: 'JP/mg', ...AX, splitLine: { show: false } }],
@@ -117,4 +119,34 @@ export function matriksView(el) {
   }
   chart(el.querySelector('#c-cpl'), { tooltip: { trigger: 'axis' }, legend: { top: 0 }, grid: { left: 8, right: 8, top: 34, bottom: 8, containLabel: true }, xAxis: { type: 'category', data: cpl.map(c => c.kode), ...AX }, yAxis: [{ type: 'value', name: 'MK', ...AX }, { type: 'value', name: 'SKS', ...AX, splitLine: { show: false } }],
     series: [{ name: 'Jumlah MK', type: 'bar', barWidth: 22, data: cpl.map(c => mk.filter(m => (m.cpl || []).includes(c.id)).length), itemStyle: { color: '#0ea5e9', borderRadius: [8, 8, 0, 0] } }, { name: 'SKS', type: 'line', yAxisIndex: 1, smooth: true, data: cpl.map(c => mk.filter(m => (m.cpl || []).includes(c.id)).reduce((a, m) => a + sksOf(m), 0)), lineStyle: { width: 3, color: '#f5a524' }, itemStyle: { color: '#f5a524' } }] });
+}
+
+
+/* ---------- Bobot CPL tingkat prodi, level I/R/M, dan porsi CPL dalam MK (panduan pembobotan) ---------- */
+function kartuBobotCpl(el, mk, ed) {
+  const pid = ctx.prodi, A = bobotAntarCpl(S, pid), kd = (id) => (S.cpl.find(c => c.id === id) || {}).kode || id, total = A.reduce((a, x) => a + x.bobot, 0);
+  const baris = mk.slice().sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama)).filter(m => (m.cpl || []).length);
+  const chip = (m, id, por) => `<span class="tag" style="--c:#6366f1;gap:4px;white-space:nowrap">${esc(kd(id))} ${ed ? `<select class="inp" style="width:auto;padding:0 2px;font-size:12px" data-irm="${esc(m.id)}|${esc(id)}">${Object.keys(IRM).map(k => `<option value="${k}" ${irmOf(m, id) === k ? 'selected' : ''}>${k}</option>`).join('')}</select>` : `<b>${irmOf(m, id)}</b>`} · ${fmt(por[id], 1)}%</span>`;
+  const html = `<div class="card" style="margin-top:18px" id="kt-bobot">${head('Bobot CPL dan level I/R/M', 'Dasar: K = SKS × indeks level (I = 1, R = 2, M = 3). Bobot CPL = total K CPL itu ÷ total K semua CPL. Porsi CPL dalam MK = K CPL itu ÷ K semua CPL pada MK tersebut.', 'target', '#0ea5e9')}
+    <div class="ribbon info">${icon('info')} <span>Level bawaan mengikuti semester (1–2 = I, 3–5 = R, 6–8 = M) dan dapat diubah di bawah. Bobot CPL dapat dikunci prodi untuk CPL penciri; sisanya dibagi menurut K dan dibulatkan Hamilton agar total tepat 100%.</span></div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th><th class="num">MK</th><th class="num">Total K</th><th class="num">Bobot CPL (%)</th>${ed ? '<th>Kunci bobot (opsional)</th>' : ''}</tr></thead><tbody>
+      ${A.map(x => `<tr><td><b>${esc(x.c.kode)}</b><div class="small muted" style="white-space:normal">${esc(short(x.c.teks, 90))}</div></td><td class="num">${x.mk}</td><td class="num">${x.T}</td><td class="num"><b>${fmt(x.bobot, 2)}</b>${x.manual ? ' <span class="tag" style="--c:#f5a524">dikunci</span>' : ''}</td>${ed ? `<td><input class="inp pnum" type="number" min="0" max="100" step="0.01" placeholder="otomatis" value="${+x.c.bobotProdi > 0 ? x.c.bobotProdi : ''}" data-bc="${esc(x.c.id)}"></td>` : ''}</tr>`).join('')}
+      <tr><td><b>Jumlah</b></td><td></td><td class="num">${A.reduce((a, x) => a + x.T, 0)}</td><td class="num"><b>${fmt(total, 2)}</b></td>${ed ? '<td></td>' : ''}</tr>
+    </tbody></table></div>
+    <div class="small muted" style="margin:14px 0 6px"><b>Level dan porsi CPL pada tiap mata kuliah.</b> Mode Top-Down: porsi dikunci prodi dari level di atas. Mode Bottom-Up: porsi dihitung dari bobot CPMK pada RPS.</div>
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mata kuliah</th><th class="num">SKS</th><th>CPL · level · porsi</th><th>Mode</th></tr></thead><tbody>
+      ${baris.map(m => { const por = porsiCplMk(S, m); return `<tr><td class="small"><b>S${m.smt}</b> ${esc(short(m.nama, 38))}</td><td class="num">${m.T + m.P}</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">${(m.cpl || []).map(id => chip(m, id, por)).join('')}</div></td><td>${ed ? `<select class="inp" data-mode="${esc(m.id)}"><option value="top" ${modeCplOf(S, m) === 'top' ? 'selected' : ''}>Top-Down</option><option value="bottom" ${modeCplOf(S, m) === 'bottom' ? 'selected' : ''}>Bottom-Up</option></select>` : (modeCplOf(S, m) === 'top' ? 'Top-Down' : 'Bottom-Up')}</td></tr>`; }).join('') || '<tr><td colspan="4" class="muted">Belum ada MK yang dibebani CPL.</td></tr>'}
+    </tbody></table></div></div>`;
+  const anchor = el.querySelector('#c-tp'); const tuju = anchor ? anchor.closest('.card') : null;
+  if (tuju) tuju.insertAdjacentHTML('beforebegin', html); else el.insertAdjacentHTML('beforeend', html);
+  if (!ed) return;
+  el.querySelectorAll('[data-irm]').forEach(x => x.onchange = async () => { const [mid, cid] = x.dataset.irm.split('|'), m = S.mk.find(q => q.id === mid); if (!m) return; await save('mk', { ...m, irm: { ...(m.irm || {}), [cid]: x.value } }, `Level ${x.value} untuk ${kd(cid)} pada ${m.nama}`); rerender(); });
+  el.querySelectorAll('[data-mode]').forEach(x => x.onchange = async () => { const m = S.mk.find(q => q.id === x.dataset.mode); if (!m) return; await save('mk', { ...m, modeCpl: x.value }, `Mode porsi CPL ${x.value} pada ${m.nama}`); rerender(); });
+  el.querySelectorAll('[data-bc]').forEach(x => x.onchange = async () => {
+    const c = S.cpl.find(q => q.id === x.dataset.bc); if (!c) return; const v = x.value === '' ? 0 : +x.value;
+    if (v < 0 || v > 100) { toast('Bobot harus 0 sampai 100.'); return; }
+    const lain = A.filter(q => q.manual && q.c.id !== c.id).reduce((a, q) => a + q.bobot, 0); if (v + lain > 100) { toast('Jumlah bobot yang dikunci melebihi 100%.'); return; }
+    const doc = { ...c }; if (v > 0) doc.bobotProdi = v; else delete doc.bobotProdi;
+    await save('cpl', doc, `Bobot CPL ${c.kode}: ${v > 0 ? v + '%' : 'otomatis'}`); rerender();
+  });
 }

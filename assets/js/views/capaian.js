@@ -3,6 +3,7 @@
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, uid, addLog, toast } from '../app.js';
 import { chart, AX } from '../charts.js';
 import { fmt, param, byProdi, capaianCpl, tlProdi, TL_STATUS } from '../rules.js';
+import { bobotAntarCpl, nilaiCplLulusan } from '../bobotcpl.js';
 import { laporanCplWord } from '../laporancpl.js';
 import { head, formDrawer, ro, kpi, animateCounts, short, stTag, tanya, unduh, loadXLSX } from './ui.js';
 
@@ -69,6 +70,7 @@ function tCapaian(el, pid, p, ed) {
         <td>${!h.terukur ? stTag('na', 'Belum diukur') : h.ok ? stTag('ok', 'Memenuhi') : stTag('bad', 'Di bawah kriteria')}</td></tr>`).join('')}
     </tbody></table></div>` : '<div class="empty">CPL prodi belum ada. Isi dulu di menu Capaian Pembelajaran Lulusan.</div>'}
   </div>
+  ${kartuNilaiBobot(pid, K)}
   ${matriksCard(pid, cpl, K)}
   ${K.terukur.length ? `<div class="card" style="margin-top:18px">${head('Capaian angkatan terbaru terhadap kriteria', 'Garis putus-putus = kriteria ketercapaian', 'target', '#10b981')}<div class="chart" id="c-cap"></div></div>` : ''}`;
   animateCounts(el);
@@ -198,4 +200,16 @@ function tTl(el, pid, p, ed) {
     const rev = { id: uid('REV'), prodi: pid, objek: c ? 'CPL' : 'Mata kuliah', uraian: x.tindakan, alasan: `Hasil asesmen CPL${c ? ' ' + c.kode : ''}${x.angkatan ? ' angkatan ' + x.angkatan : ''}: ${x.temuan}`, oleh: 'Tim Kurikulum ' + pid, tgl: today(), status: 'menunggu', putusan: '', tl: x.id };
     await save('revisi', rev, `Usulan revisi dari tindak lanjut ${pid}`); await save('tl', { ...x, revisi: rev.id }, `Hubungkan tindak lanjut ke revisi ${pid}`); toast('Usulan revisi diajukan'); rerender();
   });
+}
+
+
+/** Nilai CPL berbobot: rata-rata nilai CPL pada tiap MK pendukung, ditimbang K = SKS × indeks I/R/M (transkrip ketercapaian CPL lulusan). */
+function kartuNilaiBobot(pid, K) {
+  const A = bobotAntarCpl(S, pid), semua = nilaiCplLulusan(S, pid), angk = K.angkatan, per = {}; angk.forEach(a => { per[a] = nilaiCplLulusan(S, pid, a); });
+  if (!Object.keys(semua).length) return '';
+  const amb = param(S).piMinNilai, sel = (v) => v == null ? '<td class="num muted">–</td>' : `<td class="num"><b style="color:${v >= amb ? '#0f8a5f' : '#b42335'}">${fmt(v, 1)}</b></td>`;
+  return `<div class="card" style="margin-top:18px">${head('Nilai CPL berbobot (transkrip ketercapaian)', 'Nilai CPL = Σ (nilai CPL pada MK × K) ÷ Σ K, dengan K = SKS × indeks I/R/M. Nilai batas ' + fmt(amb) + '.', 'target', '#8b5cf6')}
+    <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th><th class="num">Bobot CPL (%)</th>${angk.map(a => `<th class="num">Angkatan ${esc(a)}</th>`).join('')}<th class="num">Semua angkatan</th></tr></thead><tbody>
+    ${A.map(x => `<tr><td><b>${esc(x.c.kode)}</b></td><td class="num">${fmt(x.bobot, 2)}</td>${angk.map(a => sel(per[a][x.c.id])).join('')}${sel(semua[x.c.id])}</tr>`).join('')}
+    </tbody></table></div></div>`;
 }

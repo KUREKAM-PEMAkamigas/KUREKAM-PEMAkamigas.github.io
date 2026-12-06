@@ -101,7 +101,9 @@ export function hitungCpl({ tabel, cpmk, bobotCpmk, peta, ambang, nimPos, nimLen
       const skor = s / b; skorL[id] = skor;
       [[per, kelas + '|' + a + '|' + id], [semua, id], [perKelas, kelas + '|' + id]].forEach(([o, key]) => { const x = o[key] || (o[key] = { n: 0, lulus: 0, jum: 0 }); x.n++; x.jum += skor; if (skor >= ambang) x.lulus++; });
     });
-    mahasiswa.push({ nim: m.nim, nama: m.nama, kelas, angkatan: a, cpmk: skorC, cpl: skorL });
+    /* nilai akhir MK jalur OBE: Σ (N_CPMK × bobot CPMK) ÷ Σ bobot; sama dengan hitungan komponen tradisional bila matriks seimbang */
+    let nS = 0, nB = 0; cpmkAda.forEach(c => { if (skorC[c.id] == null) return; const w = +bobotCpmk[c.id] > 0 ? +bobotCpmk[c.id] : 1; nS += w * skorC[c.id]; nB += w; });
+    mahasiswa.push({ nim: m.nim, nama: m.nama, kelas, angkatan: a, cpmk: skorC, cpl: skorL, na: nB ? nS / nB : null });
   });
   const baris = Object.keys(per).map(key => { const [kelas, angkatan, cpl] = key.split('|'), x = per[key]; return { kelas, angkatan, cpl, n: x.n, lulus: x.lulus, rata: x.jum / x.n }; });
   const ringkas = cplIds.map(id => { const x = semua[id] || { n: 0, lulus: 0, jum: 0 }; return { cpl: id, n: x.n, lulus: x.lulus, persen: x.n ? x.lulus / x.n * 100 : null, rata: x.n ? x.jum / x.n : null }; });
@@ -128,7 +130,7 @@ export function hitungSub({ tabel, peta, sub }) {
   const ids = sub.map(s => s.id).filter(id => tabel.kolom.some(k => ((peta[k.nama] || {}).sub || []).includes(id)));
   const skor = tabel.mhs.map(m => {
     const o = {};
-    ids.forEach(id => { let s = 0, b = 0; tabel.kolom.forEach((k, j) => { const p = peta[k.nama]; if (!p || !(p.sub || []).includes(id) || m.v[j] == null) return; const w = +p.bobot > 0 ? +p.bobot : 1; s += w * m.v[j]; b += w; }); if (b) o[id] = s / b; });
+    ids.forEach(id => { let s = 0, b = 0; tabel.kolom.forEach((k, j) => { const p = peta[k.nama]; if (!p || !(p.sub || []).includes(id) || m.v[j] == null) return; const w = p.w && !p.subManual ? (+p.w[id] || 0) : (+p.bobot > 0 ? +p.bobot : 1); if (w <= 0) return; s += w * m.v[j]; b += w; }); if (b) o[id] = s / b; });
     return o;
   });
   return { ids, skor };

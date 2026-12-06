@@ -121,6 +121,9 @@ export function bobotRingkas(pert) {
 /** Bobot tiap Sub-CPMK termasuk bagian ujian: bobot setiap pertemuan (juga UTS dan UAS) dibagi rata ke Sub-CPMK pada pertemuan itu. Jumlah semuanya sama dengan jumlah bobot RPS. */
 export function bobotSubPenuh(pert) {
   const m = new Map();
+  /* bobot Sub-CPMK tersimpan di RPS (dihitung menurut panduan Bloom × minggu efektif) didahulukan; bila belum ada, turunan dari bobot pertemuan */
+  const ids = Array.from(new Set(pert.flatMap(x => x.sub || []))), tersimpan = ids.map(id => S.sub.find(s => s.id === id));
+  if (ids.length && tersimpan.every(s => s && +s.bobot > 0)) { ids.forEach((id, i) => m.set(id, +tersimpan[i].bobot)); return m; }
   pert.forEach(x => { const b = +x.bobot || 0, ss = x.sub || []; if (!b || !ss.length) return; ss.forEach(id => m.set(id, (m.get(id) || 0) + b / ss.length)); });
   return m;
 }
@@ -128,6 +131,8 @@ export function bobotSubPenuh(pert) {
 /** Bobot setiap CPMK (jumlah bobot pertemuan biasa dan ujian, dibagi rata per Sub-CPMK pada tiap pertemuan). */
 export function bobotCpmk(pert) {
   const m = new Map();
+  const ids = Array.from(new Set(pert.flatMap(x => x.sub || []))), ss = ids.map(id => S.sub.find(s => s.id === id));
+  if (ids.length && ss.every(s => s && s.cpmk && +s.bobot > 0)) { ss.forEach(s => m.set(s.cpmk, Math.round(((m.get(s.cpmk) || 0) + +s.bobot) * 10) / 10)); return m; }
   pert.forEach(x => {
     const b = +x.bobot || 0, ss = (x.sub || []).map(id => S.sub.find(s => s.id === id)).filter(Boolean);
     if (!b || !ss.length) return;

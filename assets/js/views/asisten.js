@@ -10,6 +10,7 @@ import { KELOMPOK, APP } from '../config.js';
 import { kodeBaruMk, kodeBaku } from '../kode.js';
 import { PRODI_DEF, CPL_T, PL_CPL, GBK, BOK, SPEC_CPL, VERB, OBJ, SUBV, KUNCI, ROT, SCI_SMT, kelompokKunci } from '../seed.js';
 import { detect, ANJURAN_SMT } from '../bloom.js';
+import { bobotRps, bobotWajib, matriksKomponen, porsiCplMk, modeCplOf } from '../bobotcpl.js';
 import { ringkasIntegrasi } from '../riset.js';
 import { rpsLengkap, sapLengkap, kodeBerikut, param, struktur, trace, progres, cekStruktur, cekTrace, byProdi, sksOf, durasi, rpsOf, integrasiOf, fmt } from '../rules.js';
 import { usulanProdi, bolehSetuju, setujui, hapusSlotKosong } from '../usulan.js';
@@ -94,6 +95,24 @@ export function periksaRps(m, r) {
   const tanpaSub = non.filter(p => !(p.sub || []).length).map(p => p.m), belum = subs.filter(s => !per.some(p => (p.sub || []).includes(s.id)));
   add(tanpaSub.length ? 'near' : 'ok', 'Pertemuan terhubung Sub-CPMK', tanpaSub.length ? `Belum terhubung di pertemuan ${tanpaSub.join(', ')}` : 'Semua terhubung', tanpaSub.length ? 'Pilih Sub-CPMK yang dicapai di tiap pertemuan.' : '', AC.obe, LP(tanpaSub, 'sub'));
   if (subs.length) add(belum.length ? 'bad' : 'ok', 'Sub-CPMK terjadwal', belum.length ? `${belum.length} Sub-CPMK belum dijadwalkan: ${belum.map(s => s.kode).join(', ')}` : 'Semua Sub-CPMK terjadwal', belum.length ? 'Setiap Sub-CPMK harus muncul paling sedikit di satu pertemuan.' : '', AC.obe, [{ l: 'Tabel pertemuan', a: T0 }]);
+  /* panduan pembobotan: Sub-CPMK = Bloom × minggu efektif (Hamilton), porsi CPL, matriks komponen × Sub-CPMK, minggu efektif, ranah tinggi hanya pilihan ganda */
+  if (subs.length) {
+    const wj = bobotRps(S, m), wajib = bobotWajib(S, m.prodi), st = (ok) => ok ? 'ok' : (wajib ? 'bad' : 'near'), kd = (x) => x.kode || x.id;
+    const beda = subs.filter(x => Math.abs((+x.bobot || 0) - (wj.sub[x.id] || 0)) > 0.5);
+    add(st(!beda.length), 'Bobot Sub-CPMK menurut panduan', beda.length ? `${beda.length} Sub-CPMK belum sesuai skor Bloom × minggu efektif (mode ${wj.mode === 'top' ? 'Top-Down' : 'Bottom-Up'}): ${beda.slice(0, 4).map(x => `${kd(x)} ${fmt(+x.bobot || 0, 1)}% seharusnya ${fmt(wj.sub[x.id] || 0, 1)}%`).join('; ')}${beda.length > 4 ? '; dan lainnya' : ''}` : `Sesuai: Sj × Wj, jumlah tepat 100% (mode ${wj.mode === 'top' ? 'Top-Down' : 'Bottom-Up'})`, beda.length ? 'Tekan "Terapkan bobot panduan" pada laci Asisten. Bobot tidak dibagi rata, tetapi dihitung dari kedalaman Bloom dikali minggu efektif.' : '', AC.obe, []);
+    if (wj.mode === 'top') {
+      const por = porsiCplMk(S, m), cpmkSimp = {}; S.cpmk.filter(c => c.mk === m.id).forEach(c => { cpmkSimp[c.id] = subs.filter(x => x.cpmk === c.id).reduce((a, x) => a + (+x.bobot || 0), 0); });
+      const dariCpmk = {}; S.cpmk.filter(c => c.mk === m.id).forEach(c => { const l = (c.cpl || []).filter(x => (m.cpl || []).includes(x)); l.forEach(x => { dariCpmk[x] = (dariCpmk[x] || 0) + cpmkSimp[c.id] / l.length; }); });
+      const salah = Object.keys(por).filter(id => Math.abs((dariCpmk[id] || 0) - por[id]) > 1);
+      add(st(!salah.length), 'Porsi CPL pada MK (Top-Down)', salah.length ? `Jumlah bobot CPMK tidak sama dengan porsi CPL: ${salah.map(id => `${(S.cpl.find(c => c.id === id) || {}).kode || id} ${fmt(dariCpmk[id] || 0, 1)}% seharusnya ${fmt(por[id], 1)}%`).join('; ')}` : `Sesuai porsi CPL: ${Object.keys(por).map(id => `${(S.cpl.find(c => c.id === id) || {}).kode || id} ${fmt(por[id], 1)}%`).join(', ')}`, salah.length ? 'Terapkan bobot panduan, atau ubah level I/R/M atau porsi CPL pada menu Peta kurikulum.' : '', AC.obe, H('#peta', 'Peta kurikulum'));
+    }
+    const bsimp = {}; subs.forEach(x => { bsimp[x.id] = +x.bobot || 0; });
+    const mt = matriksKomponen(S, m.id, bsimp);
+    if (mt) add(mt.galat < 0.5 ? 'ok' : 'near', 'Matriks komponen × Sub-CPMK', mt.galat < 0.5 ? `Seimbang: jumlah baris = bobot Sub-CPMK, jumlah kolom = bobot komponen (${mt.komp.length} komponen)` : `Belum seimbang (selisih ${fmt(mt.galat, 1)} poin)`, mt.galat < 0.5 ? '' : 'Pastikan bobot semua pertemuan berjumlah 100% dan tiap Sub-CPMK muncul di pertemuan berbobot.', AC.obe, [{ l: 'Tabel pertemuan', a: T0 }]);
+    add(non.length >= 14 && non.length <= 16 ? 'ok' : 'near', 'Minggu efektif', `${non.length} pertemuan di luar UTS dan UAS`, non.length >= 14 && non.length <= 16 ? '' : 'Minggu efektif sebaiknya 14 sampai 16 agar bobot Sub-CPMK adil.', AC.pedoman, [{ l: 'Tabel pertemuan', a: T0 }]);
+    const tinggi = subs.filter(x => (wj.Sj[x.id] || 0) >= 3).filter(x => { const t = per.filter(p => (p.sub || []).includes(x.id)).map(p => String(p.asesmen || '')).filter(Boolean); return t.length && t.every(a => /pilihan ganda|\bpg\b|multiple choice|hafal/i.test(a)) && !t.some(a => /studi kasus|proyek|laporan|uraian|esai|analisis|presentasi|rancang|desain|unjuk kerja|observasi|portofolio|praktik/i.test(a)); });
+    if (tinggi.length) add('near', 'Ranah tinggi hanya pilihan ganda', `${tinggi.map(kd).join(', ')} bertingkat C4 ke atas tetapi hanya diukur dengan pilihan ganda atau hafalan`, 'Ukur dengan studi kasus, proyek, laporan, atau unjuk kerja agar sesuai tingkat Bloom.', AC.obe, []);
+  }
   const bl = r.bahanList || [];
   if (bl.length) {
     const bkTanpa = bl.map((b, i) => ({ b, i })).filter(x => !(x.b.sub || []).length), subTanpa = subs.filter(x => !bl.some(b => (b.sub || []).includes(x.id)));
@@ -164,6 +183,12 @@ export function lengkapiRps(m, r0, blankRps, timpa) {
   if (n > 0) r.usulTinjau = true;
   return { r, cpmk: baruC, sub: baruS, semuaSub: subs, n };
 }
+/** Terapkan bobot Sub-CPMK menurut panduan (Sj × Wj, Hamilton, porsi CPL) ke data Sub-CPMK. Mengembalikan jumlah Sub-CPMK yang berubah. */
+export async function terapkanBobotPanduan(m) {
+  const w = bobotRps(S, m), ubah = S.sub.filter(x => x.mk === m.id && w.sub[x.id] != null && Math.abs((+x.bobot || 0) - w.sub[x.id]) > 1e-9).map(x => ({ ...x, bobot: w.sub[x.id] }));
+  if (ubah.length) await saveMany('sub', ubah, `Terapkan bobot panduan ${m.nama}`);
+  return ubah.length;
+}
 function sesuaikanBobot(r) {
   const tot = r.pertemuan.reduce((a, p) => a + (+p.bobot || 0), 0); if (!tot) return false;
   let acc = 0; r.pertemuan.forEach((p, i) => { p.bobot = i === r.pertemuan.length - 1 ? Math.round((100 - acc) * 10) / 10 : Math.round((+p.bobot || 0) / tot * 1000) / 10; acc += p.bobot; });
@@ -194,7 +219,7 @@ export function bukaAsistenRps(m, draw, blankRps) {
     <div class="legend" style="margin:6px 0 10px"><span><i class="dot" style="--c:#10b981"></i>${n.ok} sesuai</span><span><i class="dot" style="--c:#f5a524"></i>${n.near} perlu perhatian</span><span><i class="dot" style="--c:#f0616d"></i>${n.bad} belum sesuai</span></div>
     ${tabelTemuan(ck)}
     <p class="small muted" style="margin-top:10px">Isi otomatis menyusun kerangka sesuai aturan (16 pertemuan, sebaran Sub-CPMK, metode, asesmen, bobot, SAP). Pokok bahasan, pustaka, serta judul penelitian dan PKM tetap diisi dosen. Semua hasil bisa disunting dengan mengklik baris pertemuan.</p>
-    <div class="drawer-act">${boleh ? `<button class="btn pri" id="as-isi">${icon('spark')} Isi otomatis bagian yang kosong</button><button class="btn" id="as-bobot">Sesuaikan bobot ke 100%</button><button class="btn danger" id="as-ulang">Susun ulang seluruh pertemuan</button>${r && r.cadangan ? '<button class="btn" id="as-batal">Batalkan tindakan Asisten terakhir</button>' : ''}` : ro()}<div class="sp"></div><button class="btn ghost" data-close>Tutup</button></div>`, (dr) => {
+    <div class="drawer-act">${boleh ? `<button class="btn pri" id="as-isi">${icon('spark')} Isi otomatis bagian yang kosong</button><button class="btn" id="as-bobot">Sesuaikan bobot ke 100%</button><button class="btn" id="as-bobotp">Terapkan bobot panduan</button><button class="btn danger" id="as-ulang">Susun ulang seluruh pertemuan</button>${r && r.cadangan ? '<button class="btn" id="as-batal">Batalkan tindakan Asisten terakhir</button>' : ''}` : ro()}<div class="sp"></div><button class="btn ghost" data-close>Tutup</button></div>`, (dr) => {
     const jalankan = async (timpa) => {
       const sebelum = r ? JSON.parse(JSON.stringify(r)) : null; if (sebelum) delete sebelum.cadangan;
       const h = lengkapiRps(m, r, blankRps, timpa);
@@ -203,6 +228,7 @@ export function bukaAsistenRps(m, draw, blankRps) {
       if (h.sub.length) await saveMany('sub', h.semuaSub);
       if (h.r.status === 'disahkan') h.r.status = 'draf'; turunkanDok(h.r);
       await save('rps', h.r, `Asisten RPS ${timpa ? 'menyusun ulang' : 'melengkapi'} ${m.nama}`);
+      await terapkanBobotPanduan(m);
       toast(h.n ? `${h.n} isian ditambahkan sebagai usulan. Baca, sunting, lalu setujui sebelum RPS diajukan.` : 'Tidak ada bagian kosong yang bisa diisi otomatis.');
       draw(); bukaAsistenRps(m, draw, blankRps);
     };
@@ -211,6 +237,7 @@ export function bukaAsistenRps(m, draw, blankRps) {
     if (q('#as-isi')) q('#as-isi').onclick = () => jalankan(false);
     if (q('#as-batal')) q('#as-batal').onclick = async () => { if (!(await tanya('Isi RPS dikembalikan ke keadaan sebelum tindakan Asisten terakhir. Perubahan yang Anda ketik sesudahnya ikut hilang. CPMK dan Sub-CPMK usulan yang sempat dibuat tidak dihapus. Lanjutkan?', 'Batalkan'))) return; const o = JSON.parse(r.cadangan); await save('rps', o, `Batalkan tindakan Asisten RPS ${m.nama}`); draw(); bukaAsistenRps(m, draw, blankRps); };
     if (q('#as-ulang')) q('#as-ulang').onclick = async () => { if (await tanya('Seluruh rencana pertemuan, bobot, dan SAP mata kuliah ini diganti dengan usulan baru. Deskripsi dan bahan kajian juga ditulis ulang. Pustaka tidak diubah. Lanjutkan?', 'Susun ulang')) jalankan(true); };
+    if (q('#as-bobotp')) q('#as-bobotp').onclick = async () => { if (!r) { toast('RPS belum dibuat.'); return; } const n = await terapkanBobotPanduan(m); if (r.status === 'disahkan' && n) { r.status = 'draf'; await save('rps', r, `Terapkan bobot panduan RPS ${m.nama}`); } toast(n ? `Bobot ${n} Sub-CPMK diperbarui menurut panduan (Bloom × minggu efektif).` : 'Bobot sudah sesuai panduan.'); draw(); bukaAsistenRps(m, draw, blankRps); };
     if (q('#as-bobot')) q('#as-bobot').onclick = async () => { if (!r) { toast('RPS belum dibuat.'); return; } if (!sesuaikanBobot(r)) { toast('Bobot masih kosong. Pakai isi otomatis.'); return; } if (r.status === 'disahkan') r.status = 'draf'; await save('rps', r, `Sesuaikan bobot RPS ${m.nama}`); draw(); bukaAsistenRps(m, draw, blankRps); };
   }, true);
 }

@@ -5,6 +5,7 @@ import { kolomSandi, pasangMata } from './auth-ui.js';
 import { buildSeed } from './seed.js';
 import { migrasiLG, setKodeBaku } from './kode.js';
 import { param, gerbangTerbuka, setProdiAktif } from './rules.js';
+import { bobotRps, bobotWajib } from './bobotcpl.js';
 import { jadwalkanUmpan } from './sinkron.js';
 import { icon } from './icons.js';
 import { disposeAll, tilt } from './charts.js';
@@ -163,6 +164,23 @@ function kerjaSelesai(gagal) {
     kerja.ada = false; kerja.gagal = false; kerja.jenis = 'simpan';
   }, 450);
 }
+/* Bobot Sub-CPMK mengikuti panduan (Sj × Wj, Hamilton, porsi CPL): dihitung ulang otomatis setiap RPS, Sub-CPMK, CPMK, atau MK berubah. */
+let selaras = false;
+const KOL_BOBOT = ['rps', 'sub', 'cpmk', 'mk'];
+async function selarasBobotMk(ids) {
+  if (selaras) return; selaras = true;
+  try {
+    const ubah = [];
+    for (const id of new Set(ids.filter(Boolean))) {
+      const m = S.mk.find(x => x.id === id); if (!m || !bobotWajib(S, m.prodi)) continue;
+      const w = bobotRps(S, m);
+      S.sub.filter(x => x.mk === m.id && w.sub[x.id] != null && Math.abs((+x.bobot || 0) - w.sub[x.id]) > 1e-9).forEach(x => ubah.push({ ...x, bobot: w.sub[x.id] }));
+    }
+    if (!ubah.length) return;
+    ubah.forEach(doc => { const i = S.sub.findIndex(x => x.id === doc.id); if (i >= 0) S.sub[i] = doc; });
+    if (DB.mode === 'firebase') { for (let i = 0; i < ubah.length; i += 20) await Promise.all(ubah.slice(i, i + 20).map(d => DB.put('sub', d, S.sub))); } else await DB.put('sub', ubah[0], S.sub);
+  } catch (e) { /* diabaikan: pemeriksa RPS menampilkan selisih bobot bila penyelarasan gagal */ } finally { selaras = false; }
+}
 const titikPra = (col, docs, aksi) => titikSebelumUbah(col, docs, aksi); /* sinkron: foto diambil sebelum data berubah */
 export async function save(col, doc, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, [doc]);
@@ -176,6 +194,7 @@ export async function save(col, doc, aksi) {
   kerjaMulai('simpan');
   try { await DB.put(col, doc, arr); } catch (e) { toast('Gagal menyimpan: ' + e.message); if (lama) arr[i] = lama; else { const j = arr.indexOf(doc); if (j >= 0) arr.splice(j, 1); } kerjaSelesai(true); return; }
   try { if (col !== 'log') jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(false); }
+  if (KOL_BOBOT.includes(col)) await selarasBobotMk([col === 'mk' ? doc.id : doc.mk]);
 }
 export async function saveMany(col, docs, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);
@@ -187,6 +206,7 @@ export async function saveMany(col, docs, aksi) {
   kerjaMulai('simpan'); let gagal = false;
   try { if (DB.mode === 'firebase') { for (let i = 0; i < docs.length; i += 20) await Promise.all(docs.slice(i, i + 20).map(d => DB.put(col, d, S[col]))); } else await DB.put(col, docs[0] || {}, S[col]); } catch (e) { gagal = true; toast('Gagal menyimpan: ' + e.message); }
   try { jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(gagal); }
+  if (!gagal && KOL_BOBOT.includes(col)) await selarasBobotMk(docs.map(d => col === 'mk' ? d.id : d.mk));
 }
 export async function remove(col, id, aksi) {
   if (!(await lolosKontrol(col, (S[col] || []).filter(x => x.id === id)))) return;

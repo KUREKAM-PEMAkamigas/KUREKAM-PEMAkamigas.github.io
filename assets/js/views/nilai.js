@@ -4,6 +4,7 @@
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, addLog } from '../app.js';
 import { DB } from '../db.js';
 import { param, fmt, gerbangTerbuka, dosenUtamaMk, kaprodiDari } from '../rules.js';
+import { skorK } from '../bobotcpl.js';
 import { head, stTag, tanya, short, loadXLSX, unduh } from './ui.js';
 import { chart } from '../charts.js';
 import { komponenRps, petaDariRps, templatNilaiRps } from '../rpsnilai.js';
@@ -292,9 +293,9 @@ export default function nilaiView(el) {
     const m = mk(), smt = st.smt.trim(), h = st.hasil;
     if (!m || !smt || !h) return;
     if (h.angkatan.includes('?') && !(await tanya('Sebagian mahasiswa tidak terbaca angkatannya dan tidak ikut rekap, tetapi datanya tetap tersimpan per mahasiswa. Lanjutkan?', 'Simpan'))) return;
-    const peta = {}; st.tabel.kolom.forEach(k => { const p = st.peta[k.nama]; if (p && (p.cpmk || (p.bagi || []).length)) peta[k.nama] = { cpmk: p.cpmk || ((p.bagi || [])[0] || {}).cpmk || '', bobot: +p.bobot || 1, ...((p.bagi || []).length ? { bagi: p.bagi.filter(x => x.cpmk).map(x => ({ cpmk: x.cpmk, persen: +x.persen || 0 })) } : {}), ...((p.sub || []).length ? { sub: p.sub.slice() } : {}), ...(p.subManual ? { subManual: true } : {}) }; });
+    const peta = {}; st.tabel.kolom.forEach(k => { const p = st.peta[k.nama]; if (p && (p.cpmk || (p.bagi || []).length)) peta[k.nama] = { cpmk: p.cpmk || ((p.bagi || [])[0] || {}).cpmk || '', bobot: +p.bobot || 1, ...((p.bagi || []).length ? { bagi: p.bagi.filter(x => x.cpmk).map(x => ({ cpmk: x.cpmk, persen: +x.persen || 0 })) } : {}), ...((p.sub || []).length ? { sub: p.sub.slice() } : {}), ...(p.subManual ? { subManual: true } : {}), ...(p.w && !p.subManual ? { w: { ...p.w } } : {}) }; });
     const tgl = new Date().toISOString().slice(0, 10), pre = `CN-${m.id}-${kunci(smt)}-`, kelasSet = new Set(h.kelas);
-    const baru = h.baris.filter(b => b.angkatan !== '?').map(b => ({ id: `${pre}${kunci(b.kelas) || 'semua'}-${b.angkatan}-${b.cpl}`, prodi: m.prodi, angkatan: b.angkatan, cpl: b.cpl, pi: '', mk: m.id, smt, kelas: b.kelas, n: b.n, lulus: b.lulus, rata: +b.rata.toFixed(1), ambang, peta: Object.fromEntries(Object.entries(peta).map(([k, v]) => [k.slice(0, 40), v])), catatan: `Dari nilai ${m.nama}, ${smt}${b.kelas ? ', kelas ' + b.kelas : ''}`, tgl }));
+    const baru = h.baris.filter(b => b.angkatan !== '?').map(b => ({ id: `${pre}${kunci(b.kelas) || 'semua'}-${b.angkatan}-${b.cpl}`, prodi: m.prodi, angkatan: b.angkatan, cpl: b.cpl, pi: '', mk: m.id, smt, kelas: b.kelas, n: b.n, lulus: b.lulus, rata: +b.rata.toFixed(1), k: skorK(m, b.cpl), ambang, peta: Object.fromEntries(Object.entries(peta).map(([k, v]) => [k.slice(0, 40), v])), catatan: `Dari nilai ${m.nama}, ${smt}${b.kelas ? ', kelas ' + b.kelas : ''}`, tgl }));
     if (!baru.length) { toast('Tidak ada angkatan yang terbaca dari NIM.'); return; }
     for (const r of S.capaian.filter(r => r.id.startsWith(pre) && kelasSet.has(r.kelas || '') && !baru.some(b => b.id === r.id))) await remove('capaian', r.id);
     await saveMany('capaian', baru, `Simpan capaian CPL dari nilai ${m.kode || m.id} ${smt}`);

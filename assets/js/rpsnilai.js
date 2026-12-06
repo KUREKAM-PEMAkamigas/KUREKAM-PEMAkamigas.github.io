@@ -2,6 +2,7 @@
    dipakai sebagai pemetaan bawaan kolom nilai ke CPMK, dan sebagai kepala kolom templat nilai.
    Tidak memuat data mahasiswa sama sekali. */
 import { loadXLSX, unduh } from './views/ui.js';
+import { bobotRps, matriksKomponen } from './bobotcpl.js';
 
 const bersih = (t) => String(t == null ? '' : t).toLowerCase().replace(/[^a-z0-9]/g, '');
 const pertama = (t) => String(t || '').split(/[;\n,]/)[0].trim().slice(0, 32);
@@ -25,6 +26,21 @@ export function komponenRps(S, mkId) {
     if (c.bagi.length) { const d = Math.round((100 - c.bagi.reduce((a, b) => a + b.persen, 0)) * 10) / 10; c.bagi[0].persen = Math.round((c.bagi[0].persen + d) * 10) / 10; }
     c.cpmk = ks.length === 1 ? ks[0] : ''; delete c.w;
   });
+  /* panduan pembobotan: bobot komponen terhadap Sub-CPMK dari matriks komponen × Sub-CPMK (jumlah baris = bobot Sub-CPMK, jumlah kolom = bobot komponen) */
+  const m = S.mk.find(x => x.id === mkId);
+  if (m) {
+    const simp = {}; S.sub.filter(x => x.mk === mkId && +x.bobot > 0).forEach(x => { simp[x.id] = +x.bobot; });
+    const bw = Object.keys(simp).length ? simp : bobotRps(S, m).sub, mat = matriksKomponen(S, mkId, bw);
+    if (mat && mat.galat < 0.5) out.forEach(c => {
+      if (!(c.nama in mat.kol)) return;
+      const jum = {}, ww = {}; mat.sub.forEach(id => { const x = sub(id), v = mat.w[id][c.nama] || 0; if (v > 0 && x && x.cpmk) { jum[x.cpmk] = (jum[x.cpmk] || 0) + v; ww[id] = Math.round(v * 100) / 100; } });
+      const ks = Object.keys(jum), tot = Object.values(jum).reduce((a, b) => a + b, 0); if (!ks.length) return;
+      c.sub = Object.keys(ww); c.w = ww; c.matriks = true;
+      c.bagi = ks.length > 1 ? ks.map(k => ({ cpmk: k, persen: Math.round(jum[k] / tot * 1000) / 10 })) : [];
+      if (c.bagi.length) { const d = Math.round((100 - c.bagi.reduce((a, b) => a + b.persen, 0)) * 10) / 10; c.bagi[0].persen = Math.round((c.bagi[0].persen + d) * 10) / 10; }
+      c.cpmk = ks.length === 1 ? ks[0] : '';
+    });
+  }
   return out;
 }
 
@@ -40,7 +56,7 @@ export function petaDariRps(S, mkId, kolom) {
   kolom.forEach(k => {
     const c = cocokKomponen(k.nama, komp.filter(x => !dipakai.has(x.nama))); if (!c || !(c.cpmk || c.bagi.length)) return;
     dipakai.add(c.nama);
-    hasil[k.nama] = c.bagi.length ? { cpmk: c.bagi[0].cpmk, bobot: c.bobot, bagi: c.bagi.map(b => ({ ...b })), sub: c.sub.slice() } : { cpmk: c.cpmk, bobot: c.bobot, sub: c.sub.slice() };
+    hasil[k.nama] = c.bagi.length ? { cpmk: c.bagi[0].cpmk, bobot: c.bobot, bagi: c.bagi.map(b => ({ ...b })), sub: c.sub.slice(), ...(c.w ? { w: { ...c.w } } : {}) } : { cpmk: c.cpmk, bobot: c.bobot, sub: c.sub.slice(), ...(c.w ? { w: { ...c.w } } : {}) };
   });
   return hasil;
 }

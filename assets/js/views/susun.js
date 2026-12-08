@@ -351,7 +351,7 @@ export function mkView(el) {
   el.querySelector('#f-smt').onchange = e => { st.smt = e.target.value; draw(); };
   el.querySelector('#f-kel').onchange = e => { st.kel = e.target.value; draw(); };
   draw(); animateCounts(el);
-  let lvBk = {};
+  let lvBk = {}, bgManual = {};
   const form = (x = { smt: 1, kel: 'MKK - kompetensi penciri', kat: 'Muatan spesifik', T: 2, P: 0, cpl: [], bk: [], prasyarat: [], lokasi: 'Kampus' }) => formDrawer({ title: x.id ? 'Ubah mata kuliah' : 'Mata kuliah baru', sub: prodiName(), obj: { ...x, inti: x.inti ? '1' : '' }, wide: true,
     fields: [{ k: 'kode', label: 'Kode MK' }, { k: 'nama', label: 'Nama mata kuliah' }, { k: 'smt', label: 'Semester', type: 'select', opts: [1, 2, 3, 4, 5, 6, 7, 8].map(v => ({ v, t: 'Semester ' + v })) },
       { k: 'kel', label: 'Kelompok', type: 'select', opts: KELOMPOK.map(k => ({ v: k.id, t: labelKel(k.id) })) }, { k: 'kat', label: 'Kategori IABEE', type: 'select', opts: KAT_IABEE.map(v => ({ v, t: v })) },
@@ -364,7 +364,7 @@ export function mkView(el) {
       { k: 'prasyarat', label: 'Prasyarat', type: 'multi', opts: all.filter(m => m.id !== x.id && m.smt < +x.smt + 1).map(m => ({ v: m.id, t: m.nama })) }],
     onSave: async (o) => {
       o.smt = +o.smt; o.T = +o.T || 0; o.P = +o.P || 0; o.inti = o.inti === true || o.inti === '1';
-      { const dipilih = new Set(o.bk || []), bi = {}; Object.keys(lvBk).forEach(id => { if (dipilih.has(id) && ['I', 'R', 'M'].includes(lvBk[id])) bi[id] = lvBk[id]; }); o.bkIrm = bi; }
+      { const dipilih = new Set(o.bk || []), bi = {}; Object.keys(lvBk).forEach(id => { if (dipilih.has(id) && ['I', 'R', 'M'].includes(lvBk[id])) bi[id] = lvBk[id]; }); o.bkIrm = bi; const pm = {}; Object.keys(bgManual).forEach(id => { if (dipilih.has(id) && bgManual[id] !== '' && bgManual[id] != null) pm[id] = +bgManual[id]; }); o.bkPorsi = pm; }
       if (!o.nama) return 'Nama MK wajib diisi.';
       { const rbm = cfgRambu(S, ctx.prodi), boleh = levelBoleh(o.smt, rbm); const salah = Object.keys(o.bkIrm).filter(id => !boleh.includes(o.bkIrm[id])); if (salah.length && akadMkF(o)) return `Level ${salah.map(id => `${(S.bk.find(b => b.id === id) || {}).kode} = ${o.bkIrm[id]}`).join(', ')} di luar rambu semester ${o.smt}. Level yang boleh: ${boleh.join(', ')}.`;
         const dalam = (o.bk || []).map(id => S.bk.find(b => b.id === id)).filter(b => b && smtMinBk(b) > o.smt); if (dalam.length && !alasanOk(o.alasanCpl) && akadMkF(o)) return `Bahan kajian ${dalam.map(b => `${b.kode} (${b.kedalaman}, paling awal semester ${smtMinBk(b)})`).join(', ')} terlalu dalam untuk semester ${o.smt}. Pilih bahan kajian yang sesuai, atau isi alasan pengecualian.`; }
@@ -373,21 +373,22 @@ export function mkView(el) {
       await save('mk', o, `Simpan MK ${o.nama} (${ctx.prodi})`); rerender();
     },
     onOpen: (dr) => {
-      lvBk = { ...(x.bkIrm || {}) };
+      lvBk = { ...(x.bkIrm || {}) }; bgManual = { ...(x.bkPorsi || {}) };
       const cjm = cfgJam(S, ctx.prodi), kot = dr.querySelector('#bkcalc'), boxBk = dr.querySelector('[data-multi=bk]'), fj = (v) => fmt(v, v % 1 ? 1 : 0);
       const hitung = () => {
         const ids = Array.from(boxBk.querySelectorAll('input:checked')).map(i => i.value), smt = +dr.querySelector('[name=smt]').value, Tt = +dr.querySelector('[name=T]').value || 0, Pp = +dr.querySelector('[name=P]').value || 0, aktual = Tt + Pp;
         const rbm = cfgRambu(S, ctx.prodi), boleh = levelBoleh(smt, rbm); ids.forEach(id => { if (lvBk[id] && !boleh.includes(lvBk[id])) delete lvBk[id]; });
-        const mkIni = { id: x.id || '', prodi: ctx.prodi, bkPorsi: x.bkPorsi || {} }, bd = bebanDari(S.bk, ids, lvBk, smt, cjm, bagiBkMk(S, mkIni, aktual)), bawaan = levelBawaan(smt);
+        const mkIni = { id: x.id || '', prodi: ctx.prodi, bkPorsi: bgManual }, bd = bebanDari(S.bk, ids, lvBk, smt, cjm, bagiBkMk(S, mkIni, aktual)), bawaan = levelBawaan(smt);
         if (!bd.ada) { kot.innerHTML = '<div class="small muted">Pilih bahan kajian di atas. Di sini muncul jam belajar terkoreksi tiap bahan kajian dan rekomendasi SKS.</div>'; return; }
-        const bg = bagiBkMk(S, mkIni, aktual), baris = ids.map(id => S.bk.find(b => b.id === id)).filter(Boolean).map(b => { const lv = ['I', 'R', 'M'].includes(lvBk[b.id]) ? lvBk[b.id] : bawaan, jam = jamOf(b);
-          return `<tr><td class="small">${esc(b.kode)} ${esc(b.nama)}</td><td class="num">${jam ? fj(jam) : '<span class="st near">belum diisi</span>'}</td><td><select class="inp" data-bkirm="${esc(b.id)}" style="width:auto">${boleh.map(k => `<option value="${k}" ${k === lv ? 'selected' : ''}>${k} (faktor ${cjm.faktor[k]})</option>`).join('')}</select></td><td class="num">${jam ? fj(Math.round(jam * (bg(b.id)) * cjm.faktor[lv] * 100) / 100) + (bg(b.id) < 1 ? `<div class="small muted">${fj(Math.round(bg(b.id) * 1000) / 10)}% dari jam BK (dimuat di MK lain juga)</div>` : '') : '–'}</td></tr>`; }).join('');
+        const bagLain = (id) => byProdi(S.mk, ctx.prodi).some(m => m.id !== mkIni.id && (m.bk || []).includes(id)), bg = bagiBkMk(S, mkIni, aktual), baris = ids.map(id => S.bk.find(b => b.id === id)).filter(Boolean).map(b => { const lv = ['I', 'R', 'M'].includes(lvBk[b.id]) ? lvBk[b.id] : bawaan, jam = jamOf(b);
+          return `<tr><td class="small">${esc(b.kode)} ${esc(b.nama)}</td><td class="num">${jam ? fj(jam) : '<span class="st near">belum diisi</span>'}</td><td><select class="inp" data-bkirm="${esc(b.id)}" style="width:auto">${boleh.map(k => `<option value="${k}" ${k === lv ? 'selected' : ''}>${k} (faktor ${cjm.faktor[k]})</option>`).join('')}</select></td><td class="num">${jam ? fj(Math.round(jam * (bg(b.id)) * cjm.faktor[lv] * 100) / 100) + (bg(b.id) < 1 ? `<div class="small muted">${fj(Math.round(bg(b.id) * 1000) / 10)}% dari jam BK (dimuat di MK lain juga)</div>` : '') : '–'}</td><td>${bagLain(b.id) ? `<input class="inp" type="number" min="0" max="100" step="1" data-bgman="${esc(b.id)}" value="${bgManual[b.id] != null && bgManual[b.id] !== '' ? bgManual[b.id] : ''}" placeholder="otomatis" style="width:90px">` : '<span class="small muted">–</span>'}</td></tr>`; }).join('');
         const sel = bd.sks - aktual, beda = bd.lengkap && Math.abs(sel) >= cjm.selisih;
-        kot.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan kajian</th><th class="num">Jam dasar</th><th>Level di MK ini</th><th class="num">Jam terkoreksi</th></tr></thead><tbody>${baris}</tbody></table></div>
+        kot.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan kajian</th><th class="num">Jam dasar</th><th>Level di MK ini</th><th class="num">Jam terkoreksi</th><th>Kunci bagian (%)</th></tr></thead><tbody>${baris}</tbody></table></div>
           <div class="hint" style="margin-top:6px">Level bawaan mengikuti semester (${bawaan} untuk semester ${smt}). <b>Dikunci oleh rambu:</b> semester ${smt} hanya boleh level ${boleh.join(', ')}. Faktor beban ini hanya untuk menaksir jam belajar; indeks K bobot CPL tetap I 1, R 2, M 3.</div>
           ${bd.tanpaJam.length ? `<div class="ribbon info" style="margin-top:6px">${bd.tanpaJam.length} bahan kajian belum diberi jam belajar (${esc(bd.tanpaJam.map(b => b.kode).join(', '))}), jadi rekomendasi belum lengkap. Isi di menu Bahan kajian.</div>` : ''}
           ${bd.baris.length ? `<div class="ribbon ${beda ? '' : 'ok'}" style="margin-top:6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span><b>Beban BK: ${fj(Math.round(bd.total * 100) / 100)} jam → Rekomendasi ${bd.sks} SKS.</b> ${aktual ? `SKS MK sekarang ${aktual}${beda ? `. SKS MK (${aktual} SKS) tidak sebanding dengan beban jam Bahan Kajian (${fj(Math.round(bd.total * 100) / 100)} jam ≈ ${bd.sks} SKS).` : ', sebanding.'}` : ''}</span>${aktual !== bd.sks ? '<button type="button" class="btn sm pri" id="bk-apply">Gunakan SKS Rekomendasi</button>' : ''}</div>` : ''}`;
         kot.querySelectorAll('[data-bkirm]').forEach(sl => sl.onchange = () => { lvBk[sl.dataset.bkirm] = sl.value; hitung(); });
+        kot.querySelectorAll('[data-bgman]').forEach(inp => inp.onchange = () => { const v = inp.value.trim(); if (v === '') delete bgManual[inp.dataset.bgman]; else bgManual[inp.dataset.bgman] = Math.max(0, Math.min(100, +v || 0)); hitung(); });
         const ap = kot.querySelector('#bk-apply'); if (ap) ap.onclick = () => { const tEl = dr.querySelector('[name=T]'), pEl = dr.querySelector('[name=P]'), tujuP = (+pEl.value || 0) > 0 && !(+tEl.value > 0), el2 = tujuP ? pEl : tEl; el2.value = bd.sks; if (tujuP) pEl.value = bd.sks; else pEl.value = 0; el2.dispatchEvent(new Event('input', { bubbles: true })); hitung(); };
       };
       boxBk.addEventListener('change', hitung); ['smt', 'T', 'P'].forEach(n => { const e = dr.querySelector(`[name=${n}]`); e.addEventListener('input', hitung); e.addEventListener('change', hitung); }); hitung();

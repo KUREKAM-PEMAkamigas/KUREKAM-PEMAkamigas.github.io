@@ -46,7 +46,7 @@ export function bebanDari(daftarBk, ids, irm, smt, c, bagi) {
 /** Bagian (0..1) jam BK yang dibebankan ke MK mkId bila BK dimuat di beberapa MK prodi. BK di satu MK = 1.
     Bawaan: dibagi sebanding SKS tiap MK pemuatnya (MK tanpa SKS dihitung sama rata). Penguncian manual: m.bkPorsi[bkId] = persen (0..100) pada MK itu. */
 export function bagianBk(S, bkId, mkId, prodi, sksSendiri, manual) {
-  const lain = byProdi(S.mk || [], prodi).filter(x => x.id !== mkId && (x.bk || []).includes(bkId));
+  const lain = byProdi(S.mk || [], prodi).filter(x => x.id !== mkId && isAkad(x) && (x.bk || []).includes(bkId));
   if (!lain.length) return 1;
   if (manual != null && +manual >= 0 && +manual <= 100 && manual !== '') return +manual / 100;
   const sks = [sksSendiri, ...lain.map(sksOf)], tot = sks.reduce((a, v) => a + v, 0);

@@ -6,7 +6,7 @@
    Satu-satunya cara berbeda: Admin atau Wakil Direktur I mengubah batas prodi di Data Induk (tercatat di log dan tampil di panel audit). */
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
-import { cekSksBk, cekRambuBk, jamOf } from './jambk.js';
+import { cekSksBk, cekRambuBk, bkGanda, jamOf } from './jambk.js';
 import { cekSnd, SND_NAMA } from './sndikti.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Wajib diperbaiki' };
@@ -198,6 +198,15 @@ export function auditPeta(S, pid) {
       'Buka MK terkait lalu sesuaikan level atau pindahkan bahan kajian ke semester yang tepat; untuk jam, buka menu Bahan Kajian dan pilih jam yang sah.', { sidik: bagian.join('|'), tuju: { mk: mkIds }, tautan: rb.jam.length && !mkIds.length ? hashBk : hashMk });
     rb.level.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `Level ${x.lv} untuk ${x.b.kode} di luar rambu semester ${x.m.smt}.`, 'Level bahan kajian di luar rambu semester.'));
     rb.dalam.forEach(x => addMk('a11', x.m.id, 11, 'kuning', `${x.b.kode} (${x.b.kedalaman}) terlalu dalam untuk semester ${x.m.smt}.`, 'Bahan kajian terlalu dalam untuk semester ini.'));
+  }
+
+  /* Aturan 16: bahan kajian di beberapa MK dengan bagian manual yang jumlahnya tidak 100% (bawaan dibagi sebanding SKS, jadi hanya terjadi bila ada kunci manual). */
+  const bg = bkGanda(S, pid).filter(x => x.tidakPas);
+  if (bg.length) {
+    add('a16', 16, 'kuning', 'Bagian jam bahan kajian di beberapa MK tidak berjumlah 100% (WARN-BK-04)', `${bg.length} bahan kajian: ${daftar(bg, x => `${x.b.kode} berjumlah ${fmt(x.jumlah * 100, 0)}% (${x.mk.map(r => `${r.m.nama} ${fmt(r.bagian * 100, 0)}%`).join(', ')})`)}.`,
+      'Jam satu bahan kajian yang dimuat di beberapa mata kuliah harus terbagi habis, tidak kurang dan tidak lebih, supaya jam tidak hilang atau terhitung dua kali.',
+      'Buka MK yang memuat bahan kajian itu, lalu kosongkan kolom Kunci bagian (biarkan otomatis sebanding SKS) atau sesuaikan persennya sampai berjumlah 100%.', { sidik: bg.map(x => x.b.id + x.jumlah.toFixed(2)).join('|'), tuju: { mk: [...new Set(bg.flatMap(x => x.mk.map(r => r.m.id)))] }, tautan: hashMk });
+    bg.forEach(x => x.mk.forEach(r => addMk('a16', r.m.id, 16, 'kuning', `${x.b.kode}: bagian ${fmt(r.bagian * 100, 0)}%, total di semua MK ${fmt(x.jumlah * 100, 0)}%.`, 'Bagian jam bahan kajian tidak berjumlah 100%.')));
   }
 
   /* Aturan 12 dan 13: keselarasan CPL dengan master unsur SN Dikti (anjuran kuning; tidak mengunci gerbang). */

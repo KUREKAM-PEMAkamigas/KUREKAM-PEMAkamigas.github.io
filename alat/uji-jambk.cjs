@@ -26,6 +26,11 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     o.k = [B.skorK(mk1, 'C2'), B.skorK(mk2, 'C8')];
     /* faktor level bawaan menurut semester bila bkIrm kosong */
     const mk3 = { id: 'M3', prodi: 'X', nama: 'Akhir', smt: 7, T: 4, P: 0, cpl: ['C8'], bk: ['B8'] }; o.lv3 = J.levelBkMk(mk3, 'B8'); o.b3 = J.bebanMk({ ...S, mk: [mk3] }, mk3).sks; /* 60 x 2 = 120 -> 2,67 -> 3 */
+    /* BK dimuat di dua MK: jam dibagi sebanding SKS (BK B8 60 jam; M2 3 SKS dan M5 1 SKS -> 75% dan 25%), manual dapat dikunci */
+    const mkg5 = { id: 'MG5', prodi: 'X', nama: 'Kendali lanjut', smt: 4, T: 1, P: 0, cpl: ['C8'], bk: ['B8'], bkIrm: { B8: 'R' } };
+    const Sg5 = { ...S, mk: [mk1, mk2, mkg5] }, gg2 = J.bebanMk(Sg5, mk2), gg5 = J.bebanMk(Sg5, mkg5);
+    o.bagi = [J.bagianBk(Sg5, 'B8', 'M2', 'X', 3), J.bagianBk(Sg5, 'B8', 'MG5', 'X', 1), J.bagianBk(Sg5, 'B6', 'M2', 'X', 3), Math.round(gg2.baris.find(r => r.b.id === 'B8').jamT * 100) / 100, Math.round(gg5.baris[0].jamT * 100) / 100, Math.round((gg2.baris.find(r => r.b.id === 'B8').jamT + gg5.baris[0].jamT) * 100) / 100];
+    const mkg5m = { ...mkg5, bkPorsi: { B8: 50 } }, Sg5m = { ...S, mk: [mk1, mk2, mkg5m] }; o.bagiManual = [J.bagianBk(Sg5m, 'B8', 'MG5', 'X', 1, 50), J.bkGanda(Sg5m, 'X')[0].tidakPas, J.bkGanda(Sg5, 'X')[0].tidakPas, J.bkGanda(Sg5, 'X').length];
     /* BK tanpa jam: rekomendasi tidak lengkap, porsi jatuh ke level I/R/M, SKS-02 tidak dihitung */
     const mk4 = { id: 'M4', prodi: 'X', nama: 'Campur', smt: 4, T: 2, P: 0, cpl: ['C8'], bk: ['B8', 'B9'] }; const b4 = J.bebanMk(S, mk4);
     o.b4 = [b4.lengkap, b4.tanpaJam.length, b4.sks]; o.dasar4 = B.dasarPorsi(S, mk4);
@@ -38,8 +43,8 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
     /* minimal 1 SKS */
     o.min1b = J.bebanDari(S.bk, ['B4'], { B4: 'I' }, 1, J.cfgJam(S, 'X')).sks; /* 30 jam -> 0,67 -> 1 */
     /* peringatan */
-    const mkx = { id: 'M8', prodi: 'X', nama: 'Tanpa BK', smt: 3, T: 2, P: 0, cpl: ['C2'], bk: [] }, mkb = { id: 'M9', prodi: 'X', nama: 'Salah SKS', smt: 4, T: 4, P: 0, cpl: ['C2', 'C3'], bk: ['B3', 'B4'], bkIrm: { B3: 'I', B4: 'R' } };
-    const S2 = { ...S, mk: [mk1, mk2, mkx, mkb], cpl: [...cpl, { id: 'C9', kode: 'C9', ranah: 'P', teks: 'p', prodi: 'X' }] };
+    const mkx = { id: 'M8', prodi: 'X', nama: 'Tanpa BK', smt: 3, T: 2, P: 0, cpl: ['C2'], bk: [] }, mkb = { id: 'M9', prodi: 'X', nama: 'Salah SKS', smt: 4, T: 4, P: 0, cpl: ['C2', 'C3'], bk: ['B3b', 'B4b'], bkIrm: { B3b: 'I', B4b: 'R' } };
+    const S2 = { ...S, bk: [...bk, { id: 'B3b', prodi: 'X', bok: 'K1', jam: 45, cpl: ['C2'] }, { id: 'B4b', prodi: 'X', bok: 'K1', jam: 30, cpl: ['C3'] }], mk: [mk1, mk2, mkx, mkb], cpl: [...cpl, { id: 'C9', kode: 'C9', ranah: 'P', teks: 'p', prodi: 'X' }] };
     const c = J.cekSksBk(S2, 'X'); o.sks01 = c.sks01.map(m => m.id); o.sks02 = c.sks02.map(x => x.m.id + ':' + x.selisih); o.bk03 = c.bk03.map(x => x.id);
     const au = A.auditPeta(S2, 'X'); o.aud = au.items.filter(i => i.aturan >= 8).map(i => i.aturan + ':' + i.tingkat); o.audMk = (au.perMk.M9 || []).filter(x => x.aturan === 9).map(x => x.ringkas);
     o.gerbang = au.items.filter(i => i.aturan >= 8 && i.tingkat !== 'kuning').length;
@@ -57,6 +62,8 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(R.dasar[0] === 'bk' && R.dasar[1] === 'bk', 'Dasar porsi bila data lengkap: bahan kajian', R.dasar);
   lapor(R.k[0] === 2 * 1 && R.k[1] === 3 * 2, 'Skor K tetap SKS x indeks I/R/M (tidak ikut faktor beban)', R.k);
   lapor(R.lv3 === 'M' && R.b3 === 3, 'Level bawaan menurut semester (7 = M); 60 x 2 = 120 jam menjadi 3 SKS', [R.lv3, R.b3]);
+  lapor(JSON.stringify(R.bagi) === '[0.75,0.25,1,67.5,22.5,90]', 'BK di dua MK dibagi sebanding SKS (75% dan 25%); BK di satu MK tetap penuh; total jam terkoreksi 90 = 60 x 1,5, tidak dihitung dua kali', R.bagi);
+  lapor(R.bagiManual[0] === 0.5 && R.bagiManual[1] === true && R.bagiManual[2] === false && R.bagiManual[3] === 1, 'penguncian manual 50% (+75% otomatis lain = 125%): bagian mengikuti angka, ditandai tidak pas; daftar BK ganda memuat 1 BK', R.bagiManual);
   lapor(R.b4[0] === false && R.b4[1] === 1 && R.dasar4 === 'irm', 'BK tanpa jam: rekomendasi tidak lengkap dan porsi kembali ke level I/R/M', [R.b4, R.dasar4]);
   lapor(R.dasar5 === 'irm', 'CPL yang tidak dibentuk BK mana pun pada MK itu: porsi kembali ke level I/R/M', R.dasar5);
   lapor(R.dasar6 === 'kunci' && R.p6.C3 === 70 && R.p6.C8 === 30, 'Porsi yang dikunci prodi tetap menang atas jam BK', [R.dasar6, R.p6]);

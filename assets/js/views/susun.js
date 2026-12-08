@@ -15,7 +15,7 @@ import { templatUnsur, imporUnsur } from '../sndiktiexcel.js';
 import { SND_BAKU_PRODI as SND_BAKU_PRODI_ID, SND_CONTOH_PRODI } from '../sndikti-data.js';
 import { SND_MIN_PK, SND_MAKS_PK, jenjangSnd } from '../sndikti.js';
 import { masterSnd, pilihanSnd, cekSnd, saranRanahKko, lebihUnsur, ranahSnd, kodeSnd, SND_RANAH, SND_NAMA, SND_BERSAMA_RANAH, cfgSnd } from '../sndikti.js';
-import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, ringkasBok, jamOf, levelBawaan, levelBkMk, sksDariJam, PRESET_JAM } from '../jambk.js';
+import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, bagiBkMk, ringkasBok, jamOf, levelBawaan, levelBkMk, sksDariJam, PRESET_JAM } from '../jambk.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
 const akadMkF = (m) => !/magang|tugas akhir/i.test(m.kel || '');
@@ -378,10 +378,10 @@ export function mkView(el) {
       const hitung = () => {
         const ids = Array.from(boxBk.querySelectorAll('input:checked')).map(i => i.value), smt = +dr.querySelector('[name=smt]').value, Tt = +dr.querySelector('[name=T]').value || 0, Pp = +dr.querySelector('[name=P]').value || 0, aktual = Tt + Pp;
         const rbm = cfgRambu(S, ctx.prodi), boleh = levelBoleh(smt, rbm); ids.forEach(id => { if (lvBk[id] && !boleh.includes(lvBk[id])) delete lvBk[id]; });
-        const bd = bebanDari(S.bk, ids, lvBk, smt, cjm), bawaan = levelBawaan(smt);
+        const mkIni = { id: x.id || '', prodi: ctx.prodi, bkPorsi: x.bkPorsi || {} }, bd = bebanDari(S.bk, ids, lvBk, smt, cjm, bagiBkMk(S, mkIni, aktual)), bawaan = levelBawaan(smt);
         if (!bd.ada) { kot.innerHTML = '<div class="small muted">Pilih bahan kajian di atas. Di sini muncul jam belajar terkoreksi tiap bahan kajian dan rekomendasi SKS.</div>'; return; }
-        const baris = ids.map(id => S.bk.find(b => b.id === id)).filter(Boolean).map(b => { const lv = ['I', 'R', 'M'].includes(lvBk[b.id]) ? lvBk[b.id] : bawaan, jam = jamOf(b);
-          return `<tr><td class="small">${esc(b.kode)} ${esc(b.nama)}</td><td class="num">${jam ? fj(jam) : '<span class="st near">belum diisi</span>'}</td><td><select class="inp" data-bkirm="${esc(b.id)}" style="width:auto">${boleh.map(k => `<option value="${k}" ${k === lv ? 'selected' : ''}>${k} (faktor ${cjm.faktor[k]})</option>`).join('')}</select></td><td class="num">${jam ? fj(jam * cjm.faktor[lv]) : '–'}</td></tr>`; }).join('');
+        const bg = bagiBkMk(S, mkIni, aktual), baris = ids.map(id => S.bk.find(b => b.id === id)).filter(Boolean).map(b => { const lv = ['I', 'R', 'M'].includes(lvBk[b.id]) ? lvBk[b.id] : bawaan, jam = jamOf(b);
+          return `<tr><td class="small">${esc(b.kode)} ${esc(b.nama)}</td><td class="num">${jam ? fj(jam) : '<span class="st near">belum diisi</span>'}</td><td><select class="inp" data-bkirm="${esc(b.id)}" style="width:auto">${boleh.map(k => `<option value="${k}" ${k === lv ? 'selected' : ''}>${k} (faktor ${cjm.faktor[k]})</option>`).join('')}</select></td><td class="num">${jam ? fj(Math.round(jam * (bg(b.id)) * cjm.faktor[lv] * 100) / 100) + (bg(b.id) < 1 ? `<div class="small muted">${fj(Math.round(bg(b.id) * 1000) / 10)}% dari jam BK (dimuat di MK lain juga)</div>` : '') : '–'}</td></tr>`; }).join('');
         const sel = bd.sks - aktual, beda = bd.lengkap && Math.abs(sel) >= cjm.selisih;
         kot.innerHTML = `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bahan kajian</th><th class="num">Jam dasar</th><th>Level di MK ini</th><th class="num">Jam terkoreksi</th></tr></thead><tbody>${baris}</tbody></table></div>
           <div class="hint" style="margin-top:6px">Level bawaan mengikuti semester (${bawaan} untuk semester ${smt}). <b>Dikunci oleh rambu:</b> semester ${smt} hanya boleh level ${boleh.join(', ')}. Faktor beban ini hanya untuk menaksir jam belajar; indeks K bobot CPL tetap I 1, R 2, M 3.</div>

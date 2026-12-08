@@ -31,18 +31,35 @@ export const levelBkMk = (m, bkId) => (['I', 'R', 'M'].includes((m.bkIrm || {})[
 export const sksDariJam = (jam, jamSks = 45) => Math.round(jam / jamSks * 100) / 100;
 
 /** Beban BK sebuah MK dari daftar BK terpilih. Hasil { baris: [{b, level, faktor, jam, jamT}], tanpaJam: [b], total, sks, ada, lengkap }. */
-export function bebanDari(daftarBk, ids, irm, smt, c) {
+export function bebanDari(daftarBk, ids, irm, smt, c, bagi) {
   const baris = [], tanpaJam = []; let ada = false;
   (ids || []).forEach(id => {
     const b = (daftarBk || []).find(x => x.id === id); if (!b) return; ada = true;
     const lv = ['I', 'R', 'M'].includes((irm || {})[id]) ? irm[id] : levelBawaan(smt), jam = jamOf(b);
     if (!jam) { tanpaJam.push(b); return; }
-    baris.push({ b, level: lv, faktor: c.faktor[lv], jam, jamT: jam * c.faktor[lv] });
+    const f = bagi ? bagi(id) : 1;   /* bagian jam BK yang jatuh ke MK ini bila BK dimuat di lebih dari satu MK */
+    baris.push({ b, level: lv, faktor: c.faktor[lv], jam: jam * f, jamPenuh: jam, bagian: f, jamT: jam * f * c.faktor[lv] });
   });
   const total = baris.reduce((a, r) => a + r.jamT, 0);
   return { baris, tanpaJam, total, sks: baris.length ? Math.max(1, Math.round(total / c.jamSks)) : 0, ada, lengkap: ada && !tanpaJam.length && baris.length > 0 };
 }
-export const bebanMk = (S, m) => bebanDari(S.bk, m.bk, m.bkIrm, m.smt, cfgJam(S, m.prodi));
+/** Bagian (0..1) jam BK yang dibebankan ke MK mkId bila BK dimuat di beberapa MK prodi. BK di satu MK = 1.
+    Bawaan: dibagi sebanding SKS tiap MK pemuatnya (MK tanpa SKS dihitung sama rata). Penguncian manual: m.bkPorsi[bkId] = persen (0..100) pada MK itu. */
+export function bagianBk(S, bkId, mkId, prodi, sksSendiri, manual) {
+  const lain = byProdi(S.mk || [], prodi).filter(x => x.id !== mkId && (x.bk || []).includes(bkId));
+  if (!lain.length) return 1;
+  if (manual != null && +manual >= 0 && +manual <= 100 && manual !== '') return +manual / 100;
+  const sks = [sksSendiri, ...lain.map(sksOf)], tot = sks.reduce((a, v) => a + v, 0);
+  return tot > 0 ? sksSendiri / tot : 1 / sks.length;
+}
+export const bagiBkMk = (S, m, sksSendiri) => (id) => bagianBk(S, id, m.id, m.prodi, sksSendiri != null ? sksSendiri : sksOf(m), (m.bkPorsi || {})[id]);
+export const bebanMk = (S, m) => bebanDari(S.bk, m.bk, m.bkIrm, m.smt, cfgJam(S, m.prodi), bagiBkMk(S, m));
+/** BK yang dimuat di beberapa MK: [{b, mk:[{m, bagian}], jumlah}]. Peringatan bila porsi manual tidak berjumlah 100%. */
+export function bkGanda(S, pid) {
+  const mk = byProdi(S.mk || [], pid).filter(isAkad), o = [];
+  byProdi(S.bk || [], pid).forEach(b => { const ms = mk.filter(m => (m.bk || []).includes(b.id)); if (ms.length < 2) return; const baris = ms.map(m => ({ m, bagian: bagianBk(S, b.id, m.id, pid, sksOf(m), (m.bkPorsi || {})[b.id]) })), jumlah = baris.reduce((a, r) => a + r.bagian, 0); o.push({ b, mk: baris, jumlah, tidakPas: Math.abs(jumlah - 1) > 0.005 }); });
+  return o;
+}
 
 /** Jam terkoreksi per CPL pada MK ini: { cplId: jam } hanya bila semua BK berjam dan setiap CPL MK dibentuk sedikitnya satu BK; selain itu null. */
 export function jamPerCpl(S, m) {

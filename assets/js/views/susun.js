@@ -16,6 +16,7 @@ import { SND_BAKU_PRODI as SND_BAKU_PRODI_ID, SND_CONTOH_PRODI } from '../sndikt
 import { SND_MIN_PK, SND_MAKS_PK, jenjangSnd } from '../sndikti.js';
 import { masterSnd, pilihanSnd, cekSnd, saranRanahKko, lebihUnsur, ranahSnd, kodeSnd, SND_RANAH, SND_NAMA, SND_BERSAMA_RANAH, cfgSnd } from '../sndikti.js';
 import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, bagiBkMk, ringkasBok, jamOf, levelBawaan, levelBkMk, sksDariJam, PRESET_JAM } from '../jambk.js';
+import { MISI_PT, VISI_PT_TEKS, tujuanOf, cekVisiTujuan } from '../visirambu.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
 const akadMkF = (m) => !/magang|tugas akhir/i.test(m.kel || '');
@@ -37,24 +38,44 @@ export function visiView(el) {
       <div class="quote"><small>Visi PEM Akamigas</small><p>${esc(p.visi)}</p></div>
       <div class="quote q2"><small>Visi keilmuan prodi</small><p>${esc(p.visiKeilmuan || 'Belum diisi')}</p></div>
       ${p.misi ? `<div class="quote q3"><small>Misi prodi</small><p>${esc(p.misi)}</p></div>` : ''}
-      <p class="note">Acuan LAM Teknik butir 1–3: visi keilmuan menunjukkan kekhasan bidang dan menjadi dasar profil lulusan serta CPL.</p>
+      <p class="note">Acuan LAM Teknik butir 1–3: visi keilmuan menunjukkan kekhasan bidang dan menjadi dasar profil lulusan serta CPL. Visi ditulis umum, tanpa angka dan tahun, dan searah visi institusi. Target terukur ditulis pada tujuan prodi.</p>
     </div>
     <div class="card">${head('Catatan SPM', 'Masukan untuk perbaikan', 'eye', '#f0616d', can('catatanSpm') ? `<button class="btn sm" id="add-cat">${icon('plus')} Catatan</button>` : '')}
       ${(p.catatanSpm || []).length ? p.catatanSpm.map(c => `<div class="note-card"><b>${esc(c.oleh)}</b> <span class="muted small">${esc(c.t)}</span><div>${esc(c.isi)}</div></div>`).join('') : '<div class="empty small">Belum ada catatan.</div>'}
     </div>
   </div>
+  ${(() => {
+    const tj = tujuanOf(p), vt = cekVisiTujuan(S, ctx.prodi);
+    return `<div class="grid g-21" style="margin-top:18px">
+    <div class="card">${head('Tujuan program studi', 'Turunan misi institusi yang bisa dievaluasi; target terukur dan tahunnya ditulis di sini', 'target', '#6366f1', ed ? `<button class="btn pri sm" id="add-tj">${icon('plus')} Tujuan</button>` : '')}
+      ${tj.length ? tj.map((t, i) => `<div class="note-card ${ed ? 'click' : ''}" data-tj="${esc(t.id)}"><b>T${i + 1}</b> ${esc(t.teks)}<div class="small muted" style="margin-top:4px">Misi institusi: ${(t.misiPt || []).length ? (t.misiPt || []).map(k => 'M' + k).join(', ') : 'belum dipilih'} · Profil lulusan: ${byProdi(S.pl, ctx.prodi).filter(x => (x.tujuan || []).includes(t.id)).map(x => x.kode).join(', ') || 'belum ada'}${t.target ? ` · Target: ${esc(t.target)}` : ''}</div></div>`).join('') : '<div class="empty small">Belum ada tujuan. Tambah 3 sampai 5 tujuan.</div>'}
+      <details style="margin-top:8px"><summary class="small">Misi PEM Akamigas (acuan keselarasan)</summary>${MISI_PT.map(m => `<p class="small"><b>M${m.k}.</b> ${esc(m.teks)}</p>`).join('')}</details>
+    </div>
+    <div class="card">${head('Rambu visi dan tujuan', vt.length ? vt.length + ' anjuran' : 'Sudah selaras', 'check', vt.length ? '#f5a524' : '#10b981')}
+      ${vt.length ? vt.map(x => `<div class="note-card"><b>${esc(x.judul)}</b> <span class="muted small">${x.kode}</span><div class="small">${esc(x.tindak)}</div></div>`).join('') : '<div class="small">Visi, tujuan, dan profil lulusan sudah searah nama prodi dan visi misi institusi.</div>'}
+      <p class="small muted">Anjuran kuning, tidak mengunci. Visi institusi: ${esc(VISI_PT_TEKS)}</p>
+    </div></div>`; })()}
   <div class="card" style="margin-top:18px">${head('Profil lulusan', 'Peran lulusan 3–5 tahun setelah lulus, dirumuskan bersama pemangku kepentingan', 'user', '#14b8a6', ed ? `<button class="btn pri sm" id="add-pl">${icon('plus')} Profil lulusan</button>` : '')}
     <div class="grid g3">${pl.map(x => { const n = S.cpl.filter(c => (c.pl || []).includes(x.id)).length; return `<div class="pl-card tilt ${ed ? 'click' : ''}" data-id="${x.id}"><span class="tag" style="--c:#14b8a6">${x.kode}</span>${namaPL(x) ? `<b>${esc(namaPL(x))}</b>` : ''}<p>${esc(x.teks)}</p><div class="small muted">${n} CPL mendukung</div></div>`; }).join('') || '<div class="empty">Belum ada profil lulusan.</div>'}</div>
   </div>`;
   const plForm = (x = {}) => formDrawer({ title: x.id ? 'Ubah profil lulusan' : 'Profil lulusan baru', sub: prodiName(), obj: { ...x, nama: namaPL(x) },
-    fields: [{ k: 'kode', label: 'Kode', type: 'kode', ph: x.kode || kodeBerikut(S, 'pl', ctx.prodi) }, { k: 'nama', label: 'Nama peran', ph: 'Mis. Supervisor Operasi' }, { k: 'teks', label: 'Deskripsi', type: 'textarea' }, { k: 'profesi', label: 'Contoh profesi (pisahkan koma)', ph: 'Teknisi instrumentasi, Supervisor pemeliharaan', full: true }],
+    fields: [{ k: 'kode', label: 'Kode', type: 'kode', ph: x.kode || kodeBerikut(S, 'pl', ctx.prodi) }, { k: 'nama', label: 'Nama peran', ph: 'Mis. Supervisor Operasi' }, { k: 'teks', label: 'Deskripsi', type: 'textarea' }, { k: 'profesi', label: 'Contoh profesi (pisahkan koma)', ph: 'Teknisi instrumentasi, Supervisor pemeliharaan', full: true },
+      { k: 'tujuan', label: 'Tujuan prodi yang dijawab profil ini', type: 'multi', opts: tujuanOf(p).map((t, i) => ({ v: t.id, t: `T${i + 1} ${t.teks}`.slice(0, 60), title: t.teks })) }],
     onSave: async (o) => { if (!o.nama) return 'Nama peran wajib diisi.'; o.kode = o.kode || kodeBerikut(S, 'pl', ctx.prodi); o.id = o.id || `${ctx.prodi}-${o.kode}-${Date.now().toString(36)}`; o.prodi = ctx.prodi; await save('pl', o, `Simpan profil lulusan ${o.kode} (${ctx.prodi})`); rerender(); },
     onDelete: x.id ? async () => { await remove('pl', x.id, `Hapus profil lulusan ${x.kode}`); rerender(); } : null });
   if (ed) {
     el.querySelector('#add-pl').onclick = () => plForm();
     el.querySelectorAll('.pl-card').forEach(c => c.onclick = () => plForm(S.pl.find(x => x.id === c.dataset.id)));
+    const tjForm = (x = {}) => formDrawer({ title: x.id ? 'Ubah tujuan prodi' : 'Tujuan prodi baru', sub: p.nama, obj: x,
+      fields: [{ k: 'teks', label: 'Tujuan prodi', type: 'textarea', rows: 3, ph: 'Mis. Menghasilkan lulusan yang kompeten di bidang ... dan siap bekerja' },
+        { k: 'misiPt', label: 'Misi institusi yang dijabarkan', type: 'multi', opts: MISI_PT.map(m => ({ v: m.k, t: `M${m.k} ${m.ringkas}`, title: m.teks })) },
+        { k: 'target', label: 'Target dan tahun (opsional, boleh memuat angka)', ph: 'Mis. 80 persen lulusan bekerja dalam 6 bulan, tercapai tahun 2030', full: true }],
+      onSave: async (o) => { if (!String(o.teks || '').trim()) return 'Tujuan wajib diisi.'; const q = { ...p }; const a = tujuanOf(p).slice(); const i = a.findIndex(t => t.id === x.id); const b = { id: x.id || `${ctx.prodi}-TJ-${Date.now().toString(36)}`, teks: o.teks, misiPt: o.misiPt || [], target: o.target || '' }; if (i >= 0) a[i] = b; else a.push(b); q.tujuan = a; await save('prodi', q, `Simpan tujuan prodi ${ctx.prodi}`); rerender(); },
+      onDelete: x.id ? async () => { const q = { ...p, tujuan: tujuanOf(p).filter(t => t.id !== x.id) }; await save('prodi', q, `Hapus tujuan prodi ${ctx.prodi}`); rerender(); } : null });
+    el.querySelector('#add-tj').onclick = () => tjForm();
+    el.querySelectorAll('[data-tj]').forEach(c => c.onclick = () => tjForm(tujuanOf(p).find(t => t.id === c.dataset.tj)));
     el.querySelector('#ed-visi').onclick = () => formDrawer({ title: 'Visi keilmuan dan misi', sub: p.nama, obj: p,
-      fields: [{ k: 'visiKeilmuan', label: 'Visi keilmuan prodi', type: 'textarea', rows: 4 }, { k: 'misi', label: 'Misi prodi', type: 'textarea', rows: 4 }],
+      fields: [{ k: 'visiKeilmuan', label: 'Visi keilmuan prodi', type: 'textarea', rows: 4, help: 'Umum, memuat bidang sesuai nama prodi dan searah visi institusi. Jangan tulis angka atau tahun; target terukur ditulis di tujuan prodi.' }, { k: 'misi', label: 'Misi prodi', type: 'textarea', rows: 4 }],
       onSave: async (o) => { await save('prodi', o, `Ubah visi keilmuan ${p.id}`); rerender(); } });
   }
   const ac = el.querySelector('#add-cat'); if (ac) ac.onclick = () => formDrawer({ title: 'Catatan SPM', sub: p.nama, fields: [{ k: 'isi', label: 'Catatan', type: 'textarea' }],

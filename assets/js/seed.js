@@ -101,13 +101,17 @@ export function buildSeed() {
   PRODI_DEF.forEach((pd, pi) => {
     const pid = pd.id;
     D.prodi.push({ id: pid, nama: pd.nama, c: pd.c, kelas: { ...pd.kelas }, visi: 'Menjadi Politeknik Energi dan Mineral Terbaik di Indonesia serta Berstandar Internasional.',
-      visiKeilmuan: `Menjadi program studi sarjana terapan yang unggul dalam ${pd.d}, berwawasan keselamatan dan transisi energi, serta diakui industri nasional dan internasional pada tahun 2035.`,
+      visiKeilmuan: `Menjadi program studi sarjana terapan yang unggul dan berstandar internasional di bidang ${pd.d}, berwawasan keselamatan dan transisi energi.`,
+      tujuan: [
+        { id: `${pid}-TJ1`, teks: `Menghasilkan lulusan yang kompeten dan siap kerja di bidang ${pd.d}.`, misiPt: ['1', '4'], target: 'Contoh target: 80 persen lulusan bekerja dalam 6 bulan (tahun ke-3 sejak kurikulum berlaku)' },
+        { id: `${pid}-TJ2`, teks: `Menyelenggarakan pembelajaran vokasi berbasis capaian di bidang ${pd.d} dengan standar mutu internasional.`, misiPt: ['1'], target: '' },
+        { id: `${pid}-TJ3`, teks: `Mengembangkan penelitian terapan dan pengabdian kepada masyarakat di bidang ${pd.d} yang berwawasan lingkungan.`, misiPt: ['2', '3'], target: '' }],
       status: 'draf', catatanSpm: pid === 'TO' ? [{ t: '2026-11-10', oleh: 'SPM', isi: 'Mohon lengkapi bukti pelibatan pemangku kepentingan untuk perumusan profil lulusan.' }] : [] });
     const dpool = [];
     for (let i = 1; i <= (pd.kelas[2] >= 3 ? 14 : 10); i++) { const d = { id: `D-${pid}-${pad(i)}`, nama: `Dosen ${pid} ${pad(i)}`, homebase: pid, bidang: pd.bk[(i - 1) % pd.bk.length][0], jabatan: i % 4 === 0 ? 'Lektor Kepala' : i % 2 ? 'Lektor' : 'Asisten Ahli' }; D.dosen.push(d); dpool.push(d.id); }
 
     /* PL, CPL, BoK, BK */
-    pd.pl.forEach((n, i) => D.pl.push({ id: `${pid}-PL${i + 1}`, prodi: pid, kode: `PL${i + 1}`, nama: n, teks: `Lulusan berperan sebagai ${n.toLowerCase()} yang kompeten, berintegritas, dan mampu beradaptasi dengan teknologi di bidang ${pd.d}.` }));
+    pd.pl.forEach((n, i) => D.pl.push({ id: `${pid}-PL${i + 1}`, prodi: pid, kode: `PL${i + 1}`, nama: n, teks: `Lulusan berperan sebagai ${n.toLowerCase()} yang kompeten, berintegritas, dan mampu beradaptasi dengan teknologi di bidang ${pd.d}.`, tujuan: [`${pid}-TJ${(i % 3) + 1}`] }));
     const cplId = (k) => `${pid}-${k}`;
     CPL_T.forEach(([ranah, k, t, ia]) => {
       let teks = t.replace('{d}', pd.d);

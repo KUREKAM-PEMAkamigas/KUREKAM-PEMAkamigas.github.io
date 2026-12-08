@@ -3,6 +3,7 @@ import { S, ctx, esc, icon } from '../app.js';
 import { cfgRambu, levelBoleh, levelBawaan } from '../jambk.js';
 import { ANJURAN_SMT, BATAS_CPL_SMT, KKO, KABUR, LEVELS } from '../bloom.js';
 import { head } from './ui.js';
+import { MISI_PT, VISI_PT_TEKS } from '../visirambu.js';
 
 const rentang = (s) => { const r = ANJURAN_SMT[s]; return r ? `C${r[0]}–C${r[1]}` : '–'; };
 const batas = (d, s) => { const m = (BATAS_CPL_SMT[d] || {})[s]; return m ? `${d}${m}` : 'tanpa batas'; };
@@ -51,6 +52,16 @@ export default function rambuView(el) {
       <li>RPS tepat 16 pertemuan, termasuk UTS dan UAS.</li>
       <li>Kode CPL pada RPS ditulis singkat, misalnya CPL04-P03.</li>
     </ul></div>
+
+  <div class="card" style="margin-top:18px">${head('Rambu visi, tujuan, dan profil lulusan', 'Supaya selaras dengan nama prodi dan visi misi institusi', 'flag', '#10b981')}
+    <p>Rantainya: <b>visi dan misi institusi</b>, lalu <b>visi keilmuan prodi</b>, lalu <b>tujuan prodi</b>, lalu <b>profil lulusan</b>, lalu <b>CPL</b>. Visi institusi: ${esc(VISI_PT_TEKS)}</p>
+    <div class="grid g3" style="gap:12px;margin:10px 0">
+      <div class="pg-box"><h4>Visi prodi: umum</h4><p class="small">Menyebut bidang sesuai nama prodi dan searah kata kunci visi institusi (unggul, terbaik, berstandar internasional). Tanpa angka dan tahun, supaya tidak cepat usang.</p></div>
+      <div class="pg-box"><h4>Tujuan prodi: terukur</h4><p class="small">Setiap tujuan dikaitkan ke sedikitnya satu misi institusi. Target terukur beserta tahunnya (opsional) ditulis di sini, bukan di visi.</p></div>
+      <div class="pg-box"><h4>Profil lulusan: menjawab tujuan</h4><p class="small">Setiap profil lulusan dikaitkan ke tujuan prodi dan didukung CPL. Tujuan tanpa profil, atau profil tanpa tujuan, ditandai.</p></div>
+    </div>
+    <p class="small"><b>Misi institusi:</b> ${MISI_PT.map(m => `M${m.k} ${esc(m.ringkas)}`).join('; ')}.</p>
+    <p class="small muted">Semua temuan berupa anjuran kuning (aturan 17, WARN-VIS-01) dan tidak mengunci gerbang.</p></div>
 
   <div class="card" style="margin-top:18px">${head('Alur verifikasi dan catatan', 'Siapa memeriksa apa, dan ke mana catatan pergi', 'check', '#14b8a6')}
     <ol>

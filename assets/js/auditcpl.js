@@ -7,6 +7,7 @@
 import { byProdi, param, fmt, sksOf } from './rules.js';
 import { bobotAntarCpl, irmOf } from './bobotcpl.js';
 import { cekSksBk, cekRambuBk, bkGanda, jamOf } from './jambk.js';
+import { cekVisiTujuan } from './visirambu.js';
 import { cekSnd, SND_NAMA } from './sndikti.js';
 
 export const NAMA_TINGKAT = { hijau: 'HIJAU · Sesuai standar OBE', kuning: 'KUNING · Perlu peninjauan', merah: 'MERAH · Wajib diperbaiki' };
@@ -208,6 +209,12 @@ export function auditPeta(S, pid) {
       'Buka MK yang memuat bahan kajian itu, lalu kosongkan kolom Kunci bagian (biarkan otomatis sebanding SKS) atau sesuaikan persennya sampai berjumlah 100%.', { sidik: bg.map(x => x.b.id + x.jumlah.toFixed(2)).join('|'), tuju: { mk: [...new Set(bg.flatMap(x => x.mk.map(r => r.m.id)))] }, tautan: hashMk });
     bg.forEach(x => x.mk.forEach(r => addMk('a16', r.m.id, 16, 'kuning', `${x.b.kode}: bagian ${fmt(r.bagian * 100, 0)}%, total di semua MK ${fmt(x.jumlah * 100, 0)}%.`, 'Bagian jam bahan kajian tidak berjumlah 100%.')));
   }
+
+  /* Aturan 17: keselarasan visi, tujuan, dan profil lulusan prodi dengan nama prodi dan visi misi institusi (anjuran kuning). */
+  const vt = cekVisiTujuan(S, pid);
+  if (vt.length) add('a17', 17, 'kuning', 'Visi, tujuan, dan profil lulusan belum selaras (WARN-VIS-01)', `${vt.length} temuan: ${daftar(vt, x => x.judul)}.`,
+    'Rantai visi dan misi institusi, visi keilmuan prodi, tujuan, profil lulusan, lalu CPL harus nyambung. Visi umum tanpa angka, tujuan memuat target terukur.',
+    'Buka menu Visi dan Profil Lulusan, lihat kartu Rambu visi dan tujuan, lalu perbaiki satu per satu.', { sidik: vt.map(x => x.kode + x.judul).join('|'), tautan: { teks: 'Buka Visi dan Profil Lulusan', hash: '#visi' } });
 
   /* Aturan 12 dan 13: keselarasan CPL dengan master unsur SN Dikti (anjuran kuning; tidak mengunci gerbang). */
   const sn = cekSnd(S, pid), hashCpl = { teks: 'Buka CPL', hash: '#cpl' };

@@ -263,7 +263,7 @@ const GEN = {
   async visi(pid, bidang) {
     const p = S.prodi.find(x => x.id === pid), d = defProdi(pid); let n = 0;
     if (bidang && p.bidang !== bidang) { p.bidang = bidang; n++; }
-    if (!String(p.visiKeilmuan || '').trim()) { p.visiKeilmuan = `Menjadi program studi ${p.jenjang === 'D3' ? 'diploma tiga' : 'sarjana terapan'} yang unggul dalam ${bidang}, berwawasan keselamatan dan transisi energi, serta diakui industri nasional dan internasional pada tahun 2035.`; n++; }
+    if (!String(p.visiKeilmuan || '').trim()) { p.visiKeilmuan = `Menjadi program studi ${p.jenjang === 'D3' ? 'diploma tiga' : 'sarjana terapan'} yang unggul dan berstandar internasional di bidang ${bidang}, berwawasan keselamatan dan transisi energi.`; n++; }
     if (n) await save('prodi', p);
     if (!byProdi(S.pl, pid).length) {
       const nama = (d && d.pl) || ['Teknolog atau tenaga ahli terapan', 'Supervisor operasi lapangan', 'Perencana dan technopreneur'];
@@ -403,7 +403,7 @@ export default function asistenView(el) {
     <div class="field" style="margin-top:12px;max-width:640px"><label>Bidang keahlian prodi (dipakai dalam rumusan visi, profil lulusan, dan CPL)</label><input class="inp" id="as-bidang" value="${esc(bidang)}" placeholder="Contoh: operasi produksi sumur dan fasilitas produksi migas" ${ed ? '' : 'disabled'}></div>
   </div>
   ${langkah(1, 'Visi keilmuan dan profil lulusan', st(String(p.visiKeilmuan || '').trim() && t.pl.length >= 3, t.pl.length > 0), li([
-    String(p.visiKeilmuan || '').trim() ? 'Visi keilmuan sudah diisi.' : 'Visi keilmuan belum diisi. Visi keilmuan menyebut kekhasan prodi dan tahun capaian (LAM Teknik butir 1 sampai 3).',
+    String(p.visiKeilmuan || '').trim() ? 'Visi keilmuan sudah diisi.' : 'Visi keilmuan belum diisi. Visi keilmuan menyebut kekhasan bidang prodi, umum tanpa angka dan tahun, dan searah visi institusi (LAM Teknik butir 1 sampai 3). Target terukur ditulis pada tujuan prodi.',
     `${t.pl.length} profil lulusan. Anjuran paling sedikit 3 profil yang dirumuskan bersama pemangku kepentingan dan didukung tracer study (LAM Teknik butir 13 dan 52).`,
     t.plNoCpl.length ? `${t.plNoCpl.length} profil lulusan belum didukung CPL.` : '']), tombol('visi', 'Buat usulan visi dan profil lulusan', !!bidang.trim()) + `<a class="btn sm ghost" href="#visi">Buka menu Visi dan Profil Lulusan</a>`, '#10b981')}
   ${langkah(2, 'Capaian pembelajaran lulusan', st(t.cpl.length >= 8 && !ranah.length && !cplKabur.length && !t.cplNoPl.length, t.cpl.length > 0), li([

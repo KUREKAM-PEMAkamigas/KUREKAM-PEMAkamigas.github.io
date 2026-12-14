@@ -23,6 +23,11 @@ const PETUNJUK = [
 
 /** Membuat dan mengunduh templat Excel Kurikulum 2023 untuk satu prodi. */
 export async function unduhTemplat2023(pid) {
+  /* Utama: berkas templat kosong berformat (judul kolom, kolom CPL dan BK siap, sel isian berlatar kuning). Cadangan: dibuat di peramban tanpa format. */
+  try {
+    const r = await fetch('assets/templat/Templat_Kosong_Kurikulum.xlsx', { cache: 'no-cache' });
+    if (r.ok) { unduh(await r.blob(), `templat-kurikulum-kosong-${pid}.xlsx`); return; }
+  } catch (e) { /* lanjut ke cadangan */ }
   const X = await loadXLSX(), wb = X.utils.book_new();
   const lembar = (nama, aoa, lebar) => { const ws = X.utils.aoa_to_sheet(aoa); if (lebar) ws['!cols'] = lebar.map(w => ({ wch: w })); X.utils.book_append_sheet(wb, ws, nama.slice(0, 31)); };
   lembar('Petunjuk', PETUNJUK, [120]);

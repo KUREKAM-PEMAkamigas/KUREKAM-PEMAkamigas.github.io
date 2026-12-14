@@ -138,10 +138,12 @@ export function blankRps(m) {
 function tombolExcelDok(wadah) {
   if (!wadah) return;
   const pid = ctx.prodi;
-  wadah.insertAdjacentHTML('beforeend', `<button class="btn sm" id="dx-templat" title="Berisi MK Anda beserta isian yang sudah ada; bila belum ada MK, berisi templat kosong">${icon('download')} Templat Excel</button><button class="btn pri sm" id="dx-imp">${icon('upload')} Unggah Excel</button><input type="file" id="dx-file" accept=".xlsx,.xls" hidden>`);
+  wadah.insertAdjacentHTML('beforeend', `<button class="btn sm" id="dx-templat" title="Berisi hanya MK yang sedang dipilih di daftar, beserta isian yang sudah ada">${icon('download')} Templat Excel</button><button class="btn sm" id="dx-semua" title="Berisi semua MK yang boleh Anda isi, masing-masing dalam lembar yang sama">${icon('download')} Semua MK</button><button class="btn pri sm" id="dx-imp">${icon('upload')} Unggah Excel</button><input type="file" id="dx-file" accept=".xlsx,.xls" hidden>`);
   if (dosenTerkunci(S, ctx.role, ctx.dosen)) { ['#dx-imp'].forEach(q => { const b = wadah.querySelector(q); if (b) { b.disabled = true; b.title = 'Menunggu penetapan kurikulum oleh prodi'; } }); wadah.insertAdjacentHTML('beforeend', '<span class="small" style="color:#b45309;flex-basis:100%">Unggah dibuka setelah prodi menetapkan kurikulum. Templat tetap dapat diunduh sebagai contoh format.</span>'); }
   const gagal = (e) => { console.error(e); toast('Gagal: ' + (e.message || e)); };
-  wadah.querySelector('#dx-templat').onclick = () => templatDokMk(pid, mkBolehDok(pid).map(m => m.id)).catch(gagal);
+  const boleh = () => mkBolehDok(pid);
+  wadah.querySelector('#dx-templat').onclick = () => { const l = boleh(), m = l.find(x => x.id === sel) || l[0]; if (!m) return templatDokMk(pid, []).catch(gagal); templatDokMk(pid, [m.id], 'Template', (m.kode || m.nama).replace(/[^\w.-]+/g, '_')).catch(gagal); };
+  wadah.querySelector('#dx-semua').onclick = () => templatDokMk(pid, boleh().map(m => m.id)).catch(gagal);
   const f = wadah.querySelector('#dx-file'); wadah.querySelector('#dx-imp').onclick = () => { f.value = ''; f.click(); };
   f.onchange = () => { if (f.files[0]) imporDokMk(f.files[0], pid).catch(gagal); };
 }

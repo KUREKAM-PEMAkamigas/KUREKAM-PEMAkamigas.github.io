@@ -19,6 +19,7 @@
  *   EMAIL        = email akun KUREKAM yang berperan Admin/Developer/Wadir
  *   PASSWORD     = kata sandi akun tersebut
  *   FOLDER_ID    = 1rpJqtKXn1SfswXSCSnVkQJT-gx7PuAsL
+ *   SALINAN_FOLDER_ID = (opsional) ID folder di akun Drive KEDUA; folder itu dibagikan ke akun pemilik skrip dengan akses Editor. Dipakai salinan bulanan otomatis.
  *   SIMPAN_HARI  = 0   (0 = simpan selamanya; isi 90 agar cadangan harian > 90 hari dihapus, arsip tanggal 1-3 tiap bulan tetap disimpan)
  * Lalu jalankan fungsi pasangJadwal() sekali, dan izinkan aksesnya.
  */
@@ -136,17 +137,49 @@ function pasangJadwal() {
   ScriptApp.newTrigger('cadanganAman').timeBased().everyDays(1).atHour(2).inTimezone('Asia/Jakarta').create();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'laporanMingguan') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('laporanMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).inTimezone('Asia/Jakarta').create();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tugasBulanan') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('tugasBulanan').timeBased().onMonthDay(4).atHour(4).inTimezone('Asia/Jakarta').create();
   cadanganHarian();
 }
-/** Laporan mingguan (Senin pagi) ke email pemilik skrip: berkas cadangan terbaru, ukuran, dan pengingat pemeliharaan. */
+/** Pemeriksaan mingguan (Senin pagi). Email dikirim HANYA bila ada masalah (belum ada cadangan atau cadangan terbaru lebih dari 2 hari). Bila normal, tidak ada email. */
 function laporanMingguan() {
   var P = PropertiesService.getScriptProperties().getProperties(), folder = DriveApp.getFolderById(P.FOLDER_ID), it = folder.getFiles(), terbaru = null, n = 0, total = 0;
   while (it.hasNext()) { var f = it.next(); if (!/^Cadangan_KUREKAM-SIMANTAP_/.test(f.getName())) continue; n++; total += f.getSize(); if (!terbaru || f.getDateCreated() > terbaru.getDateCreated()) terbaru = f; }
   var umur = terbaru ? Math.floor((Date.now() - terbaru.getDateCreated().getTime()) / 864e5) : null;
-  var isi = 'Laporan cadangan mingguan KUREKAM dan SIMANTAP\n\n' + (terbaru ? 'Cadangan terbaru: ' + terbaru.getName() + ' (' + umur + ' hari lalu, ' + Math.round(terbaru.getSize() / 1024) + ' KB)\n' : 'BELUM ADA berkas cadangan di folder Drive.\n') + 'Jumlah berkas cadangan: ' + n + ', total ' + Math.round(total / 1048576) + ' MB.\n\n'
-    + (umur == null || umur > 2 ? 'PERHATIAN: cadangan terbaru lebih dari 2 hari. Periksa jadwal skrip (menu Pemicu) dan akun cadangan.\n\n' : '')
-    + 'Pengingat berkala:\n- Bulanan: unduh satu ZIP ke penyimpanan lain (disk eksternal atau akun Drive kedua) dan latih pemulihan ke salinan uji.\n- Triwulan: tinjau daftar akun admin, ganti sandi akun cadangan, dan periksa aturan Firestore.\n- Panduan lengkap: alat/KEAMANAN-DAN-CADANGAN.md di repositori aplikasi.';
-  kabari_('Laporan cadangan mingguan KUREKAM', isi);
+  if (umur != null && umur <= 2) return;
+  kabari_('Cadangan KUREKAM bermasalah', (terbaru ? 'Cadangan terbaru ' + terbaru.getName() + ' berumur ' + umur + ' hari.' : 'BELUM ADA berkas cadangan di folder Drive.') + '\nPeriksa jadwal skrip (menu Pemicu), akun cadangan, dan status di menu Cadangan aplikasi.\nJumlah berkas: ' + n + ', total ' + Math.round(total / 1048576) + ' MB.');
+}
+/** Tugas bulanan (tanggal 4): (1) uji baca cadangan terbaru, (2) salin ke folder akun kedua. Email hanya bila ada masalah. */
+function tugasBulanan() {
+  var P = PropertiesService.getScriptProperties().getProperties(), masalah = [];
+  var terbaru = berkasTerbaru_(DriveApp.getFolderById(P.FOLDER_ID));
+  if (!terbaru) { kabari_('Cadangan bulanan KUREKAM bermasalah', 'Tidak ada berkas cadangan di folder Drive.'); return; }
+  try { var h = ujiBacaZip_(terbaru); if (h) masalah.push(h); } catch (e) { masalah.push('Uji baca gagal: ' + e); }
+  if (P.SALINAN_FOLDER_ID) {
+    try {
+      var tujuan = DriveApp.getFolderById(P.SALINAN_FOLDER_ID);
+      var nama = terbaru.getName().replace(/\.zip$/, '') + '_bulanan.zip';
+      var ada = tujuan.getFilesByName(nama);
+      if (!ada.hasNext()) terbaru.makeCopy(nama, tujuan);
+    } catch (e) { masalah.push('Salinan ke akun kedua gagal: ' + e); }
+  } else { masalah.push('SALINAN_FOLDER_ID belum diisi, salinan kedua belum berjalan.'); }
+  if (masalah.length) kabari_('Cadangan bulanan KUREKAM bermasalah', masalah.join('\n'));
+  PropertiesService.getScriptProperties().setProperty('BULANAN_TERAKHIR', JSON.stringify({ t: new Date().toISOString(), ok: !masalah.length, berkas: terbaru.getName() }));
+}
+function berkasTerbaru_(folder) {
+  var it = folder.getFiles(), t = null;
+  while (it.hasNext()) { var f = it.next(); if (!/^Cadangan_KUREKAM-SIMANTAP_.*\.zip$/.test(f.getName())) continue; if (!t || f.getDateCreated() > t.getDateCreated()) t = f; }
+  return t;
+}
+/** Membuka ZIP, memastikan keempat berkas JSON terbaca dan koleksi penting tidak kosong. Mengembalikan teks masalah, atau '' bila baik. */
+function ujiBacaZip_(f) {
+  var isi = Utilities.unzip(f.getBlob()), peta = {};
+  isi.forEach(function (b) { peta[b.getName()] = b; });
+  var wajib = ['kurekam.json', 'kurekam23.json', 'simantap.json', 'lainnya.json', 'ringkasan.txt'], hilang = wajib.filter(function (n) { return !peta[n]; });
+  if (hilang.length) return 'Berkas hilang di dalam ZIP: ' + hilang.join(', ');
+  var k = JSON.parse(peta['kurekam.json'].getDataAsString()), kosong = ['mk', 'cpl', 'rps', 'prodi'].filter(function (c) { return !(k[c] && k[c].length); });
+  JSON.parse(peta['kurekam23.json'].getDataAsString()); JSON.parse(peta['simantap.json'].getDataAsString()); JSON.parse(peta['lainnya.json'].getDataAsString());
+  return kosong.length ? 'Koleksi kosong di cadangan: ' + kosong.join(', ') : '';
 }
 /** Dipanggil jadwal: bila gagal, pemilik skrip dikirimi email. */
 function cadanganAman() {

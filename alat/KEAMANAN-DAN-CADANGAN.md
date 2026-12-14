@@ -57,16 +57,17 @@ Pemeliharaan otomatis oleh skrip:
 5. Periksa folder Drive: ada ZIP baru. Di aplikasi, menu Cadangan & Keamanan menampilkan lampu hijau "Cadangan harian ke Google Drive".
 6. Skrip hanya membaca data. Nilai mahasiswa ikut tercadang, jadi folder Drive harus dibagikan terbatas (hanya admin dan Wadir I).
 
-### 3.4 Salinan kedua di luar Drive (bulanan, manual)
-Unduh satu ZIP arsip bulanan ke disk eksternal atau akun Drive kedua. Alasan: bila akun Google pemilik folder terkunci atau terhapus, Drive ikut hilang.
+### 3.4 Salinan kedua di akun Drive lain (bulanan, otomatis)
+Alasan: bila akun Google pemilik folder terkunci atau terhapus, Drive ikut hilang. Pemasangan (sekali): (1) buat folder di akun Drive kedua, (2) bagikan folder itu ke akun pemilik skrip dengan akses Editor, (3) isi Script Property `SALINAN_FOLDER_ID` dengan ID folder itu, (4) jalankan `pasangJadwal` sekali lagi agar jadwal bulanan terbentuk. Setiap tanggal 4 pukul 04.00 WIB fungsi `tugasBulanan` membuka ZIP terbaru (uji baca: berkas lengkap, JSON terbaca, koleksi penting tidak kosong) lalu menyalinnya ke folder kedua. Email hanya dikirim bila ada masalah.
 
 ## 4. Jadwal pemeliharaan berkala
 
 | Kapan | Siapa | Tugas |
 |---|---|---|
 | Harian (otomatis) | Sistem | ZIP ke Drive, titik pulih harian |
-| Mingguan (otomatis) | Sistem | Email laporan cadangan; pengelola membaca dan memastikan lampu hijau |
-| Bulanan | Admin | Unduh ZIP arsip ke penyimpanan kedua; latih pemulihan ke salinan uji (bagian 5.3); tinjau log aktivitas yang tidak wajar |
+| Mingguan (otomatis) | Sistem | Memeriksa umur cadangan terbaru; email hanya bila bermasalah |
+| Bulanan (otomatis, tanggal 4) | Sistem | Uji baca ZIP terbaru dan salinan ke folder akun kedua; email hanya bila bermasalah |
+| Triwulan | Admin | Pemulihan penuh ke proyek Firebase uji (bagian 5.3); tinjau log aktivitas yang tidak wajar |
 | Triwulan | Admin dan Wadir I | Tinjau daftar admin dan akun yang tidak aktif; ganti sandi akun cadangan; tinjau aturan Firestore dan publish bila `alat/firestore.rules` berubah; perbarui dokumen ini |
 | Sebelum tahun akademik baru | Admin | Titik pulih manual dan ZIP khusus, sebelum impor atau pergantian besar |
 
@@ -98,3 +99,4 @@ Buat proyek Firebase baru, pasang aturan `alat/firestore.rules`, daftarkan konfi
 ## 7. Catatan perubahan
 - 3 Des 2026: dokumen dibuat. Skrip cadangan: tambah Kurikulum 2023, nilai mahasiswa, pembanding jumlah, arsip bulanan, laporan mingguan. Aturan Firestore: daftar putih koleksi, penanda sandi oleh pemilik akun, verifikasi SKPI publik hanya per dokumen. Aplikasi: pengingat di Beranda bagi pengelola bila cadangan Drive belum ada atau terlambat.
 - 4 Des 2026: skrip cadangan harian terpasang (ZIP pertama 10.22 WIB, folder Drive terhubung); aturan Firestore gabungan diuji di Rules Playground lalu dipublikasikan; blok kur_umpan yang tidak tertutup diperbaiki sehingga aturan titik pulih dan status berlaku.
+- 14 Des 2026: salinan kedua bulanan dan uji baca ZIP dibuat otomatis (`tugasBulanan`); email mingguan hanya dikirim bila ada masalah. Salinan pertama (ZIP 4 Des dan 14 Des) sudah ditaruh manual di folder akun kedua.

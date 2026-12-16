@@ -18,7 +18,7 @@ const pb = (v) => { const r = Math.round((+v || 0) * 10) / 10; return (Number.is
 const polosKomp = (n) => String(n || '').replace(/\s*[(\[]?\s*\d+(?:[.,]\d+)?\s*%\s*[)\]]?\s*$/, '').trim() || String(n || '');
 const urut = (a, b) => String(a.kode || a.id).localeCompare(String(b.kode || b.id), 'id', { numeric: true });
 const LABEL = { ok: 'Tercapai', near: 'Nyaris', bad: 'Belum tercapai', na: 'Belum ada data' };
-const MERAH = 'B42335', HIJAU = '0F8A5F';
+const MERAH = '000000', HIJAU = '000000'; // laporan dicetak hitam putih
 export const kunciKelas = (s) => String(s || '').replace(/[^A-Za-z0-9]/g, '');
 export const idTlMk = (mk, smt, kelas) => `TLMK-${mk}-${kunciKelas(smt)}-${kunciKelas(kelas) || 'semua'}`;
 export const namaBerkasLaporan = (m, smt, kelas) => `Laporan_Capaian_${m.kode || m.id}_${kunciKelas(smt)}${kelas ? '_Kelas_' + kunciKelas(kelas) : '_SemuaKelas'}.docx`;
@@ -94,12 +94,12 @@ export async function grafikPng(items, target, judul) {
   const n = items.length, slot = pw / n, bw = Math.min(110, slot * 0.6);
   items.forEach((it, i) => {
     const x = L + slot * i + (slot - bw) / 2, v = Math.max(0, Math.min(100, it.persen || 0)), h = v / 100 * ph;
-    g.fillStyle = it.persen >= target ? '#10b981' : it.persen >= target - 10 ? '#f59e0b' : '#e11d48'; g.fillRect(x, T + ph - h, bw, h);
+    g.fillStyle = it.persen >= target ? '#222' : it.persen >= target - 10 ? '#777' : '#bbb'; g.fillRect(x, T + ph - h, bw, h);
     g.fillStyle = '#111'; g.textAlign = 'center'; g.font = 'bold 22px Arial'; g.fillText(f1(it.persen), x + bw / 2, T + ph - h - 8);
     g.font = '21px Arial'; g.save(); g.translate(x + bw / 2, T + ph + 14); if (n > 8) { g.rotate(-Math.PI / 5); g.textAlign = 'right'; } g.fillText(it.label, 0, n > 8 ? 10 : 18); g.restore();
   });
-  const yt = T + ph - target / 100 * ph; g.strokeStyle = '#4f46e5'; g.lineWidth = 3; g.setLineDash([14, 10]); g.beginPath(); g.moveTo(L, yt); g.lineTo(W - R, yt); g.stroke(); g.setLineDash([]);
-  g.fillStyle = '#4f46e5'; g.textAlign = 'left'; g.font = 'bold 22px Arial'; g.fillText(`Target ${target}%`, L + 8, yt - 8);
+  const yt = T + ph - target / 100 * ph; g.strokeStyle = '#000'; g.lineWidth = 3; g.setLineDash([14, 10]); g.beginPath(); g.moveTo(L, yt); g.lineTo(W - R, yt); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#000'; g.textAlign = 'left'; g.font = 'bold 22px Arial'; g.fillText(`Target ${target}%`, L + 8, yt - 8);
   g.strokeStyle = '#333'; g.lineWidth = 2; g.beginPath(); g.moveTo(L, T); g.lineTo(L, T + ph); g.lineTo(W - R, T + ph); g.stroke();
   const blob = await new Promise(r => c.toBlob(r, 'image/png')); return blob ? new Uint8Array(await blob.arrayBuffer()) : null;
 }
@@ -147,7 +147,7 @@ function blokKelas(M, o) {
     const w = [1500, 900, 1000, 900, 900, 900, 1300, W - 1500 - 900 - 1000 - 900 - 900 - 900 - 1300];
     B.push({ k: 'tbl', w, sz: 17, head: 1, rows: [kep([kolom1, 'n', 'Rata-rata', 'Min', 'Maks', 'SD', `≥ ${M.ambang}`, 'Status'], 17),
       ...rows.map(r => [{ t: `**${r.o.kode}**` }, { t: String(r.n), al: 'c' }, angka(r.rata, M.ambang, 17), { t: f1(r.min), al: 'c' }, { t: f1(r.maks), al: 'c' }, { t: f1(r.sd), al: 'c' },
-        { t: `${r.lulus} (${f1(r.persen)}%)`, al: 'c', color: r.persen >= M.target ? HIJAU : MERAH }, { t: `**${LABEL[r.status]}**`, color: r.status === 'ok' ? HIJAU : r.status === 'near' ? '9A6700' : MERAH }])] });
+        { t: `${r.lulus} (${f1(r.persen)}%)`, al: 'c', color: r.persen >= M.target ? HIJAU : MERAH }, { t: `**${LABEL[r.status]}**`, color: r.status === 'ok' ? HIJAU : r.status === 'near' ? '000000' : MERAH }])] });
   };
   rek('3.1 Capaian CPL', M.cplRows, 'CPL'); rek('3.2 Capaian CPMK', M.cpmkRows, 'CPMK');
   if (M.subRows.length) rek('3.3 Capaian Sub-CPMK', M.subRows, 'Sub-CPMK');
@@ -159,7 +159,7 @@ function blokKelas(M, o) {
     ...M.kompRows.map(r => [r.nama, { t: pb(r.persenBobot), al: 'c' }, angka(r.rata, M.ambang, 17), { t: f1(r.min), al: 'c' }, { t: f1(r.maks), al: 'c' }, { t: f1(r.sd), al: 'c' }, { t: `${r.lulus}/${r.n} (${f1(r.persen)}%)`, al: 'c', color: r.persen >= M.target ? HIJAU : MERAH }])] });
 
   B.push({ k: 'h', lvl: 1, t: '5. Performa Mahasiswa', pb: true });
-  B.push({ k: 'p', t: `Angka hijau ≥ ${M.ambang}, merah di bawah ambang. Status kompeten bila seluruh CPL yang diukur ≥ ${M.ambang}; sangat kompeten bila rata-rata CPL juga ≥ ${BATAS_KUAT}.`, sz: 18 });
+  B.push({ k: 'p', t: `Angka di bawah ambang ${M.ambang} dianggap belum tercapai. Status kompeten bila seluruh CPL yang diukur ≥ ${M.ambang}; sangat kompeten bila rata-rata CPL juga ≥ ${BATAS_KUAT}.`, sz: 18 });
   const nC = M.cpmkAda.length, nL = M.cplIds.length, wNo = 450, wNim = 1250, wSt = 1500, wR = 800, sisa = W - wNo - wNim - wSt - wR, wSkor = Math.max(560, Math.min(820, Math.floor(sisa * 0.62 / Math.max(1, nC + nL)))), wNama = sisa - wSkor * (nC + nL);
   B.push({ k: 'tbl', w: [wNo, wNim, wNama, ...Array(nC + nL).fill(wSkor), wR, wSt], sz: sk, head: 1, rows: [
     kep(['No', 'NIM', 'Nama', ...M.cpmkAda.map(c => c.kode), ...M.cplIds.map(kodeCpl), 'Rata CPL', 'Status'], sk),

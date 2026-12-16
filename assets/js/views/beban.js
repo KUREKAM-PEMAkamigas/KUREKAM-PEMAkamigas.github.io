@@ -3,7 +3,7 @@ import { S, ctx, can, save, remove, rerender, esc, icon, uid, openDrawer, saveSe
 import { bangunTemplatePenugasan } from '../tugasexcel.js';
 import { imporPenugasan } from './induk.js';
 import { chart, AX } from '../charts.js';
-import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, sksOf, kelasOf, durasi, byProdi, dosenUtamaMk } from '../rules.js';
+import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, sksOf, kelasOf, taAktif, durasi, byProdi, dosenUtamaMk } from '../rules.js';
 import { head, formDrawer, kpi, animateCounts, stTag, prodiTag, short, bar, unduh, loadXLSX } from './ui.js';
 
 let fHome = '', tabB = 'rekap';
@@ -42,7 +42,7 @@ export default function bebanView(el) {
       <div class="card">${head('Teori dan praktik', 'JP per minggu seluruh dosen', 'bolt', '#10b981')}<div class="chart sm" id="c-tp"></div></div>
     </div>
   </div>
-  <div class="card" style="margin-top:18px">${head('Rekap beban dosen', `Semester ${par} ${S.settings.tahunAkademik || ''} · klik baris untuk rincian`, 'user', '#f5a524')}
+  <div class="card" style="margin-top:18px">${head('Rekap beban dosen', `Semester ${par} ${taAktif(S)} · klik baris untuk rincian`, 'user', '#f5a524')}
     <div class="tbl-wrap" style="max-height:600px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th>Mengajar di</th><th class="num">MK</th><th class="num">Kelas</th><th class="num">SKS kurikulum</th><th class="num">JP teori</th><th class="num">JP praktik</th><th class="num">JP total per minggu</th><th>Terhadap batas</th><th>Status</th></tr></thead><tbody>
     ${view.map(r => `<tr class="click" data-d="${r.d.id}"><td><b>${esc(r.d.nama)}</b><div class="small muted">${esc(r.d.bidang || '')}</div></td><td>${r.d.homebase === 'Bersama' ? '<span class="tag">Bersama</span>' : prodiTag(r.d.homebase)}</td><td>${Array.from(r.prodi).map(prodiTag).join(' ') || '<span class="muted small">–</span>'}</td><td class="num">${new Set(r.items.map(i => i.m.id)).size}</td><td class="num">${fmt(r.items.reduce((a, i) => a + i.kls, 0))}</td><td class="num">${fmt(r.nominal, 1)}</td><td class="num">${fmt(r.riilT, 1)}</td><td class="num">${fmt(r.riilP, 1)}</td><td class="num"><b>${fmt(r.riil, 1)}</b></td><td>${bar(r.riil / P.bebanRiilMax * 100, r.k === 'bad' ? '#f0616d' : r.k === 'near' ? '#f5a524' : '#10b981', '110px')}</td><td>${r.items.length ? stTag(r.k, KL[r.k]) : stTag('na', 'Belum ditugaskan')}</td></tr>`).join('')}
     </tbody></table></div></div>` : tabB === 'jalan' ? jalanTab(P) : tugasTab(par, P)}`;

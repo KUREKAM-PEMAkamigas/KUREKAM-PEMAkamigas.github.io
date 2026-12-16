@@ -4,7 +4,7 @@ import { labelKel, labelGrup } from '../kode.js';
 import { titikOtomatis } from '../pulih.js';
 import { DB, getFirebaseConfig, saveFirebaseConfig, buatTautanFirebase } from '../db.js';
 import { PARAM_DEFAULT, KELOMPOK, KAT_IABEE, GRUP, APP, PERAN, MENU_PERAN } from '../config.js';
-import { param, fmt, KMAP, kelasOf, RANAH_CPL, HURUF_IABEE, JABATAN_PRODI } from '../rules.js';
+import { param, fmt, KMAP, kelasOf, taAktif, daftarTa, kelasTa, RANAH_CPL, HURUF_IABEE, JABATAN_PRODI } from '../rules.js';
 import { daftarTarget, unduhRevisi } from './kesesuaian.js';
 import { head, formDrawer, prodiTag, ro, tanya, unduh, loadXLSX } from './ui.js';
 import { DATA_HEAD, JP_DEFAULT } from './bebanprodi.js';
@@ -139,11 +139,15 @@ function tAkun(el, ed, adm) {
 
 /* ---------- prodi & kelas ---------- */
 function tProdi(el, ed) {
-  el.innerHTML = `<div class="card">${head('Program studi dan kelas paralel', 'Jumlah kelas per tingkat menjadi dasar beban dosen, jam mengajar, dan jadwal', 'grid4', '#6366f1')}
+  el.innerHTML = `<div class="card">${head('Program studi dan kelas paralel', 'Jumlah kelas per tingkat dan tahun ajaran menjadi dasar beban dosen, jam mengajar, dan jadwal', 'grid4', '#6366f1')}
+  <div class="filters" style="margin-bottom:10px"><label class="small">Tahun ajaran aktif <select class="inp" id="ta-pilih" ${ed ? '' : 'disabled'}>${daftarTa(S).map(t => `<option ${t === taAktif(S) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>${ed ? `<button class="btn sm" id="ta-baru">${icon('plus')} Tambah tahun ajaran</button>` : ''}<span class="small muted">Beban dosen, rekap, dan templat mengikuti tahun ini. Kelas yang diisi tersimpan per tahun ajaran, tahun lain tidak berubah.</span></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Program studi</th><th class="num">Tingkat 1</th><th class="num">Tingkat 2</th><th class="num">Tingkat 3</th><th class="num">Tingkat 4</th><th class="num">MK</th><th class="num">Dosen homebase</th><th>Status kurikulum</th></tr></thead><tbody>
-  ${S.prodi.map(p => `<tr class="${ed ? 'click' : ''}" data-p="${p.id}"><td>${prodiTag(p.id)}</td><td><b>${esc(p.nama)}</b></td>${[1, 2, 3, 4].map(t => `<td class="num">${p.kelas[t]}</td>`).join('')}<td class="num">${S.mk.filter(m => m.prodi === p.id).length}</td><td class="num">${S.dosen.filter(d => d.homebase === p.id).length}</td><td>${esc(p.status || 'draf')}${p.usulan ? ' <span class="tag" style="--c:#8b5cf6">usulan ' + esc(p.jenjang || 'D4') + '</span>' : ''}</td></tr>`).join('')}
-  </tbody></table></div><p class="note">Tingkat 1 mencakup semester 1 dan 2, tingkat 2 semester 3 dan 4, dan seterusnya. ${ed ? 'Klik baris untuk mengubah.' : ''}</p></div>`;
+  ${S.prodi.map(p => `<tr class="${ed ? 'click' : ''}" data-p="${p.id}"><td>${prodiTag(p.id)}</td><td><b>${esc(p.nama)}</b></td>${[1, 2, 3, 4].map(t => `<td class="num">${kelasTa(p, taAktif(S))[t] || 0}</td>`).join('')}<td class="num">${S.mk.filter(m => m.prodi === p.id).length}</td><td class="num">${S.dosen.filter(d => d.homebase === p.id).length}</td><td>${esc(p.status || 'draf')}${p.usulan ? ' <span class="tag" style="--c:#8b5cf6">usulan ' + esc(p.jenjang || 'D4') + '</span>' : ''}</td></tr>`).join('')}
+  </tbody></table></div><p class="note">Tingkat 1 mencakup semester 1 dan 2, tingkat 2 semester 3 dan 4, dan seterusnya. ${ed ? 'Klik baris untuk mengubah kelas pada tahun ajaran aktif. Prodi yang belum diisi pada tahun ini memakai kelas bawaannya.' : ''}</p></div>`;
   if (ed) {
+    el.querySelector('#ta-pilih').onchange = async (e) => { S.settings.tahunAkademik = e.target.value; await saveSettings(); await addLog('Ubah tahun ajaran aktif: ' + e.target.value); rerender(); };
+    el.querySelector('#ta-baru').onclick = () => formDrawer({ title: 'Tambah tahun ajaran', sub: 'Contoh 2028/2029. Kelas tiap prodi memakai kelas bawaan sampai diisi.', obj: { ta: '' }, fields: [{ k: 'ta', label: 'Tahun ajaran (tttt/tttt)' }],
+      onSave: async (o) => { const t = String(o.ta || '').trim(), m = t.match(/^(\d{4})\/(\d{4})$/); if (!m || +m[2] !== +m[1] + 1) return 'Isi seperti 2027/2028 (tahun kedua = tahun pertama + 1).'; S.settings.daftarTa = Array.from(new Set([...(S.settings.daftarTa || []), t])); S.settings.tahunAkademik = t; await saveSettings(); await addLog('Tambah tahun ajaran ' + t); rerender(); } });
     const VISI_PT = 'Menjadi Politeknik Energi dan Mineral Terbaik di Indonesia serta Berstandar Internasional.';
     const buat = (id, nama, jenjang, c) => ({ id, nama, jenjang, jenjangDipilih: true, usulan: true, c, kelas: jenjang === 'D3' ? { 1: 1, 2: 1, 3: 1, 4: 0 } : { 1: 1, 2: 1, 3: 1, 4: 1 }, visi: VISI_PT, visiKeilmuan: '', status: 'draf', catatanSpm: [] });
     const STANDAR = [['EB', 'Teknologi Rekayasa Energi Baru Terbarukan', 'D4', '#14b8a6'], ['FS', 'Keselamatan dan Kesehatan Kerja (K3) Migas', 'D3', '#ef4444'], ['OF', 'Rekayasa Energi Lepas Pantai', 'D4', '#3b82f6'], ['PM', 'Teknik Pengolahan Migas', 'D3', '#a855f7']];
@@ -160,9 +164,9 @@ function tProdi(el, ed) {
   }
   if (ed) el.querySelectorAll('tr[data-p]').forEach(tr => tr.onclick = () => {
     const p = S.prodi.find(x => x.id === tr.dataset.p);
-    formDrawer({ title: 'Ubah prodi ' + p.id, sub: 'Nama, warna, dan jumlah kelas paralel', obj: { nama: p.nama, kaprodi: p.kaprodi || '', c: p.c, k1: p.kelas[1], k2: p.kelas[2], k3: p.kelas[3], k4: p.kelas[4] },
+    formDrawer({ title: 'Ubah prodi ' + p.id, sub: 'Nama, warna, dan jumlah kelas paralel untuk tahun ajaran ' + taAktif(S), obj: { nama: p.nama, kaprodi: p.kaprodi || '', c: p.c, k1: kelasTa(p, taAktif(S))[1], k2: kelasTa(p, taAktif(S))[2], k3: kelasTa(p, taAktif(S))[3], k4: kelasTa(p, taAktif(S))[4] },
       fields: [{ k: 'nama', label: 'Nama program studi', full: true }, { k: 'kaprodi', label: 'Nama Ka Prodi cadangan (dipakai bila tidak ada pengguna prodi yang dicentang Kaprodi di menu Pengguna)', full: true }, { k: 'k1', label: 'Kelas tingkat 1', type: 'number' }, { k: 'k2', label: 'Kelas tingkat 2', type: 'number' }, { k: 'k3', label: 'Kelas tingkat 3', type: 'number' }, { k: 'k4', label: 'Kelas tingkat 4', type: 'number' }, { k: 'c', label: 'Warna', type: 'color' }],
-      onSave: async (o) => { if (!o.nama) return 'Nama wajib diisi.'; p.nama = o.nama; p.kaprodi = (o.kaprodi || '').trim(); p.c = o.c || p.c; p.kelas = { 1: +o.k1 || 0, 2: +o.k2 || 0, 3: +o.k3 || 0, 4: +o.k4 || 0 }; await save('prodi', p, `Ubah kelas paralel ${p.id}: ${Object.values(p.kelas).join('/')}`); rerender(); } });
+      onSave: async (o) => { if (!o.nama) return 'Nama wajib diisi.'; p.nama = o.nama; p.kaprodi = (o.kaprodi || '').trim(); p.c = o.c || p.c; const kb = { 1: +o.k1 || 0, 2: +o.k2 || 0, 3: +o.k3 || 0, 4: +o.k4 || 0 }; p.kelasTa = { ...(p.kelasTa || {}), [taAktif(S)]: kb }; if (!p.kelas) p.kelas = kb; await save('prodi', p, `Ubah kelas paralel ${p.id} TA ${taAktif(S)}: ${Object.values(kb).join('/')}`); rerender(); } });
   });
 }
 

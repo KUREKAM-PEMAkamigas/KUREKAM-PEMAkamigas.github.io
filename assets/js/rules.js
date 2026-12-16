@@ -1,7 +1,7 @@
 /* KUREKAM · Aturan Buku Pedoman, keterlacakan OBE, progres, dan beban dosen riil. */
 import { DB } from './db.js';
 import { formatKode, awalanKode, kodeBaku, awalPraktik } from './kode.js';
-import { PARAM_DEFAULT, PARAM_D3, KELOMPOK, GRUP, BUTIR_IABEE, INDIKATOR_IABEE } from './config.js';
+import { APP, PARAM_DEFAULT, PARAM_D3, KELOMPOK, GRUP, BUTIR_IABEE, INDIKATOR_IABEE } from './config.js';
 import { detect, lvNum, MIN_CPL, ANJURAN_SMT, batasCpl, selisihRentang, alasanOk } from './bloom.js';
 import { turunanReal } from './realisasilogic.js';
 
@@ -39,7 +39,13 @@ export const durasi = (mk, P) => (P.durasiPraktik[grupOf(mk)] || 170);
 export const sksOf = (mk) => (+mk.T || 0) + (+mk.P || 0);
 export const jpOf = (mk, P) => Math.round(((+mk.T || 0) * P.menitTeori / 60 + (+mk.P || 0) * durasi(mk, P) / 60) * 100) / 100;
 export const tingkat = (smt) => Math.ceil(smt / 2);
-export const kelasOf = (S, prodiId, smt) => { const p = S.prodi.find(x => x.id === prodiId); return p && p.kelas ? (+p.kelas[tingkat(smt)] || 0) : 0; };
+/** Tahun ajaran aktif (bentuk 2026/2027). Semua perhitungan kelas dan beban mengikuti tahun ini. */
+export const taAktif = (S) => (S.settings && S.settings.tahunAkademik) || APP.tahunAkademik;
+/** Daftar tahun ajaran: bawaan, yang pernah ditambahkan, yang punya kelas, dan yang aktif. */
+export const daftarTa = (S) => Array.from(new Set([...(['2025/2026', '2026/2027', '2027/2028']), ...((S.settings && S.settings.daftarTa) || []), ...S.prodi.flatMap(p => Object.keys(p.kelasTa || {})), taAktif(S)])).sort();
+/** Kelas per tingkat untuk satu tahun ajaran; bila belum diatur, memakai kelas bawaan prodi. */
+export const kelasTa = (p, ta) => (p.kelasTa && p.kelasTa[ta]) || p.kelas || {};
+export const kelasOf = (S, prodiId, smt) => { const p = S.prodi.find(x => x.id === prodiId); return p ? (+kelasTa(p, taAktif(S))[tingkat(smt)] || 0) : 0; };
 export const URUT_RANAH = ['S', 'P', 'KU', 'KK'];
 const noKode = (k) => { const m = String(k || '').match(/(\d+)\s*$/); return m ? +m[1] : 0; };
 /** Daftar milik prodi. CPL selalu tampil menurut urutan baku SN Dikti: Sikap, Pengetahuan, Keterampilan umum, Keterampilan khusus. */

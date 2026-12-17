@@ -8,7 +8,7 @@ import { skorK } from '../bobotcpl.js';
 import { head, stTag, tanya, short, loadXLSX, unduh } from './ui.js';
 import { chart } from '../charts.js';
 import { komponenRps, petaDariRps, templatNilaiRps } from '../rpsnilai.js';
-import { predikat, rataSkor, narasi, lintasMk, htmlRapor, BATAS_KUAT } from '../rapor.js';
+import { predikat, rataSkor, narasi, lintasMk, htmlRapor, BATAS_KUAT, qrDataUrl, noDokRapor, isiQrRapor } from '../rapor.js';
 import { SKPI_DEF } from '../skpilogic.js';
 import { berkasDocxSkpiWord } from '../skpiword.js';
 import { bacaTempel, kenaliTabel, tebakPeta, hitungCpl, statusCapaian, periksaPeta, subPilihan, rapikanSub } from '../nilaicpl.js';
@@ -177,6 +177,7 @@ export default function nilaiView(el) {
     ov.querySelector('#rp-tutup').onclick = () => ov.remove();
     ov.querySelector('#rp-print').onclick = () => { const w = ov.querySelector('iframe').contentWindow; w.focus(); w.print(); };
   }
+  async function cetakRapor(d, judul) { d.ttd.qr = await qrDataUrl(isiQrRapor(d)); cetakHtml(htmlRapor(d), judul); }
   async function bukaRapor(ix) {
     const h = st.hasil, m = h.mahasiswa[ix], rec = mk(); if (!m || !rec) return;
     const sekelas = h.mahasiswa.filter(x => x.kelas === m.kelas);
@@ -187,7 +188,8 @@ export default function nilaiView(el) {
     const bar = (v) => { const p = predikat(v, ambang); return v == null ? '<span class="muted">belum diisi</span>' : `<span style="display:inline-block;width:120px;height:8px;background:#e2e8f0;border-radius:4px;vertical-align:middle"><i style="display:block;height:8px;width:${Math.min(100, v)}%;background:${p.w};border-radius:4px"></i></span> <b>${fmt(v, 1)}</b>`; };
     const tag = (v) => { const p = predikat(v, ambang); return `<b style="color:${p.w}">${p.t}</b>`; };
     const bg = document.createElement('div'); bg.className = 'modal-bg';
-    const meta = { institusi: SKPI_DEF.institusi || 'Politeknik Energi dan Mineral Akamigas', prodiNama: (S.prodi.find(x => x.id === rec.prodi) || {}).nama || rec.prodi, logo: new URL('assets/img/logo-pem-akamigas.png', document.baseURI).href, mhs: { nim: m.nim, nama: m.nama, kelas: m.kelas, angkatan: m.angkatan }, mk: { kode: rec.kode || rec.id, nama: rec.nama }, smt: st.smt, ambang };
+    const dsnR = S.dosen.find(d => d.id === (ctx.role === 'dosen' ? ctx.dosen : dosenUtamaMk(S, rec.id))) || {};
+    const meta = { institusi: SKPI_DEF.institusi || 'Politeknik Energi dan Mineral Akamigas', prodiNama: (S.prodi.find(x => x.id === rec.prodi) || {}).nama || rec.prodi, logo: new URL('assets/img/logo-pem-akamigas.png', document.baseURI).href, logoEsdm: new URL('assets/img/logo-esdm.png', document.baseURI).href, noDok: noDokRapor(rec.kode || rec.id, m.nim), ttd: { nama: dsnR.nama || '', nip: dsnR.nip || dsnR.nidn || '', jabatan: 'Dosen Pengampu', kota: 'Cepu' }, mhs: { nim: m.nim, nama: m.nama, kelas: m.kelas, angkatan: m.angkatan }, mk: { kode: rec.kode || rec.id, nama: rec.nama }, smt: st.smt, ambang };
     let lintas = null;
     const tutup = () => bg.remove();
     function tampil2() {
@@ -198,7 +200,7 @@ export default function nilaiView(el) {
         <h4 style="margin:12px 0 4px">CPMK</h4><div class="tbl-wrap"><table class="tbl n-rp"><thead><tr><th>CPMK</th><th>Skor</th><th class="num">Rata-rata kelas</th><th>Predikat</th></tr></thead><tbody>${cpmkRows.map(r => `<tr style="cursor:default"><td><b>${esc(r.kode)}</b> <span class="small muted" style="white-space:normal">${esc(r.teks)} (${esc(r.cpl.join(', '))})</span></td><td>${bar(r.skor)}</td><td class="num">${fmt(r.rataKelas, 1)}</td><td>${tag(r.skor)}</td></tr>`).join('')}</tbody></table></div></div>
         <div class="drawer-act" style="margin-top:10px;flex-wrap:wrap">${lintasBoleh() ? '<button class="btn sm" id="rp-lintas">Lihat lintas mata kuliah →</button>' : ''}<button class="btn sm" id="rp-cetak">${icon('download')} Cetak rapor</button><button class="btn pri sm" id="rp-x">Tutup</button></div></div>`;
       bg.querySelector('#rp-x').onclick = tutup;
-      bg.querySelector('#rp-cetak').onclick = () => cetakHtml(htmlRapor({ ...meta, cplRows, cpmkRows, narasi: kal, lintas }), 'Rapor kompetensi · ' + (m.nama || m.nim));
+      bg.querySelector('#rp-cetak').onclick = () => cetakRapor({ ...meta, cplRows, cpmkRows, narasi: kal, lintas },  'Rapor kompetensi · ' + (m.nama || m.nim));
       const bl = bg.querySelector('#rp-lintas'); if (bl) bl.onclick = tampil3;
     }
     async function tampil3() {
@@ -220,7 +222,7 @@ export default function nilaiView(el) {
         <div class="drawer-act" style="margin-top:10px;flex-wrap:wrap"><button class="btn sm" id="rp-kembali">← Kembali ke mata kuliah ini</button><button class="btn sm" id="rp-cetak">${icon('download')} Cetak rapor lengkap</button><button class="btn sm" id="rp-word">${icon('download')} Unduh SKPI (Word)</button><button class="btn pri sm" id="rp-x">Tutup</button></div></div>`;
       bg.querySelector('#rp-x').onclick = tutup; bg.querySelector('#rp-kembali').onclick = tampil2;
       bg.querySelector('#rp-word').onclick = async (ev) => { const bt = ev.currentTarget; bt.disabled = true; try { const pr = S.prodi.find(x => x.id === rec.prodi) || {}; unduh(await berkasDocxSkpiWord({ institusi: meta.institusi, prodiNama: meta.prodiNama, mhs: meta.mhs, ambang, rata: rata(rows3.map(r => r.skor)), narasi: kal3, kaprodi: kaprodiDari(S, rec.prodi).nama, cplRows: rows3.map(r => ({ kode: r.kode, teks: ((S.cpl.find(c => c.id === r.id) || {}).teks) || '', skor: r.skor, n: r.n })), mkRows: lintas.mkRows }), `SKPI_${m.nim}.docx`); } catch (e) { toast('Gagal membuat Word: ' + (e.message || e)); } bt.disabled = false; };
-      bg.querySelector('#rp-cetak').onclick = () => cetakHtml(htmlRapor({ ...meta, cplRows, cpmkRows, narasi: kal, lintas }), 'Rapor kompetensi lengkap · ' + (m.nama || m.nim));
+      bg.querySelector('#rp-cetak').onclick = () => cetakRapor({ ...meta, cplRows, cpmkRows, narasi: kal, lintas },  'Rapor kompetensi lengkap · ' + (m.nama || m.nim));
     }
     bg.onclick = (e) => { if (e.target === bg) tutup(); };
     tampil2(); document.body.appendChild(bg);

@@ -75,7 +75,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(R.px1[0] === 3 && R.px1[1] === 0 && R.px1[2] === 'P02' && R.px1[3] && !R.px1[4], 'unggah valid: kode kosong diberi nomor berikutnya, P01 dianggap pembaruan', R.px1);
   lapor(R.px2 === '2,3,4,5,6,7', 'unggah salah: awalan, kode lintas ranah, terlalu pendek, ranah asing, kode ganda ditolak (nomor baris)', R.px2);
   lapor(R.contoh.every(c => c[1] === 10 && !c[2]), 'contoh ilustrasi OF, FS, PM, EB lolos pemeriksaan aturan (10 butir tanpa pelanggaran)', R.contoh);
-  lapor(JSON.stringify(R.px3) === '[0,0,2]', 'baris S dan KU dilewati dengan catatan', R.px3);
+  lapor(JSON.stringify(R.px3) === '[0,2,1]', 'baris S dan KU kini diperiksa (bunyi pendek ditolak) dan berlaku khusus prodi', R.px3);
   lapor(JSON.stringify(R.px4) === '[1,1]', 'peringatan kedalaman: D4 tanpa mendalam, D3 dengan mendalam', R.px4);
   lapor(R.kosongPK[0] === 'P,KK' && R.kosongPK[1] === 0 && R.kosongPK[2] === 'kuning' && R.kosongPK[3] === false, 'WARN-SND-02: prodi tanpa P dan KK kuning, prodi berunsur tidak', R.kosongPK);
   lapor(R.salinan[0] === 'P01TP' && R.salinan[1] === 0 && R.salinan[2], 'WARN-SND-03: bunyi sama persis dengan prodi lain terdeteksi; prodi berunsur sendiri dikecualikan', R.salinan);

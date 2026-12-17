@@ -37,6 +37,7 @@ match /kur23_pulihdata/{id} { allow read, write: if pengelola(); }
 // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, dan admin
 match /kur_nilai/{id}     { allow read, write: if pengelola() || punyaPeran(['prodi', 'penyusun', 'dosen']); }
 match /kur23_nilai/{id}   { allow read, write: if pengelola() || punyaPeran(['prodi', 'penyusun', 'dosen']); }
+match /kur_laporan/{id}  { allow read: if pengelola(); allow write: if pengelola() || punyaPeran(['wadir', 'spm', 'prodi', 'penyusun', 'akademik']); }
 match /kur_status/{id}    { allow read: if pengelola(); allow write: if punyaPeran(['admin', 'developer']); }
 
 // jejak dan sesi: setiap akun boleh menulis catatannya sendiri; membaca hanya pengelola dan pemantau

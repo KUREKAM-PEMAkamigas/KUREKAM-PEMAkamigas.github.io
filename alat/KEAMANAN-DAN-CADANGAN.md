@@ -46,6 +46,7 @@ Isi `Cadangan_KUREKAM-SIMANTAP_tanggal_jam.zip`:
 Pemeliharaan otomatis oleh skrip:
 - **Pembanding jumlah:** bila jumlah dokumen satu koleksi turun lebih dari 30% dibanding cadangan sebelumnya, email peringatan dikirim ke pemilik skrip.
 - **Penyimpanan:** `SIMPAN_HARI` = 0 menyimpan selamanya. Bila diisi (disarankan 90), cadangan harian lebih tua dari batas dihapus, **kecuali** cadangan tanggal 1 sampai 3 tiap bulan (arsip bulanan).
+- **Salinan laporan kurikulum (17 Des 2026):** tombol "Laporan kurikulum lengkap (Word)" juga menyimpan laporan terbaru prodi ke koleksi `kur_laporan`. Tiap Senin 05.00 WIB fungsi `salinLaporanKurikulum` menyalinnya ke subfolder "Laporan Kurikulum" di folder cadangan Drive (hanya bila ada versi baru). Perlu: publikasikan `firestore.rules` terbaru, tempel `cadangan-harian.gs` terbaru, jalankan `pasangJadwal` sekali.
 - **Laporan mingguan:** tiap Senin 07.00 WIB, email berisi cadangan terbaru, ukuran, jumlah berkas, dan pengingat pemeliharaan.
 - **Gagal:** email langsung, dan status gagal tampil di aplikasi.
 

@@ -83,8 +83,8 @@ function masuk_(P) {
   return j.idToken;
 }
 
-function bacaKoleksi_(P, token, col) {
-  var out = [], halaman = '', base = 'https://firestore.googleapis.com/v1/projects/' + P.PROJECT_ID + '/databases/(default)/documents/' + col + '?pageSize=300';
+function bacaKoleksi_(P, token, col, ukuran) {
+  var out = [], halaman = '', base = 'https://firestore.googleapis.com/v1/projects/' + P.PROJECT_ID + '/databases/(default)/documents/' + col + '?pageSize=' + (ukuran || 300);
   do {
     var r = UrlFetchApp.fetch(base + (halaman ? '&pageToken=' + encodeURIComponent(halaman) : ''), { headers: { Authorization: 'Bearer ' + token }, muteHttpExceptions: true });
     if (r.getResponseCode() === 403) { Logger.log('Tidak punya izin membaca ' + col); return out; }
@@ -139,7 +139,32 @@ function pasangJadwal() {
   ScriptApp.newTrigger('laporanMingguan').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(7).inTimezone('Asia/Jakarta').create();
   ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'tugasBulanan') ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('tugasBulanan').timeBased().onMonthDay(4).atHour(4).inTimezone('Asia/Jakarta').create();
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'salinLaporanKurikulum') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('salinLaporanKurikulum').timeBased().onWeekDay(ScriptApp.WeekDay.MONDAY).atHour(5).inTimezone('Asia/Jakarta').create();
   cadanganHarian();
+}
+/** Mingguan (Senin 05.00 WIB): menyalin laporan kurikulum terbaru tiap prodi (koleksi kur_laporan, dibuat tombol "Laporan kurikulum lengkap (Word)")
+ *  ke subfolder "Laporan Kurikulum" di FOLDER_ID. Berkas yang sama (waktu pembuatan sama) tidak disalin dua kali. Email hanya bila gagal. */
+function salinLaporanKurikulum() {
+  try {
+    var P = PropertiesService.getScriptProperties().getProperties(), token = masuk_(P);
+    var potong = bacaKoleksi_(P, token, 'kur_laporan', 5), grup = {};
+    potong.forEach(function (d) { var k = d.kur + '|' + d.prodi; (grup[k] = grup[k] || []).push(d); });
+    var induk = DriveApp.getFolderById(P.FOLDER_ID), it = induk.getFoldersByName('Laporan Kurikulum'), tujuan = it.hasNext() ? it.next() : induk.createFolder('Laporan Kurikulum');
+    var sudah = {}; try { sudah = JSON.parse(P.LAPORAN_TERAKHIR || '{}'); } catch (e) { sudah = {}; }
+    var baru = 0, tz = 'Asia/Jakarta';
+    Object.keys(grup).forEach(function (k) {
+      var arr = grup[k], tmax = arr.reduce(function (a, d) { return d.t > a ? d.t : a; }, ''), bagian = arr.filter(function (d) { return d.t === tmax; });
+      if (sudah[k] === tmax || bagian.length !== bagian[0].n) return; /* belum berubah, atau unggahan belum lengkap */
+      bagian.sort(function (a, b) { return a.i - b.i; });
+      var b64 = bagian.map(function (d) { return d.data; }).join('');
+      var tgl = Utilities.formatDate(new Date(tmax), tz, 'yyyy-MM-dd');
+      var blob = Utilities.newBlob(Utilities.base64Decode(b64), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'Laporan_Kurikulum_' + bagian[0].prodi + '_' + bagian[0].kur + '_' + tgl + '.docx');
+      tujuan.createFile(blob); sudah[k] = tmax; baru++;
+    });
+    PropertiesService.getScriptProperties().setProperty('LAPORAN_TERAKHIR', JSON.stringify(sudah));
+    Logger.log('Laporan kurikulum disalin: ' + baru + ' berkas baru.');
+  } catch (e) { kabari_('Salinan laporan kurikulum KUREKAM gagal', String(e && e.stack || e)); throw e; }
 }
 /** Pemeriksaan mingguan (Senin pagi). Email dikirim HANYA bila ada masalah (belum ada cadangan atau cadangan terbaru lebih dari 2 hari). Bila normal, tidak ada email. */
 function laporanMingguan() {

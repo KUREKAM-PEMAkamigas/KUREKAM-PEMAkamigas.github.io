@@ -144,7 +144,8 @@ export function laporanView(el) {
       const tgl = new Date().toISOString().slice(0, 10);
       unduh(blob, `Laporan_Kurikulum_${ctx.prodi}_${DB.kurikulum}_${tgl}.docx`);
       addLog(`Unduh laporan kurikulum lengkap (Word) prodi ${ctx.prodi}, ${kur}`);
-      toast('Laporan diunduh. Saat dibuka di Word, pilih Ya untuk memperbarui daftar isi, tabel, dan gambar.');
+      const arsip = await arsipkanLaporan(blob, ctx.prodi, kur).catch(e => { console.warn('Arsip laporan:', e); return false; });
+      toast('Laporan diunduh' + (arsip ? ' dan diarsipkan untuk salinan mingguan ke Drive' : '') + '. Saat dibuka di Word, pilih Ya untuk memperbarui daftar isi, tabel, dan gambar.');
     } catch (e) { console.error(e); toast('Gagal menyusun laporan: ' + e.message); }
   };
   el.querySelector('#x-all').onclick = () => { const o = {}; Object.keys(S).forEach(k => { o[k] = k === 'settings' ? [S.settings] : S[k]; }); dl('kurekam-cadangan.json', JSON.stringify(o), 'application/json'); };
@@ -154,4 +155,16 @@ export function laporanView(el) {
 export function umpanSimantap() {
   return prodiBerjalan(S).map(p => { const R = struktur(S, p.id), g = progres(S, p.id), t = trace(S, p.id), b = bloomAudit(S, p.id);
     return { unit: p.id, sumber: 'KUREKAM', waktu: new Date().toISOString(), indikator: { sks_total: R.total, sks_matematika_sains: R.matSains, persen_muatan_spesifik: +R.spesifik.toFixed(1), persen_pendidikan_umum: +R.umum.toFixed(1), persen_jam_praktik: +R.praktikJam.toFixed(1), persen_rps_disahkan: g.nMk ? +(g.rpsSah / g.nMk * 100).toFixed(1) : 0, persen_keterlacakan: +t.skor.toFixed(1), temuan_bloom: b.issues.length, status_kurikulum: p.status } }; });
+}
+
+/** Menyimpan laporan Word terbaru per prodi dan kurikulum ke Firestore (koleksi kur_laporan, dipecah per 700 ribu karakter base64).
+ *  Skrip Apps Script mingguan menyalinnya ke subfolder "Laporan Kurikulum" di folder cadangan Drive. */
+async function arsipkanLaporan(blob, prodi, kur) {
+  const dataUrl = await new Promise((ok, gagal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => gagal(r.error); r.readAsDataURL(blob); });
+  const b64 = String(dataUrl).split(',')[1] || '', UKURAN = 700000, n = Math.max(1, Math.ceil(b64.length / UKURAN)), t = new Date().toISOString(), kode = DB.kurikulum;
+  for (let i = 0; i < n; i++) {
+    const ok = await DB.tulisLuar('kur_laporan', { id: `${kode}_${prodi}_${i}`, prodi, kur: kode, kurNama: kur, i, n, t, data: b64.slice(i * UKURAN, (i + 1) * UKURAN) });
+    if (!ok) return false;
+  }
+  return true;
 }

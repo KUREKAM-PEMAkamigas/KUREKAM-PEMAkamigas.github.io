@@ -434,6 +434,7 @@ function renderTop(route) {
       <span class="ico-badge" style="--c:${PERAN[ctx.penyusun ? 'penyusun' : ctx.role].c};width:32px;height:32px">${icon('user')}</span>
       <select class="inp" id="roleSel" aria-label="Peran">${peranAkun().map(k => `<option value="${k}" ${k === (ctx.penyusun ? 'penyusun' : ctx.role) ? 'selected' : ''}>${PERAN[k].nama}</option>`).join('')}</select>
       ${ctx.role === 'dosen' && (!ctx.kunci || sidikDev) ? `<select class="inp rl" id="dosenSel" aria-label="Dosen">${dosenOpts}</select>` : ''}
+      ${ctx.role === 'dosen' && ctx.kunci && !sidikDev ? `<span class="tag" style="--c:#0ea5e9" title="Dosen yang sedang login">${esc((S.dosen.find(d => d.id === ctx.dosen) || {}).nama || (DB.user && DB.user.email) || 'Dosen')}</span>` : ''}
     </div>
     ${bisaSimulasi() ? `<button class="btn ${dalamSimulasi() ? 'vio' : ''}" id="simBtn" title="Uji coba fitur dengan data contoh tanpa menyentuh Firebase">${icon('play')} ${dalamSimulasi() ? 'Keluar simulasi' : 'Simulasi'}</button>` : ''}
     ${DB.user ? `<button class="btn" id="sandiBtn" title="${esc(DB.user.email)}">${icon('gear')} Kata sandi</button>` : ''}

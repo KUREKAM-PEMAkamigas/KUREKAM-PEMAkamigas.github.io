@@ -141,3 +141,16 @@ export function statistik(arr, ambang) {
   const n = a.length, rata = a.reduce((s, v) => s + v, 0) / n, sd = Math.sqrt(a.reduce((s, v) => s + (v - rata) ** 2, 0) / n), lulus = a.filter(v => v >= ambang).length;
   return { n, rata, min: Math.min(...a), maks: Math.max(...a), sd, lulus, persen: lulus / n * 100 };
 }
+
+/** Urutan semester dari label "Ganjil 2026/2027" atau "Genap 2026/2027": angka yang makin besar makin baru; null bila tak terbaca. */
+export function urutSmt(label) {
+  const t = String(label || ''), y = (t.match(/(20\d{2})/) || [])[1]; if (!y) return null;
+  return (+y) * 2 + (/genap/i.test(t) ? 1 : 0);
+}
+/** Angkatan normal peserta MK semester ke-ke pada semester berjalan (label), mis. "Ganjil 2026/2027" dan semester 5 menghasilkan 2024; null bila tak terbaca. */
+export function angkatanNormal(label, ke) {
+  const t = String(label || ''), y = +((t.match(/(20\d{2})/) || [])[1]); ke = +ke; if (!y || !(ke > 0)) return null;
+  const genap = /genap/i.test(t); return y - Math.floor((ke - (genap ? 2 : 1)) / 2);
+}
+/** Benar bila angkatan mahasiswa lebih tua daripada angkatan normal MK itu (mengulang atau mengambil MK di semester lebih tinggi). */
+export const mengulang = (angkatan, normal) => normal != null && angkatan !== '?' && +angkatan < normal;

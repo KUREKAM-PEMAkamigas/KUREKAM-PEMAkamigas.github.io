@@ -1,6 +1,6 @@
 /* KUREKAM · Rapor kompetensi mahasiswa dari nilai: predikat, ringkasan lintas mata kuliah, narasi, dan dokumen cetak.
    Fungsi murni. Skala 0-100. Sangat kompeten ≥ batas kuat, Kompeten ≥ ambang, selain itu Perlu penguatan. */
-import { hitungCpl } from './nilaicpl.js';
+import { hitungCpl, urutSmt } from './nilaicpl.js';
 
 export const BATAS_KUAT = 85;
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -25,10 +25,26 @@ export function skorDariDok(S, doc, nim, ambang, nimPos, nimLen) {
   return h.mahasiswa[0] ? { cpl: h.mahasiswa[0].cpl, cpmk: h.mahasiswa[0].cpmk } : null;
 }
 
+/** Baris rekap (kelas, angkatan, cpl: n, lulus, rata) satu dokumen nilai tanpa NIM yang dikecualikan (nilainya digantikan nilai yang lebih baru). */
+export function rekapTanpa(S, doc, tanpaNim, ambang, nimPos, nimLen) {
+  const cpmk = S.cpmk.filter(c => c.mk === doc.mk), bobotCpmk = {};
+  cpmk.forEach(c => { const b = S.sub.filter(s => s.cpmk === c.id).reduce((a, s) => a + (+s.bobot || 0), 0); bobotCpmk[c.id] = b || 1; });
+  const mhs = (doc.mhs || []).filter(m => !tanpaNim.has(m.nim));
+  return hitungCpl({ tabel: { kolom: (doc.kolom || []).map((nama, i) => ({ i, nama })), mhs }, cpmk, bobotCpmk, peta: doc.peta || {}, ambang, nimPos, nimLen, kelasBawaan: doc.kelas || '' }).baris;
+}
+/** Untuk satu MK: NIM yang nilainya sudah digantikan nilai semester lebih baru, per dokumen (id dokumen -> Set NIM). */
+export function digantikan(docsMk) {
+  const terbaru = {}; docsMk.forEach(d => { const u = urutSmt(d.smt); (d.mhs || []).forEach(m => { if (u != null && (terbaru[m.nim] == null || u > terbaru[m.nim])) terbaru[m.nim] = u; }); });
+  const out = {}; docsMk.forEach(d => { const u = urutSmt(d.smt), st = new Set(); (d.mhs || []).forEach(m => { if (u != null && terbaru[m.nim] > u) st.add(m.nim); }); out[d.id] = st; });
+  return out;
+}
+
 /** Gabungan lintas mata kuliah untuk satu NIM. docs: dokumen kur_nilai. Bobot MK = SKS (teori + praktik), minimal 1. */
 export function lintasMk(S, nim, docs, ambang, nimPos, nimLen) {
   const mkRows = [], gab = {};
-  docs.filter(d => (d.mhs || []).some(m => m.nim === nim)).forEach(d => {
+  const ada = docs.filter(d => (d.mhs || []).some(m => m.nim === nim)), terbaruMk = {};
+  ada.forEach(d => { const u = urutSmt(d.smt); if (u != null && (terbaruMk[d.mk] == null || u > terbaruMk[d.mk])) terbaruMk[d.mk] = u; });
+  ada.filter(d => { const u = urutSmt(d.smt); return u == null || terbaruMk[d.mk] == null || u >= terbaruMk[d.mk]; }).forEach(d => {
     const m = S.mk.find(x => x.id === d.mk); if (!m) return;
     const sk = skorDariDok(S, d, nim, ambang, nimPos, nimLen); if (!sk) return;
     const w = Math.max(1, (+m.T || 0) + (+m.P || 0));

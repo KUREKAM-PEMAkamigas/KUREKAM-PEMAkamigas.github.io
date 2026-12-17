@@ -8,10 +8,10 @@ import { skorK } from '../bobotcpl.js';
 import { head, stTag, tanya, short, loadXLSX, unduh } from './ui.js';
 import { chart } from '../charts.js';
 import { komponenRps, petaDariRps, templatNilaiRps } from '../rpsnilai.js';
-import { predikat, rataSkor, narasi, lintasMk, htmlRapor, BATAS_KUAT, qrDataUrl, noDokRapor, isiQrRapor } from '../rapor.js';
+import { predikat, rataSkor, narasi, lintasMk, htmlRapor, BATAS_KUAT, rekapTanpa, digantikan, qrDataUrl, noDokRapor, isiQrRapor } from '../rapor.js';
 import { SKPI_DEF } from '../skpilogic.js';
 import { berkasDocxSkpiWord } from '../skpiword.js';
-import { bacaTempel, kenaliTabel, tebakPeta, hitungCpl, statusCapaian, periksaPeta, subPilihan, rapikanSub } from '../nilaicpl.js';
+import { bacaTempel, kenaliTabel, tebakPeta, hitungCpl, statusCapaian, periksaPeta, subPilihan, rapikanSub, angkatanNormal, mengulang } from '../nilaicpl.js';
 import { modelKelas, drafAnalisis, drafTindakLanjut, laporanMkWord, idTlMk, namaBerkasLaporan } from '../laporanmk.js';
 
 const st = { mk: '', smt: '', kelas: '', teks: '', tabel: null, peta: {}, hasil: null, galat: '', membaca: false, kelasLihat: '' };
@@ -132,6 +132,7 @@ export default function nilaiView(el) {
     const h = st.hasil; if (!h) { hasilEl.innerHTML = ''; return; }
     if (!h.ringkas.length) { hasilEl.innerHTML = `<div class="ribbon bad" style="margin-top:14px">${icon('alert')} Belum ada kolom yang dipetakan ke CPMK yang memuat CPL. Petakan minimal satu kolom ke CPMK yang punya CPL.</div>`; return; }
     const angk = h.angkatan.filter(a => a !== '?'), asing = h.angkatan.includes('?'), banyakKelas = h.kelas.length > 1;
+    const normal = angkatanNormal(st.smt, (mk() || {}).smt), ulang = h.mahasiswa.filter(m => mengulang(m.angkatan, normal));
     const lihat = h.mahasiswa.map((m, i) => [m, i]).filter(([m]) => !st.kelasLihat || m.kelas === st.kelasLihat);
     const cplAll = Array.from(new Set(cpmkMk().flatMap(c => c.cpl || []))).sort((a, b) => kodeCpl(a).localeCompare(kodeCpl(b), 'id', { numeric: true }));
     const sel = (v) => v == null ? '<td class="kosong" title="Belum diisi">–</td>' : `<td class="num" style="font-weight:700;color:${v >= ambang ? '#0f8a5f' : '#b42335'}">${fmt(v, 1)}</td>`;
@@ -147,11 +148,11 @@ export default function nilaiView(el) {
       ${banyakKelas ? `<h4 style="margin:14px 0 6px">Per kelas</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th>${h.kelas.map(k => `<th class="num">Kelas ${esc(k || '-')}</th>`).join('')}</tr></thead><tbody>
       ${h.ringkas.map(r => `<tr><td><b>${esc(kodeCpl(r.cpl))}</b></td>${h.kelas.map(k => { const x = h.kelasHasil.find(b => b.kelas === k && b.cpl === r.cpl); return x ? `<td class="num" style="color:${x.persen >= target ? '#0f8a5f' : '#b42335'}"><b>${fmt(x.persen, 1)}%</b> <span class="small muted">(${x.lulus}/${x.n})</span></td>` : '<td class="num muted">-</td>'; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
       ${angk.length > 1 ? `<h4 style="margin:14px 0 6px">Per angkatan</h4><div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th>${angk.map(a => `<th class="num">Angkatan ${esc(a)}</th>`).join('')}</tr></thead><tbody>
-      ${h.ringkas.map(r => `<tr><td><b>${esc(kodeCpl(r.cpl))}</b></td>${angk.map(a => { const x = h.baris.filter(b => b.angkatan === a && b.cpl === r.cpl), n = x.reduce((s, b) => s + b.n, 0), l = x.reduce((s, b) => s + b.lulus, 0); return n ? `<td class="num">${fmt(l / n * 100, 1)}% <span class="small muted">(${l}/${n})</span></td>` : '<td class="num muted">-</td>'; }).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+      ${h.ringkas.map(r => `<tr><td><b>${esc(kodeCpl(r.cpl))}</b></td>${angk.map(a => { const x = h.baris.filter(b => b.angkatan === a && b.cpl === r.cpl), n = x.reduce((s, b) => s + b.n, 0), l = x.reduce((s, b) => s + b.lulus, 0); return n ? `<td class="num">${fmt(l / n * 100, 1)}% <span class="small muted">(${l}/${n})</span></td>` : '<td class="num muted">-</td>'; }).join('')}</tr>`).join('')}</tbody></table></div>${ulang.length ? `<div class="small muted" style="margin-top:6px">Angkatan ${esc(Array.from(new Set(ulang.map(m => m.angkatan))).sort().join(', '))} termasuk ${ulang.length} mahasiswa mengulang (angkatan normal MK ini ${normal}). Rekap angkatan mengikuti NIM. Bila mahasiswa pernah mengambil MK ini di semester lain, hanya nilai terbaru yang dihitung.</div>` : ''}` : ''}
       <style>.n-rp th,.n-rp td{padding:3px 7px!important;font-size:12px!important;white-space:nowrap}.n-rp tbody tr{cursor:pointer}.n-rp tbody tr:hover{background:rgba(14,165,233,.08)}.n-rp .kosong{background:repeating-linear-gradient(45deg,#e2e8f0,#e2e8f0 4px,#f1f5f9 4px,#f1f5f9 8px);color:#94a3b8;text-align:center}.n-rp .nm{max-width:210px;overflow:hidden;text-overflow:ellipsis}</style>
       <h4 style="margin:14px 0 6px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">Per mahasiswa <span class="small muted" style="font-weight:400">${lihat.length} mahasiswa · hijau ≥ ${fmt(ambang)} · merah di bawah · <span style="display:inline-block;width:26px;height:10px;vertical-align:middle;background:repeating-linear-gradient(45deg,#cbd5e1,#cbd5e1 3px,#f1f5f9 3px,#f1f5f9 6px)"></span> belum diisi · klik nama untuk rapor</span>${banyakKelas ? `<select class="inp" id="n-kl" style="width:auto"><option value="">Semua kelas</option>${h.kelas.map(k => `<option value="${esc(k)}" ${k === st.kelasLihat ? 'selected' : ''}>Kelas ${esc(k || '-')}</option>`).join('')}</select>` : ''}</h4>
       <div class="tbl-wrap" style="max-height:460px;overflow:auto"><table class="tbl n-rp"><thead><tr style="position:sticky;top:0;background:var(--card,#fff);z-index:1"><th>No</th><th>NIM</th><th>Nama</th>${banyakKelas ? '<th>Kls</th>' : ''}<th>Angk.</th>${cplAll.map(id => `<th class="num">${esc(kodeCpl(id))}</th>`).join('')}<th class="num">Rata-rata CPL</th><th class="num">Belum</th><th>Predikat</th></tr></thead><tbody>
-      ${lihat.map(([m, ix], i) => { const ada = cplAll.filter(id => m.cpl[id] != null), gagal = ada.filter(id => m.cpl[id] < ambang).length, rt = rataSkor(m.cpl, ada), pr = predikat(rt, ambang); return `<tr data-rp="${ix}"><td>${i + 1}</td><td>${esc(m.nim)}</td><td class="nm" title="${esc(m.nama)}"><b>${esc(m.nama)}</b></td>${banyakKelas ? `<td>${esc(m.kelas)}</td>` : ''}<td>${esc(m.angkatan)}</td>${cplAll.map(id => sel(m.cpl[id])).join('')}<td class="num"><b>${rt == null ? '–' : fmt(rt, 1)}</b></td><td class="num">${gagal ? `<b style="color:#b42335">${gagal}</b>` : '<span class="muted">0</span>'}</td><td><b style="color:${pr.w}">${pr.t}</b></td></tr>`; }).join('')}
+      ${lihat.map(([m, ix], i) => { const ada = cplAll.filter(id => m.cpl[id] != null), gagal = ada.filter(id => m.cpl[id] < ambang).length, rt = rataSkor(m.cpl, ada), pr = predikat(rt, ambang); return `<tr data-rp="${ix}"><td>${i + 1}</td><td>${esc(m.nim)}</td><td class="nm" title="${esc(m.nama)}"><b>${esc(m.nama)}</b>${mengulang(m.angkatan, normal) ? ' <span class="small" style="border:1px solid #f59e0b;background:#fef3c7;color:#92400e;border-radius:6px;padding:0 4px">mengulang</span>' : ''}</td>${banyakKelas ? `<td>${esc(m.kelas)}</td>` : ''}<td>${esc(m.angkatan)}</td>${cplAll.map(id => sel(m.cpl[id])).join('')}<td class="num"><b>${rt == null ? '–' : fmt(rt, 1)}</b></td><td class="num">${gagal ? `<b style="color:#b42335">${gagal}</b>` : '<span class="muted">0</span>'}</td><td><b style="color:${pr.w}">${pr.t}</b></td></tr>`; }).join('')}
       </tbody></table></div>
     </div>`;
     const bs = hasilEl.querySelector('#n-simpan'); if (bs) bs.onclick = simpan;
@@ -294,6 +295,25 @@ export default function nilaiView(el) {
     tampil(); document.body.appendChild(bg);
   }
 
+  /** Nilai terbaru: mahasiswa yang mengambil MK yang sama di beberapa semester hanya dihitung pada semester terakhirnya; rekap semester lama disusun ulang tanpa mereka. */
+  async function sinkronTerbaru(m) {
+    let docs = []; try { docs = (await DB.dok.daftar('nilai')).filter(d => d.mk === m.id); } catch (e) { return 0; }
+    const g = digantikan(docs); let ubah = 0;
+    for (const d of docs) {
+      const bar = rekapTanpa(S, d, g[d.id] || new Set(), ambang, P.nimPos, P.nimLen).filter(b => b.angkatan !== '?'), kel = d.kelas || '';
+      const ada = S.capaian.filter(r => r.mk === m.id && r.smt === d.smt && (r.kelas || '') === kel && String(r.id).startsWith('CN-'));
+      if (!ada.length) continue;
+      const tulis = [];
+      for (const r of ada) {
+        const b = bar.find(x => x.angkatan === String(r.angkatan) && x.cpl === r.cpl);
+        if (!b || !(b.n > 0)) { await remove('capaian', r.id); ubah++; continue; }
+        if (+r.n !== b.n || +r.lulus !== b.lulus) { tulis.push({ ...r, n: b.n, lulus: b.lulus, rata: +b.rata.toFixed(1) }); ubah++; }
+      }
+      bar.filter(b => b.n > 0 && !ada.some(r => String(r.angkatan) === b.angkatan && r.cpl === b.cpl)).forEach(b => { tulis.push({ ...ada[0], id: `CN-${m.id}-${kunci(d.smt)}-${kunci(kel) || 'semua'}-${b.angkatan}-${b.cpl}`, angkatan: b.angkatan, cpl: b.cpl, n: b.n, lulus: b.lulus, rata: +b.rata.toFixed(1), k: skorK(m, b.cpl) }); ubah++; });
+      if (tulis.length) await saveMany('capaian', tulis, `Perbarui rekap ${m.kode || m.id} ${d.smt}: nilai terbaru mahasiswa mengulang`);
+    }
+    return ubah;
+  }
   async function simpan() {
     const m = mk(), smt = st.smt.trim(), h = st.hasil;
     if (!m || !smt || !h) return;
@@ -312,9 +332,10 @@ export default function nilaiView(el) {
       try { await DB.dok.tulis('nilai', { id: idDok(m.id, smt, k), mk: m.id, prodi: m.prodi, smt, kelas: k, t: new Date().toISOString(), oleh: (DB.user && DB.user.email) || ctx.role || '', ambang, kolom: st.tabel.kolom.map(c => c.nama), peta, mhs }); }
       catch (e) { gagalDok = e.message || String(e); }
     }
+    let disusun = 0; try { disusun = await sinkronTerbaru(m); } catch (e) { /* rekap tetap tersimpan */ }
     await addLog(`Simpan nilai dan capaian CPL ${m.kode || m.id} ${smt}`);
     st.teks = ''; st.tabel = null; st.hasil = null;
-    toast(gagalDok ? 'Rekap tersimpan, tetapi data per mahasiswa gagal disimpan: ' + gagalDok + '. Periksa aturan Firestore kur_nilai.' : `Tersimpan: ${baru.length} baris rekap dan data ${h.mhs} mahasiswa.`); rerender();
+    toast(gagalDok ? 'Rekap tersimpan, tetapi data per mahasiswa gagal disimpan: ' + gagalDok + '. Periksa aturan Firestore kur_nilai.' : `Tersimpan: ${baru.length} baris rekap dan data ${h.mhs} mahasiswa.${disusun ? ' Rekap semester lama disusun ulang karena ada mahasiswa mengulang (nilai terbaru dipakai).' : ''}`); rerender();
   }
 
   function baca(rows) {

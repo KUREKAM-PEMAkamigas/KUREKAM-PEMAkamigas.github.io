@@ -63,8 +63,9 @@ export async function imporCpl(file, pid) {
     if (!teks) { lewat.push(`baris ${no}: rumusan kosong`); continue; }
     const plKode = c.pl >= 0 ? pecah(row[c.pl]).map(t => t.toUpperCase()) : [], plId = [];
     let plSalah = '';
-    plKode.forEach(k => { const p = pl.find(x => String(x.kode).toUpperCase() === k); if (p) plId.push(p.id); else plSalah = k; });
-    if (plSalah) { lewat.push(`baris ${no}: profil lulusan "${plSalah}" tidak ada`); continue; }
+    const plHilang = [];
+    plKode.forEach(k => { const p = pl.find(x => String(x.kode).toUpperCase() === k); if (p) plId.push(p.id); else plHilang.push(k); });
+    if (plHilang.length) { plSalah = plHilang.join(', '); catatan.push(`baris ${no}: profil lulusan ${plSalah} belum ada di prodi ini, CPL tetap diimpor tanpa kaitan itu (buat profil lulusan di menu Visi & Profil Lulusan, lalu kaitkan di menu CPL)`); }
     if (!plId.length) catatan.push(`baris ${no}: profil lulusan belum dipilih, lengkapi di menu CPL`);
     const ib = (c.ib >= 0 ? pecah(row[c.ib]) : []).map(t => t.toLowerCase().replace(/[()]/g, '')); const ibSalah = ib.find(k => !kodeIb.has(k));
     if (ibSalah) { lewat.push(`baris ${no}: butir IABEE "${ibSalah}" bukan a sampai k`); continue; }

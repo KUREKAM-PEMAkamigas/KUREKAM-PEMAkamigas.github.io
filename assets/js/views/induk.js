@@ -566,7 +566,7 @@ export async function imporPenugasan(X, wb) {
   if (!t) throw new Error('Kolom Dosen tidak ditemukan. Gunakan template penugasan.');
   const { h, rows, mulai } = t;
   const c = { prodi: kol(h, /^prodi/), dosen: kol(h, /^(dosen|namadosen)/), nip: kol(h, /^nip|^nidn/), kode: kol(h, /^kodemk/, /^kode/), mk: kol(h, /^namamk/, /^matakuliah/, /^nama/), kelas: kol(h, /^kelas/), pt: kol(h, /^porsit/), pp: kol(h, /^porsip/), sT: kol(h, /^skstdiampu/, /^skstdosen/), sP: kol(h, /^sksp(diampu|dosen)/), ko: kol(h, /^peran/, /^koordinator/) };
-  const docs = [], lewat = [], mirip = [], ambigu = []; let baru = 0; const lintas = new Set(), dosenBaru = new Map(), terpakai = new Set();
+  const TA = taAktif(S), docs = [], lewat = [], mirip = [], ambigu = []; let baru = 0; const lintas = new Set(), dosenBaru = new Map(), terpakai = new Set();
   const pecah = (v, d) => { if (v === '' || v == null) return d; let n = parseFloat(String(v).replace(',', '.')); if (isNaN(n)) return d; if (n > 1) n /= 100; return Math.max(0, Math.min(1, n)); };
   for (let r = mulai; r < rows.length; r++) {
     const row = rows[r], nm = rapi(row[c.dosen]); if (!nm || /hapus baris ini/i.test(String(row[c.mk]))) continue;
@@ -582,27 +582,27 @@ export async function imporPenugasan(X, wb) {
     if (cm) { d = cm.d; if (cm.cara !== 'persis' && !mirip.some(q => q[0] === nm)) mirip.push([nm, d.nama]); }
     else { d = { id: uid('D') + dosenBaru.size, nama: nm, nip: '', nidn: '', homebase: m.prodi, jabatan: '', pendidikan: '', bidang: '', status: 'Belum ada di DUK', prodiAjar: [] }; dosenBaru.set(norm(nm), d); }
     terpakai.add(d.id);
-    const old = S.tugas.find(x => x.dosen === d.id && x.mk === m.id);
+    const old = S.tugas.find(x => x.dosen === d.id && x.mk === m.id && (x.ta || TA) === TA);
     if (!old) baru++; if (d.homebase !== m.prodi) lintas.add(d.id);
-    docs.push({ ...(old || { id: uid('T-' + m.id) + docs.length }), mk: m.id, prodi: m.prodi, dosen: d.id, kelas, porsiT: c.sT >= 0 && rapi(row[c.sT]) !== '' ? (m.T ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sT]).replace(',', '.')) || 0) / m.T)) : 0) : pecah(c.pt >= 0 ? row[c.pt] : '', 1), porsiP: c.sP >= 0 && rapi(row[c.sP]) !== '' ? (m.P ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sP]).replace(',', '.')) || 0) / m.P)) : 0) : pecah(c.pp >= 0 ? row[c.pp] : '', 1), koordinator: c.ko >= 0 ? /^(koordinator|ya|y|1|true|x)$/i.test(rapi(row[c.ko])) : !!(old && old.koordinator) });
+    docs.push({ ...(old || { id: uid('T-' + m.id) + docs.length }), ta: TA, mk: m.id, prodi: m.prodi, dosen: d.id, kelas, porsiT: c.sT >= 0 && rapi(row[c.sT]) !== '' ? (m.T ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sT]).replace(',', '.')) || 0) / m.T)) : 0) : pecah(c.pt >= 0 ? row[c.pt] : '', 1), porsiP: c.sP >= 0 && rapi(row[c.sP]) !== '' ? (m.P ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sP]).replace(',', '.')) || 0) / m.P)) : 0) : pecah(c.pp >= 0 ? row[c.pp] : '', 1), koordinator: c.ko >= 0 ? /^(koordinator|ya|y|1|true|x)$/i.test(rapi(row[c.ko])) : !!(old && old.koordinator) });
   }
   if (!docs.length) throw new Error('Tidak ada penugasan yang valid. ' + lewat.concat(ambigu).join('; '));
   const lastK = new Map(); docs.forEach((q, i) => { if (q.koordinator) lastK.set(q.mk, i); });
   docs.forEach((q, i) => { if (q.koordinator && lastK.get(q.mk) !== i) q.koordinator = false; });
-  const lama = S.tugas.filter(q => q.koordinator && lastK.has(q.mk) && !docs.some(w => w.id === q.id)).map(q => ({ ...q, koordinator: false })); docs.push(...lama);
+  const lama = S.tugas.filter(q => (q.ta || TA) === TA && q.koordinator && lastK.has(q.mk) && !docs.some(w => w.id === q.id)).map(q => ({ ...q, koordinator: false })); docs.push(...lama);
   const tambah = [...dosenBaru.values()].filter(d => terpakai.has(d.id));
   if (tambah.length) await saveMany('dosen', tambah, `Tambah ${tambah.length} dosen dari impor penugasan`);
   /* Ganti semua: penugasan lama pada prodi yang ada di berkas, tetapi tidak tercantum di Excel, ikut dihapus supaya hasilnya persis isi Excel. */
   const prodiBerkas = new Set(docs.map(q => q.prodi)), idBerkas = new Set(docs.map(q => q.id));
   const smtMk = (id) => +((S.mk.find(x => x.id === id) || {}).smt) || 0, parBerkas = new Set(docs.map(q => smtMk(q.mk) % 2));
   /* Hanya penugasan semester sejenis (ganjil atau genap) dengan isi berkas yang boleh ikut dihapus; semester lain tidak disentuh. */
-  const sisa = S.tugas.filter(q => prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
-  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya semester sejenis dengan isi Excel). Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
+  const sisa = S.tugas.filter(q => (q.ta || TA) === TA && prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
+  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
     await titikOtomatis('Sebelum impor penugasan (ganti semua)');
     for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;
   }
   await saveMany('tugas', docs, `Impor penugasan: ${docs.length} baris`);
-  return `<b>Impor penugasan selesai.</b> ${baru} penugasan baru dan ${docs.length - baru} diperbarui${dihapus ? `, ${dihapus} penugasan lama dihapus` : ''}. ${lintas.size} dosen mengajar di prodi selain homebase-nya.`
+  return `<b>Impor penugasan selesai</b> (tahun ajaran ${TA}). ${baru} penugasan baru dan ${docs.length - baru} diperbarui${dihapus ? `, ${dihapus} penugasan lama dihapus` : ''}. ${lintas.size} dosen mengajar di prodi selain homebase-nya.`
     + (mirip.length ? `<br><b>${mirip.length} nama dicocokkan ke dosen terdaftar</b> (Excel → aplikasi): ${mirip.slice(0, 10).map(q => esc(q[0]) + ' → ' + esc(q[1])).join('; ')}${mirip.length > 10 ? '; …' : ''}. Periksa bila ada yang keliru.` : '')
     + (tambah.length ? `<br><b>${tambah.length} nama tidak ada di data dosen</b> dan dicatat apa adanya sebagai dosen baru: ${tambah.slice(0, 10).map(d => esc(d.nama)).join('; ')}${tambah.length > 10 ? '; …' : ''}. Lengkapi di Data Induk, tab Dosen.` : '')
     + (ambigu.length ? `<br><b>${ambigu.length} baris dilewati</b> karena nama cocok dengan lebih dari satu dosen: ${ambigu.slice(0, 6).map(esc).join('; ')}. Tulis nama lebih lengkap lalu impor ulang.` : '')

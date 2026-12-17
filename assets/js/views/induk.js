@@ -597,7 +597,7 @@ export async function imporPenugasan(X, wb) {
   const smtMk = (id) => +((S.mk.find(x => x.id === id) || {}).smt) || 0, parBerkas = new Set(docs.map(q => smtMk(q.mk) % 2));
   /* Hanya penugasan semester sejenis (ganjil atau genap) dengan isi berkas yang boleh ikut dihapus; semester lain tidak disentuh. */
   const sisa = S.tugas.filter(q => (q.ta || TA) === TA && prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
-  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
+  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Contoh yang akan dihapus: ${[...new Set(sisa.map(q => (S.mk.find(x => x.id === q.mk) || {}).nama || q.mk))].slice(0, 6).join('; ')}. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
     await titikOtomatis('Sebelum impor penugasan (ganti semua)');
     for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;
   }

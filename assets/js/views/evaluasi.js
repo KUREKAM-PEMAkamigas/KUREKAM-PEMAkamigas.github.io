@@ -1,6 +1,7 @@
 /* KUREKAM · Evaluasi dan kawal mutu: pemeriksa, Taksonomi Bloom, revisi dan pengesahan, laporan */
 import { prodiBerjalan } from '../rules.js';
-import { S, ctx, can, save, rerender, esc, icon, uid, toast, openDrawer, closeDrawer } from '../app.js';
+import { S, ctx, can, save, rerender, esc, icon, uid, toast, openDrawer, closeDrawer, addLog } from '../app.js';
+import { DB } from '../db.js';
 import { daftarTemuan, namaMenu } from '../temuan.js';
 import { pilihMk } from './ajar.js';
 import { labelKel, labelGrup } from '../kode.js';
@@ -119,7 +120,7 @@ export function laporanView(el) {
   const P = param(S), p = S.prodi.find(x => x.id === ctx.prodi), R = struktur(S, ctx.prodi), mk = byProdi(S.mk, ctx.prodi), cpl = byProdi(S.cpl, ctx.prodi), pl = byProdi(S.pl, ctx.prodi);
   const ck = cekStruktur(S, ctx.prodi).concat(cekTrace(S, ctx.prodi), cekIabee(S, ctx.prodi));
   el.innerHTML = `
-  <div class="filters no-print"><button class="btn pri" onclick="window.print()">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="x-csv">${icon('download')} Struktur MK (CSV)</button><button class="btn" id="x-sim">${icon('link')} Umpan indikator SIMANTAP (JSON)</button><button class="btn" id="x-all">${icon('db')} Cadangan data (JSON)</button></div>
+  <div class="filters no-print"><button class="btn pri" onclick="window.print()">${icon('download')} Cetak / simpan PDF</button><button class="btn" id="x-csv">${icon('download')} Struktur MK (CSV)</button><button class="btn" id="x-sim">${icon('link')} Umpan indikator SIMANTAP (JSON)</button><button class="btn pri" id="x-doc">${icon('download')} Laporan kurikulum lengkap (Word)</button><button class="btn" id="x-all">${icon('db')} Cadangan data (JSON)</button></div>
   <div class="report"><div class="kop"><img src="assets/img/logo-pem-akamigas.png" alt=""><div class="t"><b>POLITEKNIK ENERGI DAN MINERAL AKAMIGAS</b><span>Dokumen Kurikulum ${APP.tahunKurikulum} · Program Sarjana Terapan</span></div><img src="assets/img/logo-esdm.png" alt=""></div>
   <h2>STRUKTUR KURIKULUM PROGRAM STUDI ${esc(p.nama.toUpperCase())}</h2><div class="meta">Dihasilkan KUREKAM pada ${new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · Status: ${p.status}</div>
   <h4>A. Visi keilmuan</h4><p>${esc(p.visiKeilmuan)}</p>
@@ -134,6 +135,18 @@ export function laporanView(el) {
   const dl = (name, text, type) => { unduh(new Blob([text], { type }), name); toast('Berkas diunduh: ' + name); };
   el.querySelector('#x-csv').onclick = () => dl(`struktur-mk-${ctx.prodi}.csv`, '﻿' + [['Smt', 'Kode', 'Nama mata kuliah', 'Kelompok', 'Jenis kunci', 'T', 'P', 'SKS', 'JP', 'Kategori IABEE', 'CPL'].join(';')].concat(mk.slice().sort((a, b) => a.smt - b.smt).map(m => [m.smt, m.kode, m.nama, labelKel(m.kel), m.kunci || 'Ruang prodi', m.T, m.P, sksOf(m), jpOf(m, P), m.kat, (m.cpl || []).map(id => (S.cpl.find(c => c.id === id) || {}).kode).join(',')].join(';'))).join('\n'), 'text/csv');
   el.querySelector('#x-sim').onclick = () => dl('kurekam-indikator-simantap.json', JSON.stringify(umpanSimantap(), null, 2), 'application/json');
+  el.querySelector('#x-doc').onclick = async () => {
+    try {
+      toast('Menyusun laporan kurikulum, mohon tunggu.');
+      const { laporanKurikulumDocx } = await import('../laporankur.js');
+      const kur = DB.kurikulum === '2023' ? 'Kurikulum 2023 (pendukung PA IABEE)' : 'Kurikulum ' + APP.tahunKurikulum;
+      const blob = await laporanKurikulumDocx(S, ctx.prodi, { kurikulum: kur });
+      const tgl = new Date().toISOString().slice(0, 10);
+      unduh(blob, `Laporan_Kurikulum_${ctx.prodi}_${DB.kurikulum}_${tgl}.docx`);
+      addLog(`Unduh laporan kurikulum lengkap (Word) prodi ${ctx.prodi}, ${kur}`);
+      toast('Laporan diunduh. Saat dibuka di Word, pilih Ya untuk memperbarui daftar isi, tabel, dan gambar.');
+    } catch (e) { console.error(e); toast('Gagal menyusun laporan: ' + e.message); }
+  };
   el.querySelector('#x-all').onclick = () => { const o = {}; Object.keys(S).forEach(k => { o[k] = k === 'settings' ? [S.settings] : S[k]; }); dl('kurekam-cadangan.json', JSON.stringify(o), 'application/json'); };
 }
 

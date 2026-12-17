@@ -229,7 +229,10 @@ export async function resetData() { const d = buildSeed(); for (const c of Objec
     supaya impor satu prodi tidak menimpa data dosen atau prodi lain bila salinan memori itu usang atau tidak lengkap. */
 export async function replaceData(d, opsi = {}) {
   const BERSAMA = ['prodi', 'dosen', 'riset', 'pengguna'];
-  bersihkanGerbang(); for (const c of Object.keys(d)) { if (opsi.tanpaBersama && BERSAMA.includes(c)) continue; if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(d); }
+  bersihkanGerbang();
+  /* d boleh berisi sebagian koleksi saja: koleksi yang tidak disebut dipertahankan apa adanya (di basis data dan di memori). */
+  const penuh = {}; Object.keys(S).forEach(k => { penuh[k] = k === 'settings' ? [S.settings] : S[k]; }); Object.assign(penuh, d);
+  for (const c of Object.keys(d)) { if (opsi.tanpaBersama && BERSAMA.includes(c)) continue; if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(penuh); }
 function load(d) {
   Object.keys(S).forEach(k => { if (k === 'pengguna' && !d[k]) return; if (k !== 'settings') S[k] = d[k] || []; });
   S.settings = (d.settings && d.settings[0]) || { id: 'app', paritas: 'ganjil', param: {} };

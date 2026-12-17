@@ -117,12 +117,15 @@ const JEDA_PRA = 10 * 60 * 1000, JEDA_AKHIR = 5 * 60 * 1000, BATAS_P = { pra: 30
 const terakhir = {}, kotor = {}, penunda = {};
 export const KOLEKSI_TITIK_PRODI = KOL_P;
 
+/* Isi foto: rancangan prodi ditambah penugasan dosen (tugas) dan RPS mata kuliah prodi. Nilai mahasiswa tidak ikut. */
+const KOL_FOTO = [...KOL_P, 'tugas', 'rps'];
 export function fotoProdi(pid) {
-  const d = {}; KOL_P.forEach(c => { d[c] = JSON.parse(JSON.stringify((S[c] || []).filter(x => x.prodi === pid))); });
+  const d = {}, mkId = new Set((S.mk || []).filter(x => x.prodi === pid).map(x => x.id));
+  KOL_FOTO.forEach(c => { d[c] = JSON.parse(JSON.stringify((S[c] || []).filter(x => c === 'rps' ? mkId.has(x.mk) : x.prodi === pid))); });
   return d;
 }
 const jumlahProdi = (d) => KOL_P.reduce((a, c) => a + (d[c] || []).length, 0);
-const ringkas = (d) => KOL_P.reduce((a, c) => { a[c] = (d[c] || []).length; return a; }, {});
+const ringkas = (d) => KOL_FOTO.reduce((a, c) => { a[c] = (d[c] || []).length; return a; }, {});
 
 /** Menulis titik pulih satu prodi dari foto yang sudah diambil (sinkron) supaya isi mencerminkan keadaan pada saat dipanggil. */
 async function tulisTitikProdi(pid, foto, label, jenis) {
@@ -167,7 +170,7 @@ const prodiDari = (docs) => [...new Set((docs || []).map(d => d && d.prodi).filt
 /** Dipanggil SEBELUM data diubah (simpan, simpan massal, hapus). docs = dokumen yang akan diubah. Tidak pernah melempar galat dan tidak menunda penyimpanan. */
 export function titikSebelumUbah(col, docs, aksi) {
   try {
-    if (!aktif() || !KOL_P.includes(col)) return;
+    if (!aktif() || !(KOL_P.includes(col) || col === 'tugas')) return;
     const pids = prodiDari(docs), massal = (docs || []).length >= 5, sekarang = Date.now();
     pids.forEach(pid => {
       kotor[pid] = true;

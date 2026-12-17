@@ -13,6 +13,8 @@ import { tabelObe } from './obe.js';
 import { head, tanya, unduh, loadXLSX } from './views/ui.js';
 
 export const KOLEKSI_PRODI = ['pl', 'bok', 'bk', 'cpl', 'pi', 'mk', 'cpmk', 'sub'];
+/** Tambahan yang ikut dipulihkan bila cadangan memuatnya (cadangan lama tidak memilikinya dan tidak mengubahnya). */
+const KOLEKSI_TAMBAH = ['tugas', 'rps'];
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel || '');
 const tgl = () => new Date().toISOString().slice(0, 10);
 const bolehTetapkan = (pid) => !ctx.penyusun && (can('susun', { prodi: pid }) || (!!(S.prodi.find(x => x.id === pid) || {}).usulan && ['wadir', 'spm'].includes(ctx.role)));
@@ -40,7 +42,7 @@ export function fotoProdi(pid) {
   const data = {}; KOLEKSI_PRODI.forEach(c => { data[c] = JSON.parse(JSON.stringify((S[c] || []).filter(x => x.prodi === pid))); });
   return { jenis: 'rancangan-prodi', versi: 1, prodi: pid, t: new Date().toISOString(), oleh: userName(), data, profil: S.prodi.filter(x => x.id === pid) };
 }
-const hitung = (d) => KOLEKSI_PRODI.map(c => `${(d[c] || []).length} ${c}`).join(', ');
+const hitung = (d) => [...KOLEKSI_PRODI, ...KOLEKSI_TAMBAH.filter(c => d[c])].map(c => `${(d[c] || []).length} ${c}`).join(', ');
 
 async function excelObe(pid) {
   const X = await loadXLSX(), wb = X.utils.book_new(), dipakai = new Set();
@@ -102,12 +104,17 @@ export async function pulihkanProdi(pid, cad) {
   if (cad && cad.prodi && cad.prodi !== pid) { toast(`Berkas ini milik prodi ${cad.prodi}, bukan ${pid}.`); return false; }
   if (!d || !Array.isArray(d.mk) || !Array.isArray(d.cpmk)) { toast('Isi cadangan tidak sah.'); return false; }
   const dari = {}; KOLEKSI_PRODI.forEach(c => { dari[c] = (d[c] || []).filter(x => x.prodi === pid); });
+  const mkLama = new Set((S.mk || []).filter(x => x.prodi === pid).map(x => x.id)), mkCad = new Set(dari.mk.map(x => x.id));
+  const tambah = KOLEKSI_TAMBAH.filter(c => Array.isArray(d[c]));
+  tambah.forEach(c => { dari[c] = c === 'rps' ? d[c].filter(x => mkCad.has(x.mk) || mkLama.has(x.mk)) : d[c].filter(x => x.prodi === pid); });
   if (!dari.mk.length) { toast('Cadangan tidak memuat mata kuliah prodi ini.'); return false; }
   const kini = {}; KOLEKSI_PRODI.forEach(c => { kini[c] = (S[c] || []).filter(x => x.prodi === pid); });
+  tambah.forEach(c => { kini[c] = (S[c] || []).filter(x => c === 'rps' ? (mkLama.has(x.mk) || mkCad.has(x.mk)) : x.prodi === pid); });
   if (!(await tanya(`Kembalikan rancangan prodi ${pid} dari cadangan?\n\nSaat ini: ${hitung(kini)}\nCadangan: ${hitung(dari)}\n\nHanya CPL, CPMK, Sub-CPMK, MK, dan data rancangan prodi yang diganti. RPS dan nilai dosen tidak disentuh, namun RPS yang merujuk Sub-CPMK yang hilang perlu dikaitkan ulang. Titik pengaman dibuat lebih dulu.`, 'Ya, kembalikan'))) return false;
   const aman = await buatTitikProdi(pid, `Otomatis sebelum memulihkan rancangan ${pid}`, 'sebelum');
   if (!aman) { toast('Titik pengaman gagal dibuat, pemulihan dibatalkan agar data sekarang tidak hilang.'); return false; }
   const baru = {}; KOLEKSI_PRODI.forEach(c => { baru[c] = (S[c] || []).filter(x => x.prodi !== pid).concat(dari[c]); });
+  tambah.forEach(c => { baru[c] = (S[c] || []).filter(x => !(c === 'rps' ? (mkLama.has(x.mk) || mkCad.has(x.mk)) : x.prodi === pid)).concat(dari[c]); });
   await replaceData(baru);
   await addLog(`Pemulihan rancangan prodi ${pid} dari cadangan (${hitung(dari)})`);
   toast(`Rancangan prodi ${pid} dipulihkan.`);

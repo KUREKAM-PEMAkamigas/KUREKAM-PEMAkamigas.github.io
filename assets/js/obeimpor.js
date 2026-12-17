@@ -47,7 +47,7 @@ export function imporObe(X, wb, pid) {
 
   /* 1. Profil lulusan */
   const pl = [];
-  (l1 || []).forEach(r => { const k = s(r[0]).toUpperCase(); if (/^PL\d+$/.test(k) && s(r[1])) pl.push({ id: P(k), prodi: pid, kode: k, nama: pendek(r[1], 70), teks: s(r[1]), profesi: s(r[2]) }); });
+  (l1 || []).forEach(r => { const k = s(r[0]).toUpperCase(); if (/^PL\d+$/.test(k) && s(r[1])) pl.push({ id: P(k), prodi: pid, kode: k, nama: s(r[1]), teks: s(r[1]), profesi: s(r[2]) }); });
   if (!pl.length) lap.push('Profil lulusan (lembar 1) belum terbaca.');
 
   /* 3 dan 2. CPL prodi, ranah, dan kode unsur SN Dikti */

@@ -160,7 +160,10 @@ function isiBab(S, d, L, kur, gbr) {
   else L.para('Tujuan program studi belum diisi.', { first: 567 });
   L.h2('2.5 Profil Lulusan');
   L.para(`Program studi ${namaProdi} merumuskan ${pl.length} profil lulusan seperti pada Tabel ${L.tabelDaftar.length + 1}.`, { first: 567 });
-  L.tabel('Profil lulusan', { w: [700, 2200, W - 2900], rows: [['Kode', 'Profil', 'Deskripsi']].concat(pl.map(x => [x.kode, x.nama, x.teks])) });
+  /* nama profil hasil impor lama dapat berakhir "…" (terpotong); bila ada, tampilkan teks lengkap saja agar tidak ada kalimat terputus */
+  const plPotong = pl.some(x => /[…]|\.\.\.$/.test(String(x.nama || '').trim()));
+  if (plPotong) L.tabel('Profil lulusan', { w: [700, W - 700], rows: [['Kode', 'Profil lulusan']].concat(pl.map(x => [x.kode, x.teks || String(x.nama || '').replace(/\s*(…|\.\.\.)$/, '')])) });
+  else L.tabel('Profil lulusan', { w: [700, 2200, W - 2900], rows: [['Kode', 'Profil', 'Deskripsi']].concat(pl.map(x => [x.kode, x.nama, x.teks])) });
 
   /* ===== BAB III ===== */
   L.h1('BAB III CAPAIAN PEMBELAJARAN LULUSAN');

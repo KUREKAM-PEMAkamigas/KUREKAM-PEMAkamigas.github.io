@@ -222,6 +222,9 @@ function isiBab(S, d, L, kur, gbr) {
   L.h2('7.1 Rencana Pembelajaran Semester');
   const rp = mk.map(m => rpsOf(S, m.id)).filter(Boolean), st = (s) => rp.filter(r => r.status === s).length;
   L.para(`Dari ${mk.length} mata kuliah, ${rp.length} memiliki RPS dengan status: ${st('disahkan')} disahkan, ${st('diajukan')} diajukan, dan ${rp.length - st('disahkan') - st('diajukan')} masih berupa draf. RPS memuat deskripsi mata kuliah, CPL, CPMK, Sub-CPMK, rencana 16 pertemuan, metode, penilaian, dan pustaka.`, { first: 567 });
+  const stLabel = { disahkan: 'Disahkan', diajukan: 'Diajukan', draf: 'Draf' };
+  L.para('Seluruh RPS yang telah dibuat dosen, baik yang sudah diajukan maupun yang masih draf, dimuat pada Lampiran C. Status tiap mata kuliah disajikan pada tabel berikut.', { first: 567 });
+  L.tabel('Status RPS per mata kuliah', { w: [1000, 3400, 600, 1300, W - 6300], sz: 18, rows: [['Kode', 'Mata kuliah', 'Smt', 'Status RPS', 'Disusun oleh']].concat(mkUrut.map(m => { const r = rpsOf(S, m.id); return [m.kode, m.nama, { t: String(m.smt), al: 'c' }, { t: r ? (stLabel[r.status] || 'Draf') : 'Belum ada', al: 'c' }, r && r.oleh ? String(r.oleh) : '-']; })) });
   L.h2('7.2 Penugasan Dosen Pengampu');
   const namaD = (id) => (S.dosen.find(x => x.id === id) || {}).nama || '-';
   const rowsT = mkUrut.map(m => { const ts = tugas.filter(t => t.mk === m.id); return [m.kode, m.nama, { t: String(m.smt), al: 'c' }, ts.length ? ts.map(t => namaD(t.dosen) + (t.koordinator ? ' (koordinator)' : '')).join('¶') : '(belum ditugaskan)']; });
@@ -264,6 +267,24 @@ function isiBab(S, d, L, kur, gbr) {
   L.mentah(`<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:pageBreakBefore/></w:pPr><w:bookmarkStart w:id="902" w:name="_Toc902"/>${run('LAMPIRAN B DAFTAR MATA KULIAH, PRASYARAT, DAN BAHAN KAJIAN')}<w:bookmarkEnd w:id="902"/></w:p>`);
   const kdMk = (id) => (S.mk.find(x => x.id === id) || {}).kode || '';
   L.tabel('Mata kuliah, prasyarat, dan bahan kajian pendukung', { w: [1000, 3100, 700, 1300, W - 6100], sz: 18, rows: [['Kode', 'Mata kuliah', 'Smt', 'Prasyarat', 'Bahan kajian']].concat(mkUrut.map(m => [m.kode, m.nama, { t: String(m.smt), al: 'c' }, (m.prasyarat || []).map(kdMk).join(', ') || '-', (m.bk || []).map(id => kodeBk(S, id)).join(', ') || '-'])) });
+  L.judul.push({ l: 1, t: 'LAMPIRAN C RENCANA PEMBELAJARAN SEMESTER (RPS)', id: 903 });
+  L.mentah(`<w:p><w:pPr><w:pStyle w:val="Heading1"/><w:pageBreakBefore/></w:pPr><w:bookmarkStart w:id="903" w:name="_Toc903"/>${run('LAMPIRAN C RENCANA PEMBELAJARAN SEMESTER (RPS)')}<w:bookmarkEnd w:id="903"/></w:p>`);
+  const adaRps = mkUrut.filter(m => rpsOf(S, m.id));
+  L.para(`Lampiran ini memuat ${adaRps.length} RPS yang telah dibuat dosen dari ${mk.length} mata kuliah, termasuk yang belum diajukan. Status tiap RPS dicantumkan pada identitasnya.`, { first: 567 });
+  const kdSub = (id) => (S.sub.find(x => x.id === id) || {}).kode || '';
+  adaRps.forEach((m, i) => {
+    const r = rpsOf(S, m.id), ts = tugas.filter(t => t.mk === m.id);
+    L.h2(`C.${i + 1} ${m.kode} ${m.nama}`);
+    L.mentah(tabelXml({ w: [2300, W - 2300], head: 0, sz: 20, rows: [
+      [{ t: 'Mata kuliah', b: true, shade: 'F2F2F2' }, `${m.kode} · ${m.nama}`], [{ t: 'Semester dan SKS', b: true, shade: 'F2F2F2' }, `Semester ${m.smt}; ${m.T || 0} SKS teori, ${m.P || 0} SKS praktik (${sksOf(m)} SKS)`],
+      [{ t: 'CPL yang didukung', b: true, shade: 'F2F2F2' }, (m.cpl || []).map(id => kodeCpl(S, id)).join(', ') || '-'], [{ t: 'Dosen pengampu', b: true, shade: 'F2F2F2' }, ts.length ? ts.map(t => (S.dosen.find(x => x.id === t.dosen) || {}).nama || '-').join('; ') : '(belum ditugaskan)'],
+      [{ t: 'Status RPS', b: true, shade: 'F2F2F2' }, `${stLabel[r.status] || 'Draf'}${r.oleh ? ' · disusun oleh ' + r.oleh : ''}${r.tgl ? ' · ' + String(r.tgl).slice(0, 10) : ''}`]] }));
+    L.para(`**Deskripsi mata kuliah.** ${r.deskripsi || '(belum diisi)'}`, { sz: 22, line: 276 });
+    L.para(`**Pustaka.** ${r.pustaka || '(belum diisi)'}`, { sz: 22, line: 276 });
+    const pt = r.pertemuan || [];
+    if (pt.length) L.mentah(tabelXml({ w: [500, 1500, 2937, 1500, 900, 600], sz: 16, rows: [['Pert.', 'Sub-CPMK', 'Materi', 'Metode', 'Asesmen', 'Bobot (%)']].concat(pt.map(x => [{ t: String(x.m), al: 'c' }, (x.sub || []).map(kdSub).join(', ') || '-', x.materi || '-', x.metode || '-', x.asesmen || '-', { t: x.bobot != null ? fmt(+x.bobot, 1) : '-', al: 'c' }])) }));
+    else L.para('Rencana pertemuan belum diisi.', { sz: 22 });
+  });
   void idp; void g; void jpOf;
 }
 
@@ -271,7 +292,7 @@ function isiBab(S, d, L, kur, gbr) {
 function bagianDepan(S, d, kur, L, logo) {
   const { pr } = d, thn = new Date().getFullYear(), jenjang = pr.jenjang === 'D3' ? 'D3' : 'D4';
   const sampul = [];
-  if (logo) sampul.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/></w:pPr>${gambarXml('rIdLogo', 1440000, 1440000, 90)}</w:p>`);
+  if (logo) sampul.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/></w:pPr>${gambarXml('rIdLogo', 1512000, Math.round(1512000 * 220 / 182), 90)}</w:p>`);
   sampul.push(p('LAPORAN PENYUSUNAN KURIKULUM', { al: 'c', b: true, sz: 32, sb: 240, sa: 120 }), p(`PROGRAM STUDI ${pr.nama.toUpperCase()}`, { al: 'c', b: true, sz: 30, sa: 120 }), p(jenjangNama(jenjang).toUpperCase(), { al: 'c', b: true, sz: 26, sa: 120 }), p(kur, { al: 'c', sz: 24, sa: 1800 }));
   sampul.push(p('POLITEKNIK ENERGI DAN MINERAL AKAMIGAS', { al: 'c', b: true, sz: 28, sa: 40 }), p('BADAN PENGEMBANGAN SUMBER DAYA MANUSIA ENERGI DAN SUMBER DAYA MINERAL', { al: 'c', b: true, sz: 22, sa: 40 }), p('KEMENTERIAN ENERGI DAN SUMBER DAYA MINERAL', { al: 'c', b: true, sz: 22, sa: 40 }), p(`Cepu · ${thn}`, { al: 'c', sz: 24, sb: 120 }));
   const sect = (xml, fmtHal, footer, last) => `<w:p><w:pPr><w:sectPr>${footer ? '<w:footerReference w:type="default" r:id="rIdFoot"/>' : ''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1701" w:bottom="1701" w:left="2268" w:header="709" w:footer="709" w:gutter="0"/>${fmtHal}</w:sectPr></w:pPr></w:p>`;
@@ -327,7 +348,7 @@ const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles
  */
 export async function laporanKurikulumDocx(S, pid, opsi = {}) {
   const d = kumpul(S, pid), kur = opsi.kurikulum || 'Kurikulum';
-  const logo = await muatBerkas('assets/img/logo-pem-akamigas.png');
+  const logo = await muatBerkas('assets/img/logo-rps.png');
   const nSmt = d.P.jumlahSemester || 8;
   const gbr = {
     alur: await kanvasPng(960, 300, gambarAlur),

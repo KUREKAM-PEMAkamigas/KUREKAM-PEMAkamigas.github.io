@@ -161,6 +161,16 @@ export const DB = {
       if (n) await batch.commit();
     } else lsSet(lk(col), JSON.stringify(arr));
   },
+  /** Terapkan hanya selisih: tulis dokumen tertentu dan hapus id tertentu. Dokumen lain di koleksi (mis. unggahan orang lain yang belum termuat di peramban ini) tidak disentuh. */
+  async terapkanSelisih(col, tulis, hapus, arr) {
+    if (mode === 'firebase') {
+      const ref = fs.collection(nm(col)); let batch = fs.batch(), n = 0;
+      const flush = async () => { await batch.commit(); batch = fs.batch(); n = 0; };
+      for (const doc of tulis) { batch.set(ref.doc(String(doc.id)), JSON.parse(JSON.stringify(doc))); if (++n >= 400) await flush(); }
+      for (const id of hapus) { batch.delete(ref.doc(String(id))); if (++n >= 400) await flush(); }
+      if (n) await batch.commit();
+    } else lsSet(lk(col), JSON.stringify(arr));
+  },
   /* ---- jejak aktivitas dan sesi (koleksi terpisah, tidak dimuat semua pengguna) ---- */
   async tulisJejak(col, doc) { if (mode !== 'firebase') return false; try { await fs.collection(nm(col)).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); return true; } catch (e) { return false; } },
   async ambilSejak(col, sejak, batas = 5000) { batas = Math.min(batas, 10000); if (mode !== 'firebase') return []; const s = await fs.collection(nm(col)).where('t', '>=', sejak).orderBy('t', 'desc').limit(batas).get(); return s.docs.map(d => d.data()); },

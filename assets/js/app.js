@@ -238,7 +238,17 @@ export async function replaceData(d, opsi = {}) {
   if (ringkasGanti.length) addLog('Ganti data massal: ' + ringkasGanti.join(', ') + (d.tugas && S.tugas && d.tugas.length < S.tugas.length ? ' (JUMLAH PENUGASAN BERKURANG)' : ''), 'hapus');
   /* d boleh berisi sebagian koleksi saja: koleksi yang tidak disebut dipertahankan apa adanya (di basis data dan di memori). */
   const penuh = {}; Object.keys(S).forEach(k => { penuh[k] = k === 'settings' ? [S.settings] : S[k]; }); Object.assign(penuh, d);
-  for (const c of Object.keys(d)) { if (opsi.tanpaBersama && BERSAMA.includes(c)) continue; if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(penuh); }
+  for (const c of Object.keys(d)) {
+    if (opsi.tanpaBersama && BERSAMA.includes(c)) continue;
+    if (S[c] === undefined && c !== 'settings') continue;
+    if (opsi.tanpaBersama && c !== 'settings') {
+      /* mode selisih: hanya dokumen yang berubah ditulis dan hanya dokumen yang dikenal peramban ini yang dihapus; unggahan orang lain tidak ikut terhapus */
+      const lama = new Map((S[c] || []).map(x => [String(x.id), JSON.stringify(x)])), baru = new Set((d[c] || []).map(x => String(x.id)));
+      const tulis = (d[c] || []).filter(x => lama.get(String(x.id)) !== JSON.stringify(x)), hapus = [...lama.keys()].filter(id => !baru.has(id));
+      if (tulis.length || hapus.length) await DB.terapkanSelisih(c, tulis, hapus, d[c]);
+    } else await DB.replaceAll(c, d[c]);
+  }
+  load(penuh); }
 function load(d) {
   Object.keys(S).forEach(k => { if (k === 'pengguna' && !d[k]) return; if (k !== 'settings') S[k] = d[k] || []; });
   S.settings = (d.settings && d.settings[0]) || { id: 'app', paritas: 'ganjil', param: {} };

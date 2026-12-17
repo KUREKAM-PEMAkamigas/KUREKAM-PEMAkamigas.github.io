@@ -115,7 +115,7 @@ export async function pulihkanProdi(pid, cad) {
   if (!aman) { toast('Titik pengaman gagal dibuat, pemulihan dibatalkan agar data sekarang tidak hilang.'); return false; }
   const baru = {}; KOLEKSI_PRODI.forEach(c => { baru[c] = (S[c] || []).filter(x => x.prodi !== pid).concat(dari[c]); });
   tambah.forEach(c => { baru[c] = (S[c] || []).filter(x => !(c === 'rps' ? (mkLama.has(x.mk) || mkCad.has(x.mk)) : x.prodi === pid)).concat(dari[c]); });
-  await replaceData(baru);
+  await replaceData(baru, { tanpaBersama: true });
   await addLog(`Pemulihan rancangan prodi ${pid} dari cadangan (${hitung(dari)})`);
   toast(`Rancangan prodi ${pid} dipulihkan.`);
   return true;

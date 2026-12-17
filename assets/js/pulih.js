@@ -118,7 +118,7 @@ const terakhir = {}, kotor = {}, penunda = {};
 export const KOLEKSI_TITIK_PRODI = KOL_P;
 
 /* Isi foto: rancangan prodi ditambah penugasan dosen (tugas) dan RPS mata kuliah prodi. Nilai mahasiswa tidak ikut. */
-const KOL_FOTO = [...KOL_P, 'tugas', 'rps'];
+const KOL_FOTO = [...KOL_P, 'tugas', 'rps', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real'];
 export function fotoProdi(pid) {
   const d = {}, mkId = new Set((S.mk || []).filter(x => x.prodi === pid).map(x => x.id));
   KOL_FOTO.forEach(c => { d[c] = JSON.parse(JSON.stringify((S[c] || []).filter(x => c === 'rps' ? mkId.has(x.mk) : x.prodi === pid))); });
@@ -170,7 +170,7 @@ const prodiDari = (docs) => [...new Set((docs || []).map(d => d && d.prodi).filt
 /** Dipanggil SEBELUM data diubah (simpan, simpan massal, hapus). docs = dokumen yang akan diubah. Tidak pernah melempar galat dan tidak menunda penyimpanan. */
 export function titikSebelumUbah(col, docs, aksi) {
   try {
-    if (!aktif() || !(KOL_P.includes(col) || col === 'tugas')) return;
+    if (!aktif() || !(KOL_P.includes(col) || ['tugas', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real'].includes(col))) return;
     const pids = prodiDari(docs), massal = (docs || []).length >= 5, sekarang = Date.now();
     pids.forEach(pid => {
       kotor[pid] = true;

@@ -14,7 +14,7 @@ import { head, tanya, unduh, loadXLSX } from './views/ui.js';
 
 export const KOLEKSI_PRODI = ['pl', 'bok', 'bk', 'cpl', 'pi', 'mk', 'cpmk', 'sub'];
 /** Tambahan yang ikut dipulihkan bila cadangan memuatnya (cadangan lama tidak memilikinya dan tidak mengubahnya). */
-const KOLEKSI_TAMBAH = ['tugas', 'rps'];
+const KOLEKSI_TAMBAH = ['tugas', 'rps', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real'];
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel || '');
 const tgl = () => new Date().toISOString().slice(0, 10);
 const bolehTetapkan = (pid) => !ctx.penyusun && (can('susun', { prodi: pid }) || (!!(S.prodi.find(x => x.id === pid) || {}).usulan && ['wadir', 'spm'].includes(ctx.role)));

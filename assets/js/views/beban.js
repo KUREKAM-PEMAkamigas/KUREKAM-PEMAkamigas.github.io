@@ -12,11 +12,14 @@ const KL = { ok: 'Wajar', near: 'Di bawah batas', bad: 'Melebihi batas' };
 
 export default function bebanView(el) {
   const par = S.settings.paritas || 'ganjil';
-  const { rows, P } = beban(S, par);
+  const { rows: semua, P } = beban(S, par);
+  /* Pengguna prodi hanya melihat dosen yang ditugaskan di prodinya; dosen lintas prodi tampil di tiap prodi yang menugaskannya (JP total tetap beban keseluruhan). */
+  const lingkup = ctx.role === 'prodi' && ctx.prodi ? ctx.prodi : '';
+  const rows = lingkup ? semua.filter(r => r.items.length && r.prodi.has(lingkup)) : semua;
   const act = rows.filter(r => r.items.length);
   const view = (ctx.role === 'dosen' ? rows.filter(r => r.d.id === ctx.dosen) : rows).filter(r => !fHome || r.d.homebase === fHome).sort((a, b) => b.riil - a.riil);
   const over = act.filter(r => r.k === 'bad'), under = rows.filter(r => r.k === 'near');
-  const kosong = mkTanpaPengampu(S, par);
+  const kosong = mkTanpaPengampu(S, par).filter(m => !lingkup || m.prodi === lingkup);
   const avgN = act.reduce((a, r) => a + r.nominal, 0) / Math.max(1, act.length), avgR = act.reduce((a, r) => a + r.riil, 0) / Math.max(1, act.length);
   const homes = Array.from(new Set(S.dosen.map(d => d.homebase)));
   const lintas = act.filter(r => r.prodi.size > 1 || (r.prodi.size === 1 && r.d.homebase !== 'Bersama' && !r.prodi.has(r.d.homebase)));
@@ -36,7 +39,7 @@ export default function bebanView(el) {
     <button class="btn sm" id="csv">${icon('download')} Unduh CSV</button>
     <button class="btn sm" id="bak-xl" title="Berkas Excel berisi seluruh penugasan (ganjil dan genap), format sama dengan templat impor">${icon('download')} Unduh cadangan penugasan (Excel)</button>
     ${ctx.prodi && ctx.role !== 'dosen' ? `<button class="btn sm" id="bak-now">${icon('layers')} Cadangkan prodi sekarang</button>` : ''}
-    <span class="small" style="color:var(--mut)">Cadangan otomatis dibuat setiap penugasan berubah (menu Cadangan &amp; Keamanan).</span>
+    <span class="small" style="color:var(--mut)">${lingkup ? `Menampilkan dosen yang ditugaskan di prodi ${lingkup}; JP total adalah beban keseluruhan dosen, termasuk di prodi lain. ` : ''}Cadangan otomatis dibuat setiap penugasan berubah (menu Cadangan &amp; Keamanan).</span>
   </div>
   ${tabB === 'rekap' ? `
   <div class="grid g-21">

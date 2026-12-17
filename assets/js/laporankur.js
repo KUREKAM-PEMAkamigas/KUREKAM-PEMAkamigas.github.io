@@ -57,9 +57,9 @@ function buatPenyusun() {
     para(t, o = {}) { xml.push(p(t, { style: 'Isi', ...o })); },
     daftar(items, o = {}) { items.forEach((t, i) => xml.push(p(t, { style: 'Isi', ind: 567, hang: 340, first: 0, sa: 60, al: 'j', raw: run(`${o.angka ? i + 1 + '.' : '•'}\t`) + teks(t) }))); },
     tabel(judulTabel, spec) { nTabel++; tabelDaftar.push({ n: nTabel, t: judulTabel }); const id = ++bm; xml.push(`<w:p><w:pPr><w:pStyle w:val="Keterangan"/><w:keepNext/></w:pPr><w:bookmarkStart w:id="${id}" w:name="_Toc${id}"/>${run('Tabel ')}${fldKompleks('SEQ Tabel \\* ARABIC', String(nTabel))}${run('. ' + judulTabel)}<w:bookmarkEnd w:id="${id}"/></w:p>`); tabelDaftar[tabelDaftar.length - 1].id = id; xml.push(tabelXml(spec)); },
-    gambar(judulGambar, png, wPx, hPx) {
+    gambar(judulGambar, png, wPx, hPx, cxOpsi) {
       if (!png) return; nGambar++; const rid = 'rIdG' + nGambar; media['g' + nGambar] = png;
-      const cx = 5040000, cy = Math.round(cx * hPx / wPx), id = ++bm;
+      const cx = cxOpsi || 5040000, cy = Math.round(cx * hPx / wPx), id = ++bm;
       xml.push(`<w:p><w:pPr><w:keepNext/><w:spacing w:before="120" w:after="60"/><w:jc w:val="center"/></w:pPr>${gambarXml(rid, cx, cy, 100 + nGambar)}</w:p>`);
       xml.push(`<w:p><w:pPr><w:pStyle w:val="Keterangan"/><w:jc w:val="center"/></w:pPr><w:bookmarkStart w:id="${id}" w:name="_Toc${id}"/>${run('Gambar ')}${fldKompleks('SEQ Gambar \\* ARABIC', String(nGambar))}${run('. ' + judulGambar)}<w:bookmarkEnd w:id="${id}"/></w:p>`);
       gambarDaftar.push({ n: nGambar, t: judulGambar, id });
@@ -91,6 +91,48 @@ function gambarAlur(g, w, h) {
   });
   g.strokeStyle = '#333'; g.beginPath(); g.moveTo(gx + 3 * (bw + gx) + bw / 2, 50 + bh); g.lineTo(gx + 3 * (bw + gx) + bw / 2, 50 + bh + gy / 2); g.lineTo(gx + bw / 2, 50 + bh + gy / 2); g.lineTo(gx + bw / 2, 50 + bh + gy - 4); g.stroke();
 }
+/** Peta kurikulum: kolom per semester, kotak mata kuliah, garis dari mata kuliah prasyarat ke mata kuliah lanjutan. */
+function ukuranPeta(R, dari, sampai) { let mx = 1; for (let s = dari; s <= sampai; s++) mx = Math.max(mx, ((R.smt[s] || {}).mk || []).length); return { w: 1000, h: 64 + mx * 140 }; }
+function gambarPeta(R, dari, sampai, kodeById) {
+  return (g, w, h) => {
+    const n = sampai - dari + 1, mg = 30, cw = (w - mg * (n + 1)) / n, bh = 128, top = 56, pos = {};
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    for (let s = dari; s <= sampai; s++) {
+      const c = s - dari, x = mg + c * (cw + mg), sm = R.smt[s] || { mk: [], sks: 0 };
+      g.fillStyle = '#1f3a5f'; g.fillRect(x, 6, cw, 38); g.fillStyle = '#fff'; g.font = 'bold 19px "Times New Roman"'; g.fillText(`Semester ${s} (${sm.sks || 0} SKS)`, x + cw / 2, 25);
+      (sm.mk || []).forEach((m, i) => { pos[m.id] = { x, y: top + i * (bh + 12), m }; });
+    }
+    g.strokeStyle = '#8a97ad'; g.fillStyle = '#8a97ad'; g.lineWidth = 1.4;
+    Object.values(pos).forEach(b => (b.m.prasyarat || []).forEach(pid => {
+      const a = pos[pid]; if (!a || a.x >= b.x) return;
+      const x1 = a.x + cw, y1 = a.y + bh / 2, x2 = b.x, y2 = b.y + bh / 2;
+      g.beginPath(); g.moveTo(x1, y1); g.bezierCurveTo(x1 + mg * 0.6, y1, x2 - mg * 0.6, y2, x2, y2); g.stroke();
+      g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - 9, y2 - 5); g.lineTo(x2 - 9, y2 + 5); g.closePath(); g.fill();
+    }));
+    Object.values(pos).forEach(b => {
+      const m = b.m, praktik = (m.T || 0) === 0 && (m.P || 0) > 0;
+      g.fillStyle = praktik ? '#fdf1dc' : '#eaf1fb'; g.strokeStyle = '#33415c'; g.lineWidth = 1.5; g.fillRect(b.x, b.y, cw, bh); g.strokeRect(b.x, b.y, cw, bh);
+      g.fillStyle = '#111'; g.font = 'bold 17px "Times New Roman"'; g.fillText(`${m.kode} · ${sksOf(m)} SKS`, b.x + cw / 2, b.y + 15);
+      g.font = '16px "Times New Roman"'; const ls = pecahBaris(g, m.nama, cw - 14).slice(0, 4); ls.forEach((l, k) => g.fillText(l, b.x + cw / 2, b.y + 38 + k * 19));
+      const pr = (m.prasyarat || []).map(id => kodeById[id]).filter(Boolean);
+      if (pr.length) { g.font = 'italic 14px "Times New Roman"'; const pl = pecahBaris(g, 'Prasyarat: ' + pr.join(', '), cw - 12).slice(0, 2); pl.forEach((l, k) => g.fillText(l, b.x + cw / 2, b.y + bh - 28 + k * 16)); }
+    });
+  };
+}
+/** Rantai keterkaitan komponen kurikulum beserta jumlahnya. */
+function gambarRantai(item) {
+  return (g, w, h) => {
+    const n = item.length, gap = 22, bw = (w - gap * (n - 1) - 20) / n, bh = 110, y = (h - bh) / 2;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    item.forEach((it, i) => {
+      const x = 10 + i * (bw + gap);
+      g.fillStyle = '#eaf1fb'; g.strokeStyle = '#33415c'; g.lineWidth = 2; g.fillRect(x, y, bw, bh); g.strokeRect(x, y, bw, bh);
+      g.fillStyle = '#111'; g.font = 'bold 17px "Times New Roman"'; const ls = pecahBaris(g, it.t, bw - 10); ls.forEach((l, k) => g.fillText(l, x + bw / 2, y + 26 + k * 20));
+      g.font = 'bold 30px "Times New Roman"'; g.fillStyle = '#1f3a5f'; g.fillText(String(it.n), x + bw / 2, y + bh - 28);
+      if (i < n - 1) { const x1 = x + bw, x2 = x + bw + gap; g.strokeStyle = '#33415c'; g.fillStyle = '#33415c'; g.beginPath(); g.moveTo(x1, h / 2); g.lineTo(x2 - 5, h / 2); g.stroke(); g.beginPath(); g.moveTo(x2, h / 2); g.lineTo(x2 - 8, h / 2 - 5); g.lineTo(x2 - 8, h / 2 + 5); g.closePath(); g.fill(); }
+    });
+  };
+}
 function gambarBatang(judul, label, nilai, sat) {
   return (g, w, h) => {
     const ml = 70, mb = 60, mt = 50, mr = 20, mx = Math.max(1, ...nilai), n = nilai.length, lebar = (w - ml - mr) / n;
@@ -120,6 +162,16 @@ const kodeBk = (S, id) => (S.bk.find(x => x.id === id) || {}).kode || '';
 const kodePl = (S, id) => (S.pl.find(x => x.id === id) || {}).kode || '';
 const bloomKode = (t) => { const b = detect(t || '', 'C'); return b && b.code ? b.code : ''; };
 
+/** Matriks baris x CPL, dipecah per kelompok kolom agar tidak ada CPL yang terpotong. */
+function matriksKolom(L, judul, cpl, baris, labelBaris) {
+  if (!cpl.length || !baris.length) { L.para('Data belum tersedia untuk matriks ini.', { sz: 22 }); return; }
+  const ukuran = 12, lblC = (c) => String(c.kode).replace(/^CPL/i, '').split('-')[0];
+  for (let i = 0; i < cpl.length; i += ukuran) {
+    const kol = cpl.slice(i, i + ukuran), lebar = Math.floor((W - 3100) / ukuran), jdl = cpl.length > ukuran ? `${judul} (CPL ${lblC(kol[0])} sampai ${lblC(kol[kol.length - 1])})` : judul;
+    L.tabel(jdl, { w: [900, 2200].concat(kol.map(() => lebar)), sz: 16, rows: [['Kode', labelBaris].concat(kol.map(lblC))].concat(baris.map(r => [r.a, r.b].concat(kol.map(c => ({ t: r.set.has(c.id) ? (r.tanda ? r.tanda(c.id) : '✓') : '', al: 'c' }))))) });
+  }
+}
+
 function isiBab(S, d, L, kur, gbr) {
   const { pr, P, R, pl, cpl, bk, bok, mk, mkUrut, cpmk, sub, tugas, ck, g } = d;
   const jenjang = pr.jenjang === 'D3' ? 'D3' : 'D4', nSmt = P.jumlahSemester || 8, namaProdi = pr.nama;
@@ -140,7 +192,7 @@ function isiBab(S, d, L, kur, gbr) {
   L.gambar('Alur penyusunan kurikulum berbasis capaian', gbr.alur, 960, 300);
   L.para('Rumusan CPL dan CPMK menggunakan kata kerja operasional menurut Taksonomi Bloom (Anderson dan Krathwohl, 2001). Tingkat penguasaan tiap mata kuliah terhadap CPL dinyatakan dengan level pengenalan (I), penguatan (R), dan penguasaan (M). Beban belajar mata kuliah ditetapkan dari bahan kajian: jam dasar bahan kajian dikalikan faktor level, dijumlahkan per mata kuliah, lalu dibagi 45 jam untuk memperoleh SKS.', { first: 567 });
   L.h2('1.5 Sistematika Penulisan');
-  L.daftar(['Bab I Pendahuluan: latar belakang, landasan, tujuan, ruang lingkup, dan metode.', 'Bab II Profil Program Studi: identitas, visi, misi, tujuan, dan profil lulusan.', 'Bab III Capaian Pembelajaran Lulusan: rumusan dan keterkaitannya dengan profil lulusan serta kriteria IABEE.', 'Bab IV Bahan Kajian: body of knowledge dan bahan kajian sebagai dasar mata kuliah.', 'Bab V Struktur Kurikulum: sebaran mata kuliah, rekapitulasi SKS, dan matriks CPL terhadap mata kuliah.', 'Bab VI CPMK dan Sub-CPMK: turunan CPL pada tingkat mata kuliah.', 'Bab VII Pelaksanaan Pembelajaran dan Penilaian: RPS, penugasan dosen, dan sistem penilaian.', 'Bab VIII Evaluasi dan Tindak Lanjut: hasil pemeriksaan kesesuaian dan rencana perbaikan.', 'Bab IX Penutup: kesimpulan dan saran.']);
+  L.daftar(['Bab I Pendahuluan: latar belakang, landasan, tujuan, ruang lingkup, dan metode.', 'Bab II Profil Program Studi: identitas, visi, misi, tujuan, dan profil lulusan.', 'Bab III Capaian Pembelajaran Lulusan: rumusan dan keterkaitannya dengan profil lulusan serta kriteria IABEE.', 'Bab IV Bahan Kajian: body of knowledge, bahan kajian, matriks CPL terhadap bahan kajian, dan dasar penetapan SKS.', 'Bab V Struktur Kurikulum: sebaran mata kuliah, rekapitulasi SKS, matriks CPL terhadap mata kuliah, peta kurikulum semester 1 sampai 8, keterkaitan antarmata kuliah, dan bahan kajian per mata kuliah.', 'Bab VI CPMK dan Sub-CPMK: turunan CPL pada tingkat mata kuliah serta penelusuran keterkaitan terpadu dari profil lulusan sampai Sub-CPMK.', 'Bab VII Pelaksanaan Pembelajaran dan Penilaian: RPS, penugasan dosen, dan sistem penilaian.', 'Bab VIII Evaluasi dan Tindak Lanjut: hasil pemeriksaan kesesuaian dan rencana perbaikan.', 'Bab IX Penutup: kesimpulan dan saran.']);
 
   /* ===== BAB II ===== */
   L.h1('BAB II PROFIL PROGRAM STUDI');
@@ -190,6 +242,10 @@ function isiBab(S, d, L, kur, gbr) {
   L.h2('4.3 Dasar Penetapan Mata Kuliah dan SKS');
   L.para('Urutan penetapan beban belajar adalah CPL, body of knowledge, bahan kajian, pemasangan bahan kajian ke mata kuliah, lalu SKS. SKS merupakan hasil perhitungan, bukan titik awal. Jam dasar bahan kajian ditaksir oleh program studi dalam kelipatan 7,5 jam, dikalikan faktor level (pengenalan 1, penguatan 1,5, penguasaan 2), dijumlahkan menurut mata kuliah pemuatnya, kemudian dibagi 45 jam per SKS. Bahan kajian yang dimuat pada lebih dari satu mata kuliah dibagi sebanding SKS mata kuliah pemuatnya.', { first: 567 });
 
+  L.h2('4.4 Matriks CPL terhadap Bahan Kajian');
+  L.para('Matriks berikut menunjukkan CPL yang dibentuk oleh tiap bahan kajian. Tanda centang berarti bahan kajian tersebut mendukung CPL pada kolom. Kolom bernomor sesuai nomor urut kode CPL. Setiap CPL perlu didukung sekurang-kurangnya satu bahan kajian, dan setiap bahan kajian perlu membentuk sekurang-kurangnya satu CPL.', { first: 567 });
+  matriksKolom(L, 'Matriks bahan kajian terhadap CPL', cpl, bk.map(b => ({ a: b.kode, b: b.nama, set: new Set(b.cpl || []) })), 'Bahan kajian');
+
   /* ===== BAB V ===== */
   L.h1('BAB V STRUKTUR KURIKULUM');
   L.h2('5.1 Ketentuan Umum');
@@ -208,9 +264,20 @@ function isiBab(S, d, L, kur, gbr) {
   L.gambar('Komposisi SKS menurut kelompok mata kuliah', gbr.kelompok, 960, 520);
   L.h2('5.4 Matriks Mata Kuliah terhadap CPL');
   L.para('Matriks berikut menunjukkan level kontribusi tiap mata kuliah terhadap CPL (kolom bernomor sesuai kode CPL): I (pengenalan), R (penguatan), dan M (penguasaan).', { first: 567 });
-  const kolCpl = cpl.slice(0, 14), lebarC = Math.floor((W - 3300) / Math.max(1, kolCpl.length));
-  L.tabel('Matriks level kontribusi mata kuliah terhadap CPL', { w: [1000, 2300].concat(kolCpl.map(() => lebarC)), sz: 16, rows: [['Kode', 'Mata kuliah'].concat(kolCpl.map(c => String(c.kode).replace(/^CPL/i, '')))].concat(mkUrut.map(m => [m.kode, m.nama].concat(kolCpl.map(c => ({ t: (m.cpl || []).includes(c.id) ? irmOf(m, c.id) : '', al: 'c' }))))) });
-  if (cpl.length > kolCpl.length) L.para(`Catatan: tabel memuat ${kolCpl.length} CPL pertama dari ${cpl.length} CPL.`, { sz: 22 });
+  matriksKolom(L, 'Matriks level kontribusi mata kuliah terhadap CPL', cpl, mkUrut.map(m => ({ a: m.kode, b: m.nama, set: new Set(m.cpl || []), tanda: (id) => irmOf(m, id) })), 'Mata kuliah');
+
+  L.h2('5.5 Peta Kurikulum Semester 1 sampai ' + nSmt);
+  L.para(`Peta kurikulum menempatkan tiap mata kuliah pada semester penyelenggaraannya. Kotak biru muda menandakan mata kuliah yang memuat teori, kotak krem menandakan mata kuliah praktik murni, dan garis berpanah menghubungkan mata kuliah prasyarat dengan mata kuliah lanjutannya. Prasyarat yang berasal dari semester pada gambar lain dituliskan pada kotak mata kuliah yang bersangkutan.`, { first: 567 });
+  (gbr.peta || []).forEach(x => { if (x.png) L.gambar(`Peta kurikulum semester ${x.a} sampai ${x.z}`, x.png, x.w, x.h, Math.min(5040000, Math.round(7600000 * x.w / x.h))); });
+  L.h2('5.6 Keterkaitan Antarmata Kuliah');
+  const kdM = (id) => (mk.find(x => x.id === id) || {}).kode || '';
+  const dipakai = {}; mk.forEach(m => (m.prasyarat || []).forEach(id => { (dipakai[id] = dipakai[id] || []).push(m); }));
+  const nPras = mkUrut.filter(m => (m.prasyarat || []).length).length;
+  L.para(`Dari ${mk.length} mata kuliah, ${nPras} mata kuliah memiliki prasyarat. Tabel berikut memperlihatkan mata kuliah prasyarat dan mata kuliah lanjutan yang memerlukannya, sehingga urutan belajar antarmata kuliah dapat ditelusuri.`, { first: 567 });
+  L.tabel('Prasyarat dan mata kuliah lanjutan', { w: [500, 1000, 2437, 2000, 2000], sz: 18, rows: [['Smt', 'Kode', 'Mata kuliah', 'Prasyarat', 'Dipakai oleh']].concat(mkUrut.map(m => [{ t: String(m.smt), al: 'c' }, m.kode, m.nama, (m.prasyarat || []).map(kdM).filter(Boolean).join(', ') || '-', (dipakai[m.id] || []).sort((a, c) => a.smt - c.smt).map(x => x.kode).join(', ') || '-'])) });
+  L.h2('5.7 Bahan Kajian pada Setiap Mata Kuliah');
+  L.para('Tabel berikut menunjukkan mata kuliah yang memuat setiap bahan kajian. Bahan kajian yang dimuat pada lebih dari satu mata kuliah dibagi menurut SKS mata kuliah pemuatnya.', { first: 567 });
+  L.tabel('Bahan kajian dan mata kuliah pemuatnya', { w: [800, 2900, 800, 3437], sz: 18, rows: [['Kode', 'Bahan kajian', 'BoK', 'Mata kuliah pemuat (semester)']].concat(bk.map(b => [b.kode, b.nama, (bok.find(x => x.id === b.bok) || {}).kode || '-', mkUrut.filter(m => (m.bk || []).includes(b.id)).map(m => `${m.kode} (${m.smt})`).join(', ') || '-'])) });
 
   /* ===== BAB VI ===== */
   L.h1('BAB VI CPMK DAN SUB-CPMK');
@@ -219,6 +286,14 @@ function isiBab(S, d, L, kur, gbr) {
   L.h2('6.2 Daftar CPMK per Mata Kuliah');
   const rowsC = []; mkUrut.forEach(m => { const cs = cpmk.filter(x => x.mk === m.id); if (!cs.length) return; rowsC.push([{ t: `${m.kode} · ${m.nama} (semester ${m.smt}, ${sksOf(m)} SKS)`, span: 3, b: true, shade: 'F2F2F2', al: 'l' }]); cs.forEach(x => rowsC.push([x.kode, x.teks, (x.cpl || []).map(id => kodeCpl(S, id)).join(', ')])); });
   L.tabel('CPMK per mata kuliah', { w: [1000, W - 2300, 1300], sz: 18, rows: [['Kode', 'Rumusan CPMK', 'CPL']].concat(rowsC) });
+
+  L.h2('6.3 Penelusuran Keterkaitan Terpadu');
+  L.para('Kurikulum disusun secara runtun dan setiap komponen dapat ditelusuri ke komponen sebelumnya, yaitu profil lulusan, CPL, body of knowledge (BoK), bahan kajian (BK), mata kuliah, CPMK, dan Sub-CPMK. Jumlah komponen pada tiap tahap ditunjukkan pada gambar berikut, kemudian keterkaitannya dirinci pada dua tabel.', { first: 567 });
+  L.gambar('Rantai keterkaitan komponen kurikulum', gbr.rantai, 1000, 190);
+  const plDariCpl = (ids) => [...new Set((ids || []).flatMap(id => ((cpl.find(c => c.id === id) || {}).pl || []).map(x => kodePl(S, x))))].filter(Boolean).sort().join(', ');
+  L.tabel('Penelusuran dari profil lulusan sampai mata kuliah', { w: [450, 850, 1900, 850, 1350, 1000, 1537], sz: 16, rows: [['Smt', 'Kode', 'Mata kuliah', 'Profil lulusan', 'CPL', 'BoK', 'Bahan kajian']].concat(mkUrut.map(m => [{ t: String(m.smt), al: 'c' }, m.kode, m.nama, plDariCpl(m.cpl) || '-', (m.cpl || []).map(id => kodeCpl(S, id).replace(/^CPL/i, 'CPL')).filter(Boolean).join(', ') || '-', [...new Set((m.bk || []).map(id => ((bk.find(b => b.id === id) || {}).bok)).map(id => (bok.find(x => x.id === id) || {}).kode).filter(Boolean))].join(', ') || '-', (m.bk || []).map(id => kodeBk(S, id)).filter(Boolean).join(', ') || '-'])) });
+  const rowsTl = []; mkUrut.forEach(m => { const cs = cpmk.filter(x => x.mk === m.id); if (!cs.length) return; rowsTl.push([{ t: `${m.kode} · ${m.nama} (semester ${m.smt})`, span: 4, b: true, shade: 'F2F2F2', al: 'l' }]); cs.forEach(c => rowsTl.push([m.kode, c.kode, (c.cpl || []).map(id => kodeCpl(S, id)).join(', ') || '-', sub.filter(x => x.cpmk === c.id).map(x => x.kode).join(', ') || '-'])); });
+  L.tabel('Penelusuran dari mata kuliah sampai Sub-CPMK', { w: [900, 1300, 1700, W - 3900], sz: 16, rows: [['Mata kuliah', 'CPMK', 'CPL', 'Sub-CPMK']].concat(rowsTl) });
 
   /* ===== BAB VII ===== */
   L.h1('BAB VII PELAKSANAAN PEMBELAJARAN DAN PENILAIAN');
@@ -232,7 +307,7 @@ function isiBab(S, d, L, kur, gbr) {
   const namaD = (id) => (S.dosen.find(x => x.id === id) || {}).nama || '-';
   const rowsT = mkUrut.map(m => { const ts = tugas.filter(t => t.mk === m.id); return [m.kode, m.nama, { t: String(m.smt), al: 'c' }, ts.length ? ts.map(t => namaD(t.dosen) + (t.koordinator ? ' (koordinator)' : '')).join('¶') : '(belum ditugaskan)']; });
   L.para(`${tugas.length ? new Set(tugas.map(t => t.mk)).size : 0} dari ${mk.length} mata kuliah telah memiliki dosen pengampu.`, { first: 567 });
-  L.tabel('Dosen pengampu per mata kuliah', { w: [1000, 3300, 700, W - 5000], sz: 18, rows: [['Kode', 'Mata kuliah', 'Smt', 'Dosen pengampu']].concat(rowsT) });
+  L.tabel('Dosen pengampu per mata kuliah', { w: [1000, 3300, 700, W - 5000], sz: 18, rows: [['Kode', 'Mata kuliah', 'Smt', 'Dosen pengampu']].concat(rowsTl) });
   L.h2('7.3 Sistem Penilaian');
   L.para('Penilaian mengikuti Pedoman Peraturan Akademik Politeknik Energi dan Mineral Akamigas Tahun 2023/2024. Evaluasi hasil belajar memuat paling sedikit empat komponen penilaian. Mahasiswa wajib hadir paling sedikit 85 persen dari tatap muka yang terealisasi untuk mengikuti ujian akhir semester. Nilai akhir dikonversi ke huruf mutu menurut skala berikut.', { first: 567 });
   L.tabel('Skala penilaian', { w: [2000, 1700, 1700, W - 5400], rows: [['Nilai angka', 'Huruf mutu', 'Bobot', 'Kategori'], ['85–100', 'A', '4,0', 'Sangat baik'], ['78–84', 'AB', '3,5', 'Sangat baik'], ['71–77', 'B', '3,0', 'Baik'], ['65–70', 'BC', '2,5', 'Baik'], ['56–64', 'C', '2,0', 'Cukup'], ['45–55', 'D', '1,0', 'Kurang'], ['0–44', 'E', '0,0', 'Sangat kurang']].map((r, i) => i ? r.map((c, j) => ({ t: c, al: j === 3 ? 'l' : 'c' })) : r) });
@@ -356,6 +431,8 @@ export async function laporanKurikulumDocx(S, pid, opsi = {}) {
   const gbr = {
     alur: await kanvasPng(960, 300, gambarAlur),
     sksSmt: await kanvasPng(960, 520, gambarBatang('SKS per semester', Array.from({ length: nSmt }, (_, i) => 'Smt ' + (i + 1)), Array.from({ length: nSmt }, (_, i) => (d.R.smt[i + 1] || {}).sks || 0), 'SKS')),
+    peta: await Promise.all([[1, Math.min(4, nSmt)], [5, nSmt]].filter(([a, z]) => a <= z).map(async ([a, z]) => { const u = ukuranPeta(d.R, a, z), kode = {}; d.mk.forEach(m => { kode[m.id] = m.kode; }); return { a, z, w: u.w, h: u.h, png: await kanvasPng(u.w, u.h, gambarPeta(d.R, a, z, kode)) }; })),
+    rantai: await kanvasPng(1000, 190, gambarRantai([{ t: 'Profil lulusan', n: d.pl.length }, { t: 'CPL', n: d.cpl.length }, { t: 'Body of knowledge', n: d.bok.length }, { t: 'Bahan kajian', n: d.bk.length }, { t: 'Mata kuliah', n: d.mk.length }, { t: 'CPMK', n: d.cpmk.length }, { t: 'Sub-CPMK', n: d.sub.length }])),
     kelompok: await kanvasPng(960, 520, gambarBatang('SKS per kelompok mata kuliah', Object.keys(d.R.g).map(k => labelKel(k)), Object.keys(d.R.g).map(k => d.R.g[k]), 'SKS')),
   };
   const L = buatPenyusun();

@@ -40,6 +40,9 @@ export function visiView(el) {
       ${p.misi ? `<div class="quote q3"><small>Misi prodi</small><p>${esc(p.misi)}</p></div>` : ''}
       <p class="note">Acuan LAM Teknik butir 1–3: visi keilmuan menunjukkan kekhasan bidang dan menjadi dasar profil lulusan serta CPL. Visi ditulis umum, tanpa angka dan tahun, dan searah visi institusi. Target terukur ditulis pada tujuan prodi.</p>
     </div>
+    <div class="card">${head('Narasi laporan kurikulum', 'Landasan, evaluasi, tracer study, SWOT', 'book', '#6366f1', ed ? `<button class="btn sm" id="ed-narasi">${icon('edit')} Isi</button>` : ro())}
+      ${(() => { const n = p.narasi || {}, kunci = ['landFilosofis', 'landSosiologis', 'landPsikologis', 'landHistoris', 'landYuridis', 'evaluasi', 'tracer', 'swotS', 'swotW', 'swotO', 'swotT'], t = kunci.filter(k => String(n[k] || '').trim()).length; return `<p class="small"><b>${t} dari ${kunci.length}</b> bagian sudah diisi. Isian ini dimuat pada Bab I laporan kurikulum Word (landasan penyusunan, evaluasi kurikulum, tracer study, dan analisis SWOT).</p>`; })()}
+    </div>
     <div class="card">${head('Catatan SPM', 'Masukan untuk perbaikan', 'eye', '#f0616d', can('catatanSpm') ? `<button class="btn sm" id="add-cat">${icon('plus')} Catatan</button>` : '')}
       ${(p.catatanSpm || []).length ? p.catatanSpm.map(c => `<div class="note-card"><b>${esc(c.oleh)}</b> <span class="muted small">${esc(c.t)}</span><div>${esc(c.isi)}</div></div>`).join('') : '<div class="empty small">Belum ada catatan.</div>'}
     </div>
@@ -74,6 +77,11 @@ export function visiView(el) {
       onDelete: x.id ? async () => { const q = { ...p, tujuan: tujuanOf(p).filter(t => t.id !== x.id) }; await save('prodi', q, `Hapus tujuan prodi ${ctx.prodi}`); rerender(); } : null });
     el.querySelector('#add-tj').onclick = () => tjForm();
     el.querySelectorAll('[data-tj]').forEach(c => c.onclick = () => tjForm(tujuanOf(p).find(t => t.id === c.dataset.tj)));
+    const nrBtn = el.querySelector('#ed-narasi'); if (nrBtn) nrBtn.onclick = () => formDrawer({ title: 'Narasi laporan kurikulum', sub: p.nama, wide: true, obj: p.narasi || {},
+      fields: [{ k: 'landFilosofis', label: 'Landasan filosofis', type: 'textarea', rows: 4, help: 'Pandangan tentang tujuan pendidikan vokasi dan hakikat lulusan program studi.' }, { k: 'landSosiologis', label: 'Landasan sosiologis', type: 'textarea', rows: 4, help: 'Kebutuhan masyarakat dan industri terhadap lulusan.' }, { k: 'landPsikologis', label: 'Landasan psikologis', type: 'textarea', rows: 4, help: 'Karakteristik peserta didik dan cara belajarnya.' }, { k: 'landHistoris', label: 'Landasan historis', type: 'textarea', rows: 4, help: 'Sejarah dan perkembangan program studi serta kurikulumnya.' }, { k: 'landYuridis', label: 'Landasan yuridis (opsional)', type: 'textarea', rows: 3, help: 'Bila kosong, laporan memakai daftar peraturan pada butir 1.2.' },
+        { k: 'evaluasi', label: 'Hasil evaluasi kurikulum sebelumnya', type: 'textarea', rows: 5 }, { k: 'tracer', label: 'Ringkasan tracer study', type: 'textarea', rows: 5, help: 'Tulis ringkasan temuan dengan angka yang dapat dipertanggungjawabkan.' },
+        { k: 'swotS', label: 'SWOT: kekuatan', type: 'textarea', rows: 3 }, { k: 'swotW', label: 'SWOT: kelemahan', type: 'textarea', rows: 3 }, { k: 'swotO', label: 'SWOT: peluang', type: 'textarea', rows: 3 }, { k: 'swotT', label: 'SWOT: ancaman', type: 'textarea', rows: 3 }],
+      onSave: async (o) => { const q = { ...p, narasi: { ...(p.narasi || {}), ...o } }; await save('prodi', q, `Ubah narasi laporan kurikulum ${p.id}`); rerender(); } });
     el.querySelector('#ed-visi').onclick = () => formDrawer({ title: 'Visi keilmuan dan misi', sub: p.nama, obj: p,
       fields: [{ k: 'visiKeilmuan', label: 'Visi keilmuan prodi', type: 'textarea', rows: 4, help: 'Umum, memuat bidang sesuai nama prodi dan searah visi institusi. Jangan tulis angka atau tahun; target terukur ditulis di tujuan prodi.' }, { k: 'misi', label: 'Misi prodi', type: 'textarea', rows: 4 }],
       onSave: async (o) => { await save('prodi', o, `Ubah visi keilmuan ${p.id}`); rerender(); } });

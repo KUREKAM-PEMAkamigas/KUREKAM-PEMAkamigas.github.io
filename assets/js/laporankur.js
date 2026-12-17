@@ -9,6 +9,7 @@ import { ACUAN, BUTIR_IABEE } from './config.js';
 import { detect, LEVELS } from './bloom.js';
 import { MISI_PT, VISI_PT_TEKS } from './visirambu.js';
 import { irmOf } from './bobotcpl.js';
+import { teksSndPeta } from './sndikti.js';
 
 const xe = (s) => String(s == null ? '' : s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ROMAWI = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -185,14 +186,34 @@ function isiBab(S, d, L, kur, gbr) {
   L.h2('1.2 Landasan dan Acuan');
   L.para('Penyusunan kurikulum mengacu pada peraturan dan pedoman berikut.', { first: 567 });
   L.daftar(ACUAN.concat(['Pedoman Peraturan Akademik Politeknik Energi dan Mineral Akamigas Tahun 2023/2024']), { angka: true });
-  L.h2('1.3 Maksud dan Tujuan');
+  const nr = pr.narasi || {}, adaNr = (k) => String(nr[k] || '').trim().length > 0;
+  const narasi = (k, kosong) => { if (adaNr(k)) String(nr[k]).split(/\n{1,}/).filter(x => x.trim()).forEach(x => L.para(x.trim(), { first: 567 })); else L.para(kosong, { first: 567, sz: 22 }); };
+  const BLM = 'Bagian ini belum diisi program studi. Isi pada menu Visi dan Profil Lulusan, kartu Narasi laporan kurikulum.';
+  L.h2('1.3 Landasan Penyusunan Kurikulum');
+  L.para('Kurikulum program studi disusun di atas lima landasan berikut, sebagaimana lazim dalam penyusunan kurikulum pendidikan tinggi.', { first: 567 });
+  L.h3('1.3.1 Landasan Filosofis'); narasi('landFilosofis', BLM);
+  L.h3('1.3.2 Landasan Sosiologis'); narasi('landSosiologis', BLM);
+  L.h3('1.3.3 Landasan Psikologis'); narasi('landPsikologis', BLM);
+  L.h3('1.3.4 Landasan Historis'); narasi('landHistoris', BLM);
+  L.h3('1.3.5 Landasan Yuridis');
+  if (adaNr('landYuridis')) narasi('landYuridis', ''); else L.para('Landasan yuridis penyusunan kurikulum adalah peraturan dan pedoman yang tercantum pada butir 1.2.', { first: 567 });
+  L.h2('1.4 Evaluasi Kurikulum dan Tracer Study');
+  L.para('Kurikulum disusun berdasarkan hasil evaluasi kurikulum sebelumnya dan masukan dari lulusan serta pengguna lulusan.', { first: 567 });
+  L.h3('1.4.1 Evaluasi Kurikulum'); narasi('evaluasi', BLM);
+  L.h3('1.4.2 Tracer Study'); narasi('tracer', BLM);
+  L.h2('1.5 Analisis SWOT Program Studi');
+  if (['swotS', 'swotW', 'swotO', 'swotT'].some(adaNr)) {
+    L.para(`Analisis kekuatan, kelemahan, peluang, dan ancaman program studi ${namaProdi} disajikan pada tabel berikut dan menjadi salah satu dasar perumusan profil lulusan serta capaian pembelajaran.`, { first: 567 });
+    L.tabel('Analisis SWOT program studi', { w: [1700, W - 1700], head: 0, rows: [['Kekuatan (strength)', 'swotS'], ['Kelemahan (weakness)', 'swotW'], ['Peluang (opportunity)', 'swotO'], ['Ancaman (threat)', 'swotT']].map(([a, k]) => [{ t: a, b: true, shade: 'F2F2F2' }, String(nr[k] || '-')]) });
+  } else L.para(BLM, { first: 567, sz: 22 });
+  L.h2('1.6 Maksud dan Tujuan');
   L.para(`Laporan ini dimaksudkan sebagai dokumen resmi hasil penyusunan kurikulum program studi ${namaProdi}. Tujuannya adalah (1) mendokumentasikan rumusan visi, profil lulusan, dan capaian pembelajaran lulusan; (2) memperlihatkan struktur kurikulum dan keterkaitan antarkomponennya; (3) menyajikan hasil pemeriksaan kesesuaian terhadap ketentuan yang berlaku; dan (4) menjadi dasar tinjauan oleh pimpinan, penjaminan mutu, dan tim akreditasi.`, { first: 567 });
-  L.h2('1.4 Ruang Lingkup dan Metode Penyusunan');
+  L.h2('1.7 Ruang Lingkup dan Metode Penyusunan');
   L.para('Ruang lingkup laporan mencakup seluruh komponen kurikulum program studi, yaitu visi dan tujuan, profil lulusan, capaian pembelajaran lulusan (CPL), bahan kajian, mata kuliah, capaian pembelajaran mata kuliah (CPMK), subcapaian (Sub-CPMK), rencana pembelajaran semester (RPS), penugasan dosen, dan pemeriksaan kesesuaian. Urutan penyusunannya ditunjukkan pada Gambar 1.', { first: 567 });
   L.gambar('Alur penyusunan kurikulum berbasis capaian', gbr.alur, 960, 300);
   L.para('Rumusan CPL dan CPMK menggunakan kata kerja operasional menurut Taksonomi Bloom (Anderson dan Krathwohl, 2001). Tingkat penguasaan tiap mata kuliah terhadap CPL dinyatakan dengan level pengenalan (I), penguatan (R), dan penguasaan (M). Beban belajar mata kuliah ditetapkan dari bahan kajian: jam dasar bahan kajian dikalikan faktor level, dijumlahkan per mata kuliah, lalu dibagi 45 jam untuk memperoleh SKS.', { first: 567 });
-  L.h2('1.5 Sistematika Penulisan');
-  L.daftar(['Bab I Pendahuluan: latar belakang, landasan, tujuan, ruang lingkup, dan metode.', 'Bab II Profil Program Studi: identitas, visi, misi, tujuan, dan profil lulusan.', 'Bab III Capaian Pembelajaran Lulusan: rumusan dan keterkaitannya dengan profil lulusan serta kriteria IABEE.', 'Bab IV Bahan Kajian: body of knowledge, bahan kajian, matriks CPL terhadap bahan kajian, dan dasar penetapan SKS.', 'Bab V Struktur Kurikulum: sebaran mata kuliah, rekapitulasi SKS, matriks CPL terhadap mata kuliah, peta kurikulum semester 1 sampai 8, keterkaitan antarmata kuliah, dan bahan kajian per mata kuliah.', 'Bab VI CPMK dan Sub-CPMK: turunan CPL pada tingkat mata kuliah serta penelusuran keterkaitan terpadu dari profil lulusan sampai Sub-CPMK.', 'Bab VII Pelaksanaan Pembelajaran dan Penilaian: RPS, penugasan dosen, dan sistem penilaian.', 'Bab VIII Evaluasi dan Tindak Lanjut: hasil pemeriksaan kesesuaian dan rencana perbaikan.', 'Bab IX Penutup: kesimpulan dan saran.']);
+  L.h2('1.8 Sistematika Penulisan');
+  L.daftar(['Bab I Pendahuluan: latar belakang, acuan, landasan penyusunan, evaluasi kurikulum dan tracer study, analisis SWOT, tujuan, ruang lingkup, dan metode.', 'Bab II Profil Program Studi: identitas, visi, misi, tujuan, dan profil lulusan.', 'Bab III Capaian Pembelajaran Lulusan: rumusan, keterkaitan dengan profil lulusan, kriteria IABEE, unsur SN Dikti, dan kualifikasi KKNI.', 'Bab IV Bahan Kajian: body of knowledge, bahan kajian, matriks CPL terhadap bahan kajian, dan dasar penetapan SKS.', 'Bab V Struktur Kurikulum: sebaran mata kuliah, rekapitulasi SKS, matriks CPL terhadap mata kuliah, peta kurikulum semester 1 sampai 8, keterkaitan antarmata kuliah, dan bahan kajian per mata kuliah.', 'Bab VI CPMK dan Sub-CPMK: turunan CPL pada tingkat mata kuliah serta penelusuran keterkaitan terpadu dari profil lulusan sampai Sub-CPMK.', 'Bab VII Pelaksanaan Pembelajaran dan Penilaian: RPS, penugasan dosen, sistem penilaian, pengukuran CPL, program MBKM, dan manajemen pelaksanaan kurikulum.', 'Bab VIII Evaluasi dan Tindak Lanjut: hasil pemeriksaan kesesuaian dan rencana perbaikan.', 'Bab IX Penutup: kesimpulan dan saran.']);
 
   /* ===== BAB II ===== */
   L.h1('BAB II PROFIL PROGRAM STUDI');
@@ -231,6 +252,13 @@ function isiBab(S, d, L, kur, gbr) {
   const lk = BUTIR_IABEE.map(b => b.k);
   L.tabel('Matriks CPL terhadap butir IABEE (a) sampai (k)', { w: [900].concat(lk.map(() => Math.floor((W - 900) / lk.length))), sz: 18, rows: [['CPL'].concat(lk.map(k => `(${k})`))].concat(cpl.map(c => { const s = String(c.iabee || '').toLowerCase().split(/[^a-k]+/).filter(Boolean); return [c.kode].concat(lk.map(k => ({ t: s.includes(k) ? '✓' : '', al: 'c' }))); })) });
   L.para('Butir IABEE: ' + BUTIR_IABEE.map(b => `(${b.k}) ${b.ringkas}`).join('; ') + '.', { first: 0, sz: 22 });
+
+  L.h2('3.5 Keterkaitan CPL dengan Unsur SN Dikti');
+  const snPeta = teksSndPeta(S, pr.id), snKode = (c) => String(c.sn || '').split(/[,;\n]+/).map(x => x.trim().toUpperCase().replace(/^CPL-?/, '')).filter(Boolean);
+  L.para('Setiap CPL program studi mengacu pada unsur Standar Nasional Pendidikan Tinggi, yaitu sikap (S), pengetahuan (P), keterampilan umum (KU), dan keterampilan khusus (KK). Tabel berikut memetakan CPL ke unsur yang diacu beserta rumusan unsurnya.', { first: 567 });
+  L.tabel('Pemetaan CPL terhadap unsur SN Dikti', { w: [900, 1000, W - 1900], sz: 18, rows: [['CPL', 'Unsur', 'Rumusan unsur SN Dikti']].concat(cpl.flatMap(c => { const ks = snKode(c); return ks.length ? ks.map((k, i) => [i ? '' : c.kode, k, snPeta[k] || '-']) : [[c.kode, '-', '-']]; })) });
+  L.h2('3.6 Kualifikasi Lulusan menurut KKNI');
+  L.para(`Lulusan program studi ${namaProdi} jenjang ${jenjangNama(jenjang)} berada pada kualifikasi level ${P.kkni || (jenjang === 'D3' ? 5 : 6)} Kerangka Kualifikasi Nasional Indonesia (KKNI). Rumusan CPL dan tingkat kata kerja Taksonomi Bloom disusun agar tidak lebih rendah daripada deskriptor kualifikasi tersebut, sedangkan kedalaman penguasaan bahan kajian disesuaikan dengan jenjang program.`, { first: 567 });
 
   /* ===== BAB IV ===== */
   L.h1('BAB IV BAHAN KAJIAN');
@@ -313,6 +341,17 @@ function isiBab(S, d, L, kur, gbr) {
   L.tabel('Skala penilaian', { w: [2000, 1700, 1700, W - 5400], rows: [['Nilai angka', 'Huruf mutu', 'Bobot', 'Kategori'], ['85–100', 'A', '4,0', 'Sangat baik'], ['78–84', 'AB', '3,5', 'Sangat baik'], ['71–77', 'B', '3,0', 'Baik'], ['65–70', 'BC', '2,5', 'Baik'], ['56–64', 'C', '2,0', 'Cukup'], ['45–55', 'D', '1,0', 'Kurang'], ['0–44', 'E', '0,0', 'Sangat kurang']].map((r, i) => i ? r.map((c, j) => ({ t: c, al: j === 3 ? 'l' : 'c' })) : r) });
   L.h2('7.4 Pengukuran Capaian CPL');
   L.para('Capaian CPL mahasiswa dihitung dari nilai komponen penilaian yang dipetakan ke Sub-CPMK, CPMK, lalu CPL. Bobot CPL dalam program studi dihitung dari SKS mata kuliah dikalikan indeks level (I = 1, R = 2, M = 3). Bobot Sub-CPMK ditentukan dari skor level Bloom dan jumlah minggu efektif, dengan pembulatan metode sisa terbesar sehingga jumlahnya 100 persen. Mahasiswa dinyatakan mencapai suatu CPL bila nilainya mencapai ambang kompeten yang ditetapkan program studi (usulan awal 65, setara batas bawah huruf mutu BC).', { first: 567 });
+
+  L.h2('7.5 Program Merdeka Belajar Kampus Merdeka');
+  const pola = /magang|konversi|capstone|tugas akhir|pkl|praktik kerja/i, mbkm = mkUrut.filter(m => pola.test(m.nama));
+  L.para(`Program Merdeka Belajar Kampus Merdeka (MBKM) memberi mahasiswa kesempatan belajar di luar kelas, terutama melalui magang di industri. Pada kurikulum ini magang inti bernilai ${P.magangInti || 10} SKS dan mata kuliah konversi usulan program studi bernilai ${P.magangKonversi || 10} SKS. Capaian magang dinilai dengan CPL yang sama dengan pembelajaran di kampus, sehingga hasilnya dapat diakui sebagai bagian dari beban belajar program studi.`, { first: 567 });
+  if (mbkm.length) L.tabel('Mata kuliah magang, konversi, capstone, dan tugas akhir', { w: [500, 1100, 3737, 1500, 1100], sz: 18, rows: [['Smt', 'Kode', 'Mata kuliah', 'Kelompok', 'SKS']].concat(mbkm.map(m => [{ t: String(m.smt), al: 'c' }, m.kode, m.nama, labelKel(m.kel), { t: String(sksOf(m)), al: 'c' }])) });
+  else L.para('Mata kuliah magang dan konversi belum ditetapkan pada kurikulum ini.', { first: 567, sz: 22 });
+  L.h2('7.6 Manajemen Pelaksanaan Kurikulum');
+  L.para(`Pembelajaran dilaksanakan berpusat pada mahasiswa. Dosen merancang kegiatan belajar pada RPS agar mahasiswa aktif melalui diskusi, studi kasus, praktikum, dan proyek, dengan penilaian yang terkait langsung dengan Sub-CPMK. Satu SKS teori setara ${(P.menitTeori || 60)} menit per minggu, sedangkan satu SKS praktik mengikuti kelompok mata kuliah sebagaimana ditetapkan program studi.`, { first: 567 });
+  const cap = mkUrut.filter(m => /capstone/i.test(m.nama));
+  L.para(cap.length ? `Proyek rekayasa penciri bidang program studi dilaksanakan melalui mata kuliah capstone design sebanyak ${cap.reduce((a, m) => a + sksOf(m), 0)} SKS (${cap.map(m => `${m.kode} semester ${m.smt}`).join('; ')}). Mahasiswa menyelesaikan satu masalah rekayasa secara berkelanjutan, dan penilaian dilakukan secara individual terhadap indikator capaian.` : 'Mata kuliah capstone design belum ditetapkan pada kurikulum ini.', { first: 567 });
+  L.para('Pelaksanaan kurikulum dipantau oleh program studi dan unit penjaminan mutu melalui kelengkapan RPS, capaian CPL, dan tindak lanjut hasil evaluasi, sebagaimana diuraikan pada Bab VIII.', { first: 567 });
 
   /* ===== BAB VIII ===== */
   L.h1('BAB VIII EVALUASI DAN TINDAK LANJUT');

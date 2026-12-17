@@ -93,7 +93,14 @@ export function cekSnd(S, pid) {
 export const AWAL_SND = { P: /^menguasai\b/i, KK: /^mampu\b/i };
 export const SND_MIN_PK = 3, SND_MAKS_PK = 10, SND_PANJANG_MIN = 25;
 const RANAH_NAMA_PK = { p: 'P', pengetahuan: 'P', kk: 'KK', keterampilankhusus: 'KK', s: 'S', sikap: 'S', ku: 'KU', keterampilanumum: 'KU' };
-export const ranahPkDari = (v) => RANAH_NAMA_PK[String(v || '').toLowerCase().replace(/[^a-z]/g, '')] || '';
+export const ranahPkDari = (v) => {
+  const t = String(v || '').toLowerCase(), a = t.replace(/[^a-z]/g, '');
+  if (RANAH_NAMA_PK[a]) return RANAH_NAMA_PK[a];
+  const kd = t.match(/\(([a-z]{1,2})\)/); if (kd && RANAH_NAMA_PK[kd[1]]) return RANAH_NAMA_PK[kd[1]];
+  if (/^keterampilan\s*khusus/.test(t)) return 'KK'; if (/^keterampilan\s*umum/.test(t)) return 'KU';
+  if (/^pengetahuan/.test(t)) return 'P'; if (/^sikap/.test(t)) return 'S';
+  return '';
+};
 
 /** Periksa baris isian unsur P dan KK dari Excel.
     baris: [{ no, ranah, kode, teks }]; jj: 'D3'|'D4'; ada: { P:[kode], KK:[kode] } (kode yang sudah di aplikasi).

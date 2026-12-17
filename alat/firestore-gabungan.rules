@@ -102,6 +102,7 @@ service cloud.firestore {
     match /kur23_pulihprodi/{id}     { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
     match /kur23_pulihproddata/{id}  { allow read, write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun']); }
     match /kur_status/{id}      { allow read: if kPengelola() || kAny(['spm']); allow write: if kAdmin(); }
+    match /kur_laporan/{id}     { allow read: if kPengelola(); allow write: if kPengelola() || kAny(['spm', 'prodi', 'penyusun', 'akademik']); }
     // nilai per mahasiswa (NIM, nama, nilai): hanya dosen, prodi, penyusun, dan pengelola
     match /kur_nilai/{id}       { allow read, write: if kPengelola() || kAny(['prodi', 'penyusun', 'dosen']); }
     match /kur23_nilai/{id}     { allow read, write: if kPengelola() || kAny(['prodi', 'penyusun', 'dosen']); }

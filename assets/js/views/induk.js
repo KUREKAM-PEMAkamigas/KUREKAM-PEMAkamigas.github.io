@@ -594,8 +594,10 @@ export async function imporPenugasan(X, wb) {
   if (tambah.length) await saveMany('dosen', tambah, `Tambah ${tambah.length} dosen dari impor penugasan`);
   /* Ganti semua: penugasan lama pada prodi yang ada di berkas, tetapi tidak tercantum di Excel, ikut dihapus supaya hasilnya persis isi Excel. */
   const prodiBerkas = new Set(docs.map(q => q.prodi)), idBerkas = new Set(docs.map(q => q.id));
-  const sisa = S.tugas.filter(q => prodiBerkas.has(q.prodi) && !idBerkas.has(q.id)); let dihapus = 0;
-  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
+  const smtMk = (id) => +((S.mk.find(x => x.id === id) || {}).smt) || 0, parBerkas = new Set(docs.map(q => smtMk(q.mk) % 2));
+  /* Hanya penugasan semester sejenis (ganjil atau genap) dengan isi berkas yang boleh ikut dihapus; semester lain tidak disentuh. */
+  const sisa = S.tugas.filter(q => prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
+  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya semester sejenis dengan isi Excel). Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
     await titikOtomatis('Sebelum impor penugasan (ganti semua)');
     for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;
   }

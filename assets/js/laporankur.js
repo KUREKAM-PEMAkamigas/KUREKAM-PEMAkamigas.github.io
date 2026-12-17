@@ -292,8 +292,8 @@ function isiBab(S, d, L, kur, gbr) {
 function bagianDepan(S, d, kur, L, logo) {
   const { pr } = d, thn = new Date().getFullYear(), jenjang = pr.jenjang === 'D3' ? 'D3' : 'D4';
   const sampul = [];
-  if (logo) sampul.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="240"/><w:jc w:val="center"/></w:pPr>${gambarXml('rIdLogo', 1512000, Math.round(1512000 * 220 / 182), 90)}</w:p>`);
-  sampul.push(p('LAPORAN PENYUSUNAN KURIKULUM', { al: 'c', b: true, sz: 32, sb: 240, sa: 120 }), p(`PROGRAM STUDI ${pr.nama.toUpperCase()}`, { al: 'c', b: true, sz: 30, sa: 120 }), p(jenjangNama(jenjang).toUpperCase(), { al: 'c', b: true, sz: 26, sa: 120 }), p(kur, { al: 'c', sz: 24, sa: 1800 }));
+  sampul.push(p('LAPORAN PENYUSUNAN KURIKULUM', { al: 'c', b: true, sz: 32, sb: 240, sa: 120 }), p(`PROGRAM STUDI ${pr.nama.toUpperCase()}`, { al: 'c', b: true, sz: 30, sa: 120 }), p(jenjangNama(jenjang).toUpperCase(), { al: 'c', b: true, sz: 26, sa: 120 }), p(kur, { al: 'c', sz: 24, sa: 0 }));
+  if (logo) sampul.push(`<w:p><w:pPr><w:spacing w:before="1500" w:after="1500"/><w:jc w:val="center"/></w:pPr>${gambarXml('rIdLogo', 1512000, Math.round(1512000 * 220 / 182), 90)}</w:p>`);
   sampul.push(p('POLITEKNIK ENERGI DAN MINERAL AKAMIGAS', { al: 'c', b: true, sz: 28, sa: 40 }), p('BADAN PENGEMBANGAN SUMBER DAYA MANUSIA ENERGI DAN SUMBER DAYA MINERAL', { al: 'c', b: true, sz: 22, sa: 40 }), p('KEMENTERIAN ENERGI DAN SUMBER DAYA MINERAL', { al: 'c', b: true, sz: 22, sa: 40 }), p(`Cepu · ${thn}`, { al: 'c', sz: 24, sb: 120 }));
   const sect = (xml, fmtHal, footer, last) => `<w:p><w:pPr><w:sectPr>${footer ? '<w:footerReference w:type="default" r:id="rIdFoot"/>' : ''}<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1701" w:right="1701" w:bottom="1701" w:left="2268" w:header="709" w:footer="709" w:gutter="0"/>${fmtHal}</w:sectPr></w:pPr></w:p>`;
   const depan = [];

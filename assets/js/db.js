@@ -4,7 +4,7 @@
    Seluruh data dimuat ke memori saat mulai; setiap perubahan ditulis per dokumen. */
 import { FIREBASE_CONFIG } from './config.js';
 
-export const COLLECTIONS = ['prodi', 'dosen', 'pl', 'cpl', 'pi', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real', 'bok', 'bk', 'mk', 'cpmk', 'sub', 'rps', 'tugas', 'revisi', 'lama', 'ajar', 'jadwal', 'riset', 'pengguna', 'log', 'settings'];
+export const COLLECTIONS = ['prodi', 'dosen', 'pl', 'cpl', 'pi', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real', 'bok', 'bk', 'mk', 'cpmk', 'sub', 'rps', 'tugas', 'revisi', 'lama', 'ajar', 'jadwal', 'riset', 'minta', 'pengguna', 'log', 'settings'];
 const LS = 'kurekam_';
 const LS_KUR = 'kurekam_kurikulum';
 /* Kurikulum aktif: '2027' (utama) atau '2023' (data terpisah, awalan kur23_). Koleksi bersama dipakai kedua kurikulum. */

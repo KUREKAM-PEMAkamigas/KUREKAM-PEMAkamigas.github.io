@@ -29,6 +29,7 @@ import { ubahKodeProdi } from './migrasi.js';
 import nilaiView from './views/nilai.js';
 import evalSubView from './views/evalsub.js';
 import bebanProdiView from './views/bebanprodi.js';
+import sinkronView from './views/sinkron.js';
 import asistenView from './views/asisten.js';
 import imporView from './views/impor.js';
 import { kunciMenu, jagaSimpan, tandaiImpor, bersihkanGerbang, GerbangError, periksaTahap, tahapMerahPertama, gerbangAktif, TAHAP_MENU } from './gerbang.js';
@@ -49,7 +50,7 @@ import { pantauView, kinerjaView } from './views/pantau.js';
 import { mulaiJejak, jejakHalaman, catat, jejakKeluar } from './jejak.js';
 
 /* ---------------- state ---------------- */
-export const S = { prodi: [], dosen: [], pl: [], cpl: [], pi: [], capaian: [], tl: [], capstone: [], lulusan: [], ab: [], real: [], bok: [], bk: [], mk: [], cpmk: [], sub: [], rps: [], tugas: [], revisi: [], lama: [], ajar: [], jadwal: [], riset: [], pengguna: [], log: [], settings: {} };
+export const S = { prodi: [], dosen: [], pl: [], cpl: [], pi: [], capaian: [], tl: [], capstone: [], lulusan: [], ab: [], real: [], bok: [], bk: [], mk: [], cpmk: [], sub: [], rps: [], tugas: [], revisi: [], lama: [], ajar: [], jadwal: [], riset: [], minta: [], pengguna: [], log: [], settings: {} };
 const CTX_KEY = 'kurekam_ctx';
 export const ctx = (() => {
   const d = { role: 'wadir', prodi: 'TP', dosen: 'D-TP-01' };
@@ -301,6 +302,7 @@ export const ROUTES = [
   { id: 'rps', t: 'RPS & SAP', ic: 'audit', c: '#10b981', sec: 'Pembelajaran', prodi: true, v: rpsView },
   { id: 'riset', t: 'Penelitian & PKM Dosen', sub: 'Daftar untuk integrasi di RPS', ic: 'book', c: '#14b8a6', sec: 'Pembelajaran', v: risetView },
   { id: 'beban', t: 'Beban & Penugasan', ic: 'user', c: '#f5a524', sec: 'Beban Dosen & Prodi', v: bebanView },
+  { id: 'sinkron', t: 'Sinkronisasi Beban Dosen', sub: 'Beban lintas prodi dan permintaan dosen', ic: 'link', c: '#8b5cf6', sec: 'Beban Dosen & Prodi', v: sinkronView },
   { id: 'bebanprodi', t: 'Beban Prodi & Kapasitas JP', ic: 'pulse', c: '#0ea5e9', sec: 'Beban Dosen & Prodi', v: bebanProdiView },
   { id: 'usulan', t: 'Prodi Usulan', sub: 'Kemajuan kurikulum prodi baru', ic: 'flag', c: '#8b5cf6', sec: 'Ringkasan', v: usulanView },
   { id: 'kesesuaian', t: 'Kesesuaian Pedoman', sub: 'Pedoman vs desain dan target', ic: 'target', c: '#10b981', sec: 'Ringkasan', v: kesesuaianView },
@@ -338,7 +340,7 @@ const NAV = [
     { tabs: ['visi'], step: 1 }, { tabs: ['cpl'], step: 2 }, { tabs: ['advisory'], step: 3 }]],
   ['B · Rancangan kurikulum', [
     { tabs: ['bk'], step: 4 }, { tabs: ['mk'], step: 5 }, { tabs: ['cpmkprodi', 'cpmk'], step: 6, t: 'CPMK & Sub-CPMK', sub: 'CPMK prodi, lalu Sub-CPMK per mata kuliah', lbl: ['CPMK prodi', 'Sub-CPMK per mata kuliah'] }, { tabs: ['pi'], step: 7 },
-    { tabs: ['beban', 'bebanprodi'], step: 8, t: 'Beban & Penugasan', sub: 'Dosen pengampu, beban, kapasitas JP', lbl: ['Penugasan dan beban dosen', 'Beban prodi dan kapasitas JP'] }]],
+    { tabs: ['beban', 'sinkron', 'bebanprodi'], step: 8, t: 'Beban & Penugasan', sub: 'Dosen pengampu, beban, kapasitas JP', lbl: ['Penugasan dan beban dosen', 'Sinkronisasi beban dosen lintas prodi', 'Beban prodi dan kapasitas JP'] }]],
   ['C · Penyusunan pembelajaran', [
     { tabs: ['deskmk'], step: 9 }, { tabs: ['riset'], step: 10 }, { tabs: ['rps'], step: 11 }]],
   ['D · Pengendalian mutu', [

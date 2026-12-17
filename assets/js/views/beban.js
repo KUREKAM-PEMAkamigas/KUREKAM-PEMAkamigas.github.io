@@ -1,8 +1,9 @@
 /* KUREKAM · Penugasan dan beban dosen (JP total hasil konversi SKS ke jam pelajaran) */
-import { S, ctx, can, save, remove, rerender, esc, icon, uid, openDrawer, saveSettings, toast } from '../app.js';
+import { S, ctx, can, save, remove, rerender, esc, icon, uid, openDrawer, saveSettings, toast, addLog } from '../app.js';
 import { bangunTemplatePenugasan } from '../tugasexcel.js';
 import { imporPenugasan } from './induk.js';
 import { chart, AX } from '../charts.js';
+import { buatTitikProdi } from '../pulih.js';
 import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, sksOf, kelasOf, taAktif, durasi, byProdi, dosenUtamaMk } from '../rules.js';
 import { head, formDrawer, kpi, animateCounts, stTag, prodiTag, short, bar, unduh, loadXLSX } from './ui.js';
 
@@ -33,6 +34,9 @@ export default function bebanView(el) {
     <div class="seg"><button data-t="rekap" class="${tabB === 'rekap' ? 'on' : ''}">Rekap beban</button><button data-t="tugas" class="${tabB === 'tugas' ? 'on' : ''}">Penugasan per MK</button><button data-t="jalan" class="${tabB === 'jalan' ? 'on' : ''}">Beban kurikulum berjalan</button></div>
     ${ctx.role !== 'dosen' ? `<select class="inp" id="f-home"><option value="">Semua homebase</option>${homes.map(h => `<option ${h === fHome ? 'selected' : ''}>${h}</option>`).join('')}</select>` : ''}
     <button class="btn sm" id="csv">${icon('download')} Unduh CSV</button>
+    <button class="btn sm" id="bak-xl" title="Berkas Excel berisi seluruh penugasan (ganjil dan genap), format sama dengan templat impor">${icon('download')} Unduh cadangan penugasan (Excel)</button>
+    ${ctx.prodi && ctx.role !== 'dosen' ? `<button class="btn sm" id="bak-now">${icon('layers')} Cadangkan prodi sekarang</button>` : ''}
+    <span class="small" style="color:var(--mut)">Cadangan otomatis dibuat setiap penugasan berubah (menu Cadangan &amp; Keamanan).</span>
   </div>
   ${tabB === 'rekap' ? `
   <div class="grid g-21">
@@ -51,6 +55,15 @@ export default function bebanView(el) {
   el.querySelectorAll('[data-p]').forEach(b => b.onclick = async () => { S.settings.paritas = b.dataset.p; await saveSettings(); rerender(); });
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tabB = b.dataset.t; rerender(); });
   const fh = el.querySelector('#f-home'); if (fh) fh.onchange = e => { fHome = e.target.value; rerender(); };
+  el.querySelector('#bak-xl').onclick = async () => {
+    try {
+      const X = await loadXLSX(), mk = S.mk.filter(m => !ctx.prodi || ctx.role === 'dosen' || m.prodi === ctx.prodi).slice().sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt || String(a.kode).localeCompare(String(b.kode)));
+      const tgl = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
+      unduh(new Blob([X.write(bangunTemplatePenugasan(X, S, mk, kelasOf, 'cadangan penugasan'), { bookType: 'xlsx', type: 'array' })]), `Cadangan_Penugasan${ctx.prodi ? '_' + ctx.prodi : ''}_${tgl}.xlsx`);
+      addLog(`Unduh cadangan penugasan (Excel) ${ctx.prodi || 'semua prodi'}: ${(S.tugas || []).filter(t => !ctx.prodi || (S.mk.find(m => m.id === t.mk) || {}).prodi === ctx.prodi).length} penugasan`);
+    } catch (e) { toast('Gagal membuat berkas: ' + e.message); }
+  };
+  const bn = el.querySelector('#bak-now'); if (bn) bn.onclick = async () => { const ok = await buatTitikProdi(ctx.prodi, 'Manual dari menu Beban & Penugasan', 'manual'); toast(ok ? 'Cadangan prodi ' + ctx.prodi + ' dibuat.' : 'Cadangan gagal dibuat.'); };
   el.querySelector('#csv').onclick = () => {
     const lines = [['Dosen', 'Homebase', 'SKS kurikulum', 'JP teori', 'JP praktik', 'JP total per minggu', 'Status'].join(';')].concat(rows.map(r => [r.d.nama, r.d.homebase, r.nominal.toFixed(2), r.riilT.toFixed(2), r.riilP.toFixed(2), r.riil.toFixed(2), r.items.length ? KL[r.k] : 'Belum ditugaskan'].join(';')));
     unduh(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }), `beban-dosen-${par}.csv`);

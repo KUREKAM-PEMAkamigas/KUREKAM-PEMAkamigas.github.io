@@ -208,14 +208,18 @@ export async function saveMany(col, docs, aksi) {
   try { jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(gagal); }
   if (!gagal && KOL_BOBOT.includes(col)) await selarasBobotMk(docs.map(d => col === 'mk' ? d.id : d.mk));
 }
+const KOL_PEKA = { tugas: 'penugasan', rps: 'RPS', dosen: 'dosen', mk: 'mata kuliah', cpmk: 'CPMK', sub: 'Sub-CPMK', cpl: 'CPL', capaian: 'capaian', prodi: 'prodi' };
+function labelDok(col, x) { if (!x) return ''; if (col === 'tugas') { const m = (S.mk || []).find(k => k.id === x.mk), d = (S.dosen || []).find(k => k.id === x.dosen); return (m ? m.nama : x.mk) + (d ? ' / ' + d.nama : ''); } if (col === 'rps') { const m = (S.mk || []).find(k => k.id === x.mk || k.id === x.id); return m ? m.nama : (x.id || ''); } return x.nama || x.kode || x.id || ''; }
+function catatHapus(col, docs, hasil) { if (!KOL_PEKA[col] || !docs.length) return; addLog(`${hasil}: hapus ${KOL_PEKA[col]} (${docs.length}) ${docs.slice(0, 3).map(x => labelDok(col, x)).join('; ')}${docs.length > 3 ? '; dan lainnya' : ''}`, 'hapus'); }
 export async function remove(col, id, aksi) {
-  if (!(await lolosKontrol(col, (S[col] || []).filter(x => x.id === id)))) return;
-  titikPra(col, (S[col] || []).filter(x => x.id === id), aksi || 'hapus');
+  const sasaran = (S[col] || []).filter(x => x.id === id);
+  if (!(await lolosKontrol(col, sasaran))) { catatHapus(col, sasaran, 'DITOLAK'); return; }
+  titikPra(col, sasaran, aksi || 'hapus');
   bersihkanGerbang();
   S[col] = S[col].filter(x => x.id !== id);
   kerjaMulai('hapus'); let gagal = false;
   try { await DB.del(col, id, S[col]); } catch (e) { gagal = true; toast('Gagal menghapus: ' + e.message); }
-  try { jadwalkanUmpan(); if (aksi) addLog(aksi, 'hapus'); } finally { kerjaSelesai(gagal); }
+  try { jadwalkanUmpan(); if (aksi) addLog(aksi, 'hapus'); else catatHapus(col, sasaran, gagal ? 'GAGAL' : 'Dihapus'); } finally { kerjaSelesai(gagal); }
 }
 export async function saveSettings() { setKodeBaku(param(S).kodeBaku); const doc = Object.assign({ id: 'app' }, S.settings); kerjaMulai('simpan'); let gagal = false; try { await DB.put('settings', doc, [doc]); } catch (e) { gagal = true; toast('Gagal menyimpan pengaturan: ' + e.message); } kerjaSelesai(gagal); }
 export async function addLog(aksi, jenis = 'simpan') {
@@ -230,6 +234,8 @@ export async function resetData() { const d = buildSeed(); for (const c of Objec
 export async function replaceData(d, opsi = {}) {
   const BERSAMA = ['prodi', 'dosen', 'riset', 'pengguna'];
   bersihkanGerbang();
+  const ringkasGanti = Object.keys(d).filter(c => KOL_PEKA[c] && Array.isArray(d[c]) && Array.isArray(S[c]) && !(opsi.tanpaBersama && BERSAMA.includes(c))).map(c => `${KOL_PEKA[c]} ${S[c].length} menjadi ${d[c].length}`);
+  if (ringkasGanti.length) addLog('Ganti data massal: ' + ringkasGanti.join(', ') + (d.tugas && S.tugas && d.tugas.length < S.tugas.length ? ' (JUMLAH PENUGASAN BERKURANG)' : ''), 'hapus');
   /* d boleh berisi sebagian koleksi saja: koleksi yang tidak disebut dipertahankan apa adanya (di basis data dan di memori). */
   const penuh = {}; Object.keys(S).forEach(k => { penuh[k] = k === 'settings' ? [S.settings] : S[k]; }); Object.assign(penuh, d);
   for (const c of Object.keys(d)) { if (opsi.tanpaBersama && BERSAMA.includes(c)) continue; if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(penuh); }

@@ -225,8 +225,11 @@ export async function addLog(aksi, jenis = 'simpan') {
   try { await DB.put('log', doc, S.log); } catch (e) { /* abaikan */ }
 }
 export async function resetData() { const d = buildSeed(); for (const c of Object.keys(d)) await DB.replaceAll(c, d[c]); load(d); }
-export async function replaceData(d) {
-  bersihkanGerbang(); for (const c of Object.keys(d)) { if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(d); }
+/** opsi.tanpaBersama: jangan menulis ulang koleksi yang dipakai bersama (dosen, prodi, riset, pengguna) dari salinan memori peramban,
+    supaya impor satu prodi tidak menimpa data dosen atau prodi lain bila salinan memori itu usang atau tidak lengkap. */
+export async function replaceData(d, opsi = {}) {
+  const BERSAMA = ['prodi', 'dosen', 'riset', 'pengguna'];
+  bersihkanGerbang(); for (const c of Object.keys(d)) { if (opsi.tanpaBersama && BERSAMA.includes(c)) continue; if (S[c] !== undefined || c === 'settings') await DB.replaceAll(c, d[c]); } load(d); }
 function load(d) {
   Object.keys(S).forEach(k => { if (k === 'pengguna' && !d[k]) return; if (k !== 'settings') S[k] = d[k] || []; });
   S.settings = (d.settings && d.settings[0]) || { id: 'app', paritas: 'ganjil', param: {} };

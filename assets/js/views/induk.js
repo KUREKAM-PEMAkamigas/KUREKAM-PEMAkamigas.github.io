@@ -421,7 +421,7 @@ async function imporMatriks(X, wb) {
     const d = {}; Object.keys(S).forEach(k => { d[k] = k === 'settings' ? [{ ...S.settings, demo: S.settings.demo }] : S[k]; });
     d.mk = keep(S.mk).concat(mkBaru); d.cpmk = keep(S.cpmk); d.sub = keep(S.sub); d.rps = keep(S.rps); d.tugas = keep(S.tugas);
     await titikOtomatis('Sebelum impor Excel MK');
-    await replaceData(d);
+    await replaceData(d, { tanpaBersama: true });
   }
   await addLog(`Impor matriks kurikulum: ${ganti.join(', ') || 'tanpa MK'}${cplBaru ? `, ${cplBaru} CPL` : ''}`);
   return `<b>Impor matriks selesai.</b>${cplBaru ? ` ${cplBaru} rumusan CPL diperbarui.` : ''}<br>` + out.map(esc).join('<br>') + '<br>Lanjutkan dengan menu Pemeriksa Kurikulum untuk melihat kesesuaian kerangka.';
@@ -440,7 +440,7 @@ export async function imporObeUI(X, wb) {
   const ps = longgar ? pertahankanIsianDosen(d, { mk: milik(S.mk), cpmk: milik(S.cpmk), sub: milik(S.sub), rps: milik(S.rps), tugas: milik(S.tugas) }, pid) : null;
   if (!(S.bok || []).some(b => b.prodi === pid)) d.bok = (S.bok || []).concat(bokStandarProdi(pid));
   await titikOtomatis('Sebelum impor Excel OBE ' + pid);
-  await replaceData(d);
+  await replaceData(d, { tanpaBersama: true });
   await addLog(`Impor Tabel OBE prodi ${pid}: ${r.cpl} CPL, ${r.mk} MK, ${r.cpmk} CPMK`);
   return `<b>Impor Tabel OBE ${esc(pid)} selesai.</b> ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, ${r.rps} kerangka RPS.<br>${h.laporan.length ? `<b>${h.laporan.length} catatan pada berkas:</b><br>` + h.laporan.slice(0, 15).map(esc).join('<br>') + (h.laporan.length > 15 ? `<br>… dan ${h.laporan.length - 15} lainnya` : '') + '<br>' : ''}${ps ? `<b>Isian dosen dipertahankan:</b> ${ps.rps} RPS, ${ps.tugas} penugasan, ${ps.subCocok} Sub-CPMK dosen cocok dengan Sub-CPMK prodi${ps.subUsulan ? `, ${ps.subUsulan} tetap menjadi usulan untuk ditinjau di menu CPMK` : ''}${ps.usulanMk ? `, ${ps.usulanMk} MK usulan dosen tetap ada` : ''}.${ps.perluCek.length ? ` RPS yang perlu dicek ulang dosen (Asisten RPS): ${ps.perluCek.slice(0, 8).map(esc).join(', ')}${ps.perluCek.length > 8 ? ', …' : ''}.` : ''}<br>` : ''}Lanjutkan di menu <b>Tabel OBE</b> dan <b>Pemeriksa Kurikulum</b> untuk melihat bagian yang masih perlu dilengkapi.`;
 }

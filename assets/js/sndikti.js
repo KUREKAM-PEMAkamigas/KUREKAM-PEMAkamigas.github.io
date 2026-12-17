@@ -107,13 +107,13 @@ export const ranahPkDari = (v) => {
     Hasil { ok:[{no,ranah,kode,teks,baru}], galat:[{no,pesan}], peringatan:[{no,pesan}], catatan:[...] }.
     Galat menahan penyimpanan; peringatan hanya diberitahukan. */
 export function periksaUnsurBaris(baris, jj, ada = {}) {
-  const ok = [], galat = [], peringatan = [], catatan = [], lihat = new Set(), maks = { P: 0, KK: 0 };
+  const ok = [], galat = [], peringatan = [], catatan = [], lihat = new Set(), maks = { P: 0, KK: 0 }; let lewatNas = 0;
   ['P', 'KK'].forEach(r => (ada[r] || []).forEach(k => { maks[r] = Math.max(maks[r], noSnd(k)); }));
   baris.forEach(b => { const r = ranahPkDari(b.ranah); if (r && b.kode) { const k = String(b.kode).trim().toUpperCase(); if (ranahSnd(k) === r) maks[r] = Math.max(maks[r], noSnd(k)); } });
   baris.forEach(b => {
     const r = ranahPkDari(b.ranah), teks = String(b.teks || '').replace(/\s+/g, ' ').trim(), no = b.no;
     if (!r) { galat.push({ no, pesan: `ranah "${b.ranah || ''}" tidak dikenal. Isi P atau KK.` }); return; }
-    if (r === 'S' || r === 'KU') { catatan.push(`baris ${no}: unsur ${r} ditetapkan nasional dan hanya diubah admin, baris ini dilewati.`); return; }
+    if (r === 'S' || r === 'KU') { lewatNas++; return; }
     let kode = String(b.kode || '').trim().toUpperCase(), baru = false;
     if (kode && ranahSnd(kode) !== r) { galat.push({ no, pesan: `kode ${kode} tidak sesuai ranah ${r}. Kode ${r} diawali ${r} disusul nomor, misalnya ${kodeSnd(r, 1)}.` }); return; }
     if (!kode) { maks[r] += 1; kode = kodeSnd(r, maks[r]); baru = true; catatan.push(`baris ${no}: kode kosong, diberi ${kode}.`); }
@@ -129,5 +129,6 @@ export function periksaUnsurBaris(baris, jj, ada = {}) {
     ok.push({ no, ranah: r, kode, teks, baru: !(ada[r] || []).includes(kode) });
   });
   ['P', 'KK'].forEach(r => { const n = new Set([...(ada[r] || []), ...ok.filter(x => x.ranah === r).map(x => x.kode)]).size; if (ok.some(x => x.ranah === r) && (n < SND_MIN_PK || n > SND_MAKS_PK)) peringatan.push({ no: 0, pesan: `jumlah unsur ${SND_NAMA[r]} menjadi ${n}. Lazimnya ${SND_MIN_PK} sampai ${SND_MAKS_PK} butir per prodi.` }); });
+  if (lewatNas) catatan.push(`${lewatNas} baris Sikap dan Keterampilan Umum dilewati karena ditetapkan nasional dan hanya diubah admin.`);
   return { ok, galat, peringatan, catatan };
 }

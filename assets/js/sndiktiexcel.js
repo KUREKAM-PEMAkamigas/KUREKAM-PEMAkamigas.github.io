@@ -12,8 +12,8 @@ const norm = (v) => nz(v).toLowerCase().replace(/[^a-z0-9]/g, '');
 export async function templatUnsur(pid) {
   const X = await loadXLSX(), wb = X.utils.book_new(), m = masterSnd(S, pid), jj = m.jenjang;
   const pr = S.prodi.find(x => x.id === pid) || {}, nama = pr.nama || pid;
-  const baris = []; ['P', 'KK'].forEach(r => { if (m[r].length) m[r].forEach(x => baris.push([r, x.kode, x.teks])); else for (let i = 1; i <= 5; i++) baris.push([r, `${r}0${i}`, '']); });
-  const ws = X.utils.aoa_to_sheet([['Ranah (P atau KK)', 'Kode (kosongkan untuk unsur baru)', 'Bunyi unsur'], ...baris]); ws['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 130 }]; ws['!freeze'] = { xSplit: 0, ySplit: 1 };
+  const baris = []; ['S', 'KU'].forEach(r => m[r].forEach(x => baris.push([r, x.kode, x.teks]))); ['P', 'KK'].forEach(r => { if (m[r].length) m[r].forEach(x => baris.push([r, x.kode, x.teks])); else for (let i = 1; i <= 5; i++) baris.push([r, `${r}0${i}`, '']); });
+  const ws = X.utils.aoa_to_sheet([['Ranah (S, KU, P, atau KK)', 'Kode (kosongkan untuk unsur baru)', 'Bunyi unsur'], ...baris]); ws['!cols'] = [{ wch: 18 }, { wch: 30 }, { wch: 130 }]; ws['!freeze'] = { xSplit: 0, ySplit: 1 };
   X.utils.book_append_sheet(wb, ws, 'UNSUR');
   const awalP = jj === 'D3' ? 'Menguasai konsep teoretis … secara umum …' : 'Menguasai konsep teoretis … secara umum dan … secara mendalam …';
   const awalK = jj === 'D3' ? 'Mampu menyelesaikan pekerjaan berlingkup luas, mengoperasikan, menguji, atau memelihara … sesuai SOP' : 'Mampu menganalisis masalah rekayasa terdefinisi luas / melaksanakan / merancang / mengoptimasi …';
@@ -23,7 +23,7 @@ export async function templatUnsur(pid) {
     [`3. Bunyi Keterampilan Khusus WAJIB diawali "Mampu" disusul kata kerja kerja. Contoh awalan ${jj}: ${awalK}`],
     [`4. Tuliskan rumusan lengkap, paling sedikit ${SND_PANJANG_MIN} huruf. Jumlah lazim ${SND_MIN_PK} sampai ${SND_MAKS_PK} butir per ranah per prodi (dokumen Bapak memakai 5).`],
     ['5. Rujukan isi: bidang ilmu inti prodi, Body of Knowledge, SKKNI atau regulasi sektor, dan kriteria LAM Teknik atau IABEE. Batas kedalaman mengikuti Pasal 9 ayat 2 Permendikbud 3/2020: D3 konsep teoretis secara umum; D4 ditambah bagian khusus secara mendalam.'],
-    ['6. Sikap (S) dan Keterampilan Umum (KU) ditetapkan nasional (Lampiran Permendikbud 3/2020) dan tidak diisi di sini. Barisnya dilewati bila ada; hanya admin yang dapat menambah atau mengubahnya.'],
+    ['6. Baris Sikap (S) dan Keterampilan Umum (KU) di bagian atas lembar UNSUR sudah terisi dan hanya sebagai rujukan, karena ditetapkan nasional (Lampiran Permendikbud 3/2020) dan diisi oleh SPM atau admin. Jangan diubah: saat diunggah, baris S dan KU dilewati. Isi dan ubah hanya baris P dan KK.'],
     ['7. Setelah diisi, unggah lewat tombol Unggah unsur pada kartu Master unsur SN Dikti di menu CPL. Aplikasi memeriksa aturan, menampilkan ringkasan, dan meminta konfirmasi sebelum menyimpan. Baris yang melanggar aturan wajib menahan penyimpanan dan ditunjukkan nomor barisnya.'],
     ['8. Unsur yang tidak ada di Excel dibiarkan di aplikasi (tidak terhapus). Penghapusan dilakukan di kartu Master.'],
     ['9. Setelah unsur tersimpan, kaitkan tiap CPL dengan 1 sampai 2 unsur yang paling relevan di menu CPL, dan pastikan semua unsur terwakili oleh minimal satu CPL (peringatan WARN-SND-01).']];

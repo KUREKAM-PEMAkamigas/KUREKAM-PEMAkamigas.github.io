@@ -1,7 +1,7 @@
 /* KUREKAM · Data induk dan pengaturan: prodi dan kelas, dosen, parameter, impor/ekspor, basis data, log */
 import { muatUlangAkun, S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, uid, saveSettings, addLog, userName, resetData, replaceData } from '../app.js';
 import { labelKel, labelGrup } from '../kode.js';
-import { titikOtomatis } from '../pulih.js';
+import { titikOtomatis, buatTitikProdi } from '../pulih.js';
 import { DB, getFirebaseConfig, saveFirebaseConfig, buatTautanFirebase } from '../db.js';
 import { PARAM_DEFAULT, KELOMPOK, KAT_IABEE, GRUP, APP, PERAN, MENU_PERAN } from '../config.js';
 import { param, fmt, KMAP, kelasOf, taAktif, daftarTa, kelasTa, RANAH_CPL, HURUF_IABEE, JABATAN_PRODI } from '../rules.js';
@@ -421,6 +421,7 @@ async function imporMatriks(X, wb) {
     const d = {}; Object.keys(S).forEach(k => { d[k] = k === 'settings' ? [{ ...S.settings, demo: S.settings.demo }] : S[k]; });
     d.mk = keep(S.mk).concat(mkBaru); d.cpmk = keep(S.cpmk); d.sub = keep(S.sub); d.rps = keep(S.rps); d.tugas = keep(S.tugas);
     await titikOtomatis('Sebelum impor Excel MK');
+    for (const q of ganti) await buatTitikProdi(q, 'Sebelum impor Excel MK ' + q, 'sebelum');
     await replaceData(d, { tanpaBersama: true });
   }
   await addLog(`Impor matriks kurikulum: ${ganti.join(', ') || 'tanpa MK'}${cplBaru ? `, ${cplBaru} CPL` : ''}`);
@@ -440,6 +441,7 @@ export async function imporObeUI(X, wb) {
   const ps = longgar ? pertahankanIsianDosen(d, { mk: milik(S.mk), cpmk: milik(S.cpmk), sub: milik(S.sub), rps: milik(S.rps), tugas: milik(S.tugas) }, pid) : null;
   if (!(S.bok || []).some(b => b.prodi === pid)) d.bok = (S.bok || []).concat(bokStandarProdi(pid));
   await titikOtomatis('Sebelum impor Excel OBE ' + pid);
+  await buatTitikProdi(pid, 'Sebelum impor Excel OBE ' + pid, 'sebelum');
   await replaceData(d, { tanpaBersama: true });
   await addLog(`Impor Tabel OBE prodi ${pid}: ${r.cpl} CPL, ${r.mk} MK, ${r.cpmk} CPMK`);
   return `<b>Impor Tabel OBE ${esc(pid)} selesai.</b> ${r.cpl} CPL, ${r.bk} BK, ${r.mk} MK (${r.sks} SKS), ${r.cpmk} CPMK, ${r.sub} Sub-CPMK, ${r.rps} kerangka RPS.<br>${h.laporan.length ? `<b>${h.laporan.length} catatan pada berkas:</b><br>` + h.laporan.slice(0, 15).map(esc).join('<br>') + (h.laporan.length > 15 ? `<br>… dan ${h.laporan.length - 15} lainnya` : '') + '<br>' : ''}${ps ? `<b>Isian dosen dipertahankan:</b> ${ps.rps} RPS, ${ps.tugas} penugasan, ${ps.subCocok} Sub-CPMK dosen cocok dengan Sub-CPMK prodi${ps.subUsulan ? `, ${ps.subUsulan} tetap menjadi usulan untuk ditinjau di menu CPMK` : ''}${ps.usulanMk ? `, ${ps.usulanMk} MK usulan dosen tetap ada` : ''}.${ps.perluCek.length ? ` RPS yang perlu dicek ulang dosen (Asisten RPS): ${ps.perluCek.slice(0, 8).map(esc).join(', ')}${ps.perluCek.length > 8 ? ', …' : ''}.` : ''}<br>` : ''}Lanjutkan di menu <b>Tabel OBE</b> dan <b>Pemeriksa Kurikulum</b> untuk melihat bagian yang masih perlu dilengkapi.`;
@@ -599,6 +601,7 @@ export async function imporPenugasan(X, wb) {
   const sisa = S.tugas.filter(q => (q.ta || TA) === TA && prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
   if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Contoh yang akan dihapus: ${[...new Set(sisa.map(q => (S.mk.find(x => x.id === q.mk) || {}).nama || q.mk))].slice(0, 6).join('; ')}. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
     await titikOtomatis('Sebelum impor penugasan (ganti semua)');
+    for (const q of prodiBerkas) await buatTitikProdi(q, 'Sebelum impor penugasan (ganti semua) ' + q, 'sebelum');
     for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;
   }
   await saveMany('tugas', docs, `Impor penugasan: ${docs.length} baris`);

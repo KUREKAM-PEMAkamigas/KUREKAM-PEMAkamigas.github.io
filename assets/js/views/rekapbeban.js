@@ -56,7 +56,8 @@ export function rekapHtml(par) {
     <select class="inp" id="rb-kel"><option value="">Semua kelompok</option>${Object.keys(KEL).map(k => `<option value="${k}" ${k === fKel ? 'selected' : ''}>${KEL[k]}</option>`).join('')}</select>
     <select class="inp" id="rb-urut"><option value="tinggi" ${urut === 'tinggi' ? 'selected' : ''}>Beban tertinggi dulu</option><option value="rendah" ${urut === 'rendah' ? 'selected' : ''}>Beban terendah dulu</option><option value="nama" ${urut === 'nama' ? 'selected' : ''}>Nama A sampai Z</option></select>
     <input class="inp" id="rb-cari" placeholder="Cari nama dosen" value="${esc(cari)}">
-    <button class="btn sm" id="rb-xl">${icon('download')} Unduh Excel rekap</button>
+    <button class="btn sm" id="rb-xl">${icon('download')} Excel beban lengkap</button>
+    <button class="btn sm pri" id="rb-wd">${icon('download')} Laporan Word (dasar SK)</button>
   </div>
   <div class="tbl-wrap" style="max-height:620px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th>Kelompok</th><th class="num">MK</th><th class="num">SKS teori</th><th class="num">SKS praktik</th><th class="num">JP teori</th><th class="num">JP praktik</th><th class="num">JP total</th>${fProdi ? `<th class="num">JP di ${esc(fProdi)}</th>` : ''}<th>Penanda SKS dan JP</th></tr></thead><tbody>
   ${daftar.map(({ r, kel, here }) => `<tr class="click" data-rb="${esc(r.d.id)}"><td><b>${esc(r.d.nama)}</b></td><td>${r.d.homebase === 'Bersama' ? '<span class="tag">Bersama</span>' : prodiTag(r.d.homebase)}</td><td class="small">${KEL[kel]}</td><td class="num">${new Set(r.items.map(i => i.m.id)).size}</td><td class="num">${fmt(jumlah(r.items).sT, 1)}</td><td class="num">${fmt(jumlah(r.items).sP, 1)}</td><td class="num">${fmt(r.riilT, 1)}</td><td class="num">${fmt(r.riilP, 1)}</td><td class="num"><b>${fmt(r.riil, 1)}</b></td>${fProdi ? `<td class="num">${fmt(here.jt, 1)}</td>` : ''}<td>${kel === 'luar' ? tag('Tidak dinilai', '#94a3b8') : penanda(r)}</td></tr>`).join('') || `<tr><td colspan="${fProdi ? 11 : 10}" class="muted">Tidak ada dosen yang sesuai.</td></tr>`}
@@ -82,17 +83,15 @@ export function rekapBind(el, par) {
   el.querySelectorAll('[data-rb]').forEach(tr => tr.onclick = () => kartu(tr.dataset.rb, par));
   const xl = el.querySelector('#rb-xl'); if (xl) xl.onclick = async () => {
     try {
-      const X = await loadXLSX(), { rows, ringkas } = olah(par), wb = X.utils.book_new();
-      const a1 = [['Prodi', 'Dosen homebase prodi ini', 'SKS', 'JP', 'Dosen homebase prodi lain', 'SKS', 'JP', 'Praktisi atau luar', 'SKS', 'JP', 'Total dosen', 'Total SKS', 'Total JP', 'MK belum berpengampu']]
-        .concat(ringkas.map(x => [x.pid, x.g.internal.size, +(x.a.internal.sT + x.a.internal.sP).toFixed(2), +x.a.internal.jt.toFixed(2), x.g.lintas.size, +(x.a.lintas.sT + x.a.lintas.sP).toFixed(2), +x.a.lintas.jt.toFixed(2), x.g.luar.size, +(x.a.luar.sT + x.a.luar.sP).toFixed(2), +x.a.luar.jt.toFixed(2), x.g.internal.size + x.g.lintas.size + x.g.luar.size, +(x.tot.sT + x.tot.sP).toFixed(2), +x.tot.jt.toFixed(2), x.tanpa]));
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a1), 'Ringkasan prodi');
-      const a2 = [['Dosen', 'Homebase', 'Kelompok', 'MK', 'SKS teori', 'SKS praktik', 'JP teori', 'JP praktik', 'JP total', 'Status']]
-        .concat(rows.filter(r => r.items.length).sort((a, b) => b.riil - a.riil).map(r => { const t = jumlah(r.items); return [r.d.nama, r.d.homebase, KEL[kelompok(r, '')], new Set(r.items.map(i => i.m.id)).size, +t.sT.toFixed(2), +t.sP.toFixed(2), +t.jT.toFixed(2), +t.jP.toFixed(2), +t.jt.toFixed(2), luar(r.d) ? 'Tidak dinilai' : KL[r.k]]; }));
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a2), 'Daftar dosen');
-      const a3 = [['Dosen', 'Homebase', 'Prodi MK', 'Semester', 'Mata kuliah', 'Kelas', 'SKS teori', 'SKS praktik', 'JP teori', 'JP praktik', 'JP total']];
-      rows.forEach(r => r.items.forEach(i => a3.push([r.d.nama, r.d.homebase, i.m.prodi, i.m.smt, i.m.nama, i.kls, +((+i.m.T || 0) * i.pT * i.kls).toFixed(2), +((+i.m.P || 0) * i.pP * i.kls).toFixed(2), +i.riilT.toFixed(2), +i.riilP.toFixed(2), +i.riil.toFixed(2)])));
-      X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(a3), 'Rincian MK');
-      unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })]), `Rekap_Beban_Dosen_${par}.xlsx`);
+      const { laporanBebanXlsx } = await import('../laporanbeban.js'), X = await loadXLSX();
+      unduh(new Blob([X.write(laporanBebanXlsx(X, S, par, fProdi), { bookType: 'xlsx', type: 'array' })]), `Beban_Dosen_${fProdi || 'Semua_Prodi'}_${par}.xlsx`);
     } catch (e) { toast('Gagal membuat berkas: ' + e.message); }
+  };
+  const wd = el.querySelector('#rb-wd'); if (wd) wd.onclick = async () => {
+    try {
+      toast('Menyusun laporan Word...');
+      const { laporanBebanDocx } = await import('../laporanbeban.js');
+      unduh(await laporanBebanDocx(S, par, fProdi), `Laporan_Beban_Dosen_${fProdi || 'Semua_Prodi'}_${par}.docx`);
+    } catch (e) { console.error(e); toast('Gagal membuat laporan: ' + e.message); }
   };
 }

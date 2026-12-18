@@ -199,6 +199,7 @@ export async function save(col, doc, aksi) {
   try { await DB.put(col, doc, arr); } catch (e) { toast('Gagal menyimpan: ' + e.message); if (lama) arr[i] = lama; else { const j = arr.indexOf(doc); if (j >= 0) arr.splice(j, 1); } kerjaSelesai(true); return; }
   try { if (col !== 'log') jadwalkanUmpan(); if (aksi) addLog(aksi); } finally { kerjaSelesai(false); }
   if (KOL_BOBOT.includes(col)) await selarasBobotMk([col === 'mk' ? doc.id : doc.mk]);
+  if (col === 'rps') import('./kirimemail.js').then(m => m.jadwalkanKirimRps(doc)).catch(() => {});
 }
 export async function saveMany(col, docs, aksi) {
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);

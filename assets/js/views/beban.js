@@ -1,5 +1,5 @@
 /* KUREKAM · Penugasan dan beban dosen (JP total hasil konversi SKS ke jam pelajaran) */
-import { S, ctx, can, save, remove, rerender, esc, icon, uid, openDrawer, saveSettings, toast, addLog } from '../app.js';
+import { S, ctx, can, save, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, saveSettings, toast, addLog } from '../app.js';
 import { bangunTemplatePenugasan } from '../tugasexcel.js';
 import { imporPenugasan } from './induk.js';
 import { chart, AX } from '../charts.js';
@@ -146,6 +146,23 @@ function tugasTab(par, P) {
     return `<tr><td>${prodiTag(m.prodi)}</td><td class="num">${m.smt}</td><td><b>${esc(short(m.nama, 46))}</b></td><td class="num">${m.T}+${m.P}</td><td class="num">${kls}</td><td>${ts.map(t => `<span class="tag pick ${can('susun', m) ? 'click' : ''}" data-tg="${t.id}" style="--c:${t.koordinator ? '#f59e0b' : '#0ea5e9'}">${t.koordinator ? '★ Koord. ' : ''}${esc((S.dosen.find(d => d.id === t.dosen) || {}).nama || '?')} · ${t.kelas} kls · T ${fmt((t.porsiT == null ? 1 : t.porsiT) * m.T, 1)} / P ${fmt((t.porsiP == null ? 1 : t.porsiP) * m.P, 1)} SKS</span>`).join(' ') || '<span class="st bad">Belum ada pengampu</span>'}${ts.length && !ts.some(t => t.koordinator) ? `<div class="small muted" style="margin-top:4px">Belum ada dosen koordinator tetap. Otomatis menurut klaim SKS dan unggah RPS: ${esc((S.dosen.find(d => d.id === dosenUtamaMk(S, m.id)) || {}).nama || '?')}. Prodi dapat menetapkan koordinator tetap lewat klik penugasan.</div>` : ''}</td><td class="num"><span class="st ${cov >= 99.5 && cov <= 100.5 ? 'ok' : cov > 100.5 ? 'near' : 'bad'}">${fmt(cov)}%</span></td><td>${can('susun', m) ? `<button class="btn sm" data-add="${m.id}">${icon('plus')}</button>` : ''}</td></tr>`; }).join('')}
   </tbody></table></div><p class="note">Kolom "Tertutup" menunjukkan apakah seluruh kelas dan seluruh porsi teori serta praktik sudah punya pengampu (target 100%).</p></div>`;
 }
+/** Usulan dosen tambahan oleh prodi: tercatat berstatus "Usulan prodi" dan dipantau Akademik. */
+function usulDosen(m, lanjut) {
+  formDrawer({ title: 'Usulkan dosen tambahan', sub: `Untuk MK ${m.nama} (${m.prodi}). Akademik akan memantau dan mengonfirmasi usulan ini.`, obj: { status: 'Dosen tidak tetap' },
+    fields: [{ k: 'nama', label: 'Nama lengkap dan gelar', full: true }, { k: 'nip', label: 'NIP (bila ada)' }, { k: 'nidn', label: 'NIDN/NIDK/NUPTK (bila ada)' },
+      { k: 'status', label: 'Status', type: 'select', opts: ['Dosen tidak tetap', 'Dosen tamu atau praktisi industri', 'Dosen dari instansi lain', 'Lainnya'].map(v => ({ v, t: v })) },
+      { k: 'asal', label: 'Instansi asal', full: true }, { k: 'pendidikan', label: 'Pendidikan terakhir' }, { k: 'bidang', label: 'Bidang keahlian' },
+      { k: 'alasan', label: 'Alasan usulan', type: 'textarea', rows: 3, full: true, help: 'Mis. tidak ada dosen tetap yang menguasai materi ini.' }],
+    onSave: async (o) => {
+      if (!String(o.nama || '').trim()) return 'Nama wajib diisi.'; if (String(o.alasan || '').trim().length < 10) return 'Alasan usulan wajib diisi singkat.';
+      const mirip = S.dosen.find(d => String(d.nama).toLowerCase().replace(/[^a-z]/g, '') === String(o.nama).toLowerCase().replace(/[^a-z]/g, ''));
+      if (mirip) return `Nama ini sudah ada di daftar dosen (${mirip.nama}). Pilih dari daftar, tidak perlu mengusulkan.`;
+      const d = { id: uid('D'), nama: o.nama.trim(), nip: o.nip || '', nidn: o.nidn || '', homebase: m.prodi, jabatan: '', pendidikan: o.pendidikan || '', bidang: o.bidang || '', status: `Usulan prodi ${m.prodi}: ${o.status}${o.asal ? ', ' + o.asal : ''}`, prodiAjar: [m.prodi], usulan: { prodi: m.prodi, oleh: (ctx.akun && ctx.akun.email) || ctx.role, tgl: new Date().toISOString().slice(0, 10), alasan: o.alasan.trim(), mk: m.id } };
+      await save('dosen', d, `Usulan dosen tambahan ${d.nama} (${m.prodi}) untuk ${m.nama}`);
+      toast('Usulan dosen tersimpan. Dosen sudah bisa dipilih pada penugasan; Akademik akan mengonfirmasi.');
+      setTimeout(() => lanjut(d.id), 50);
+    } });
+}
 function bindTugas(el, par) {
   const tpl = el.querySelector('#tg-tpl'), imp = el.querySelector('#tg-imp');
   if (tpl) tpl.onclick = async () => { const X = await loadXLSX(); unduh(new Blob([X.write(bangunTemplatePenugasan(X, S, mkTugas(par), kelasOf, `semester ${par}`), { bookType: 'xlsx', type: 'array' })]), `Template_Penugasan_${par}${ctx.role === 'prodi' ? '_' + ctx.prodi : ''}.xlsx`); };
@@ -153,6 +170,8 @@ function bindTugas(el, par) {
   const form = (x0, m) => {
     const P = param(S), x = { ...x0, peran: x0.koordinator ? 'koordinator' : 'anggota', sksT: x0.porsiT == null ? m.T : +(x0.porsiT * m.T).toFixed(2), sksP: x0.porsiP == null ? m.P : +(x0.porsiP * m.P).toFixed(2) };
     formDrawer({ title: x.id ? 'Ubah penugasan' : 'Tugaskan dosen', sub: `${m.nama} · ${m.T}T + ${m.P}P · ${kelasOf(S, m.prodi, m.smt)} kelas`, obj: x,
+      extra: bolehTugas() ? `<div class="ribbon info" style="margin-top:8px">${icon('info')} <span>Dosen tidak ada di daftar? Prodi dapat mengusulkan dosen tambahan (mis. dosen tidak tetap atau tamu). Akademik memantau dan mengonfirmasinya.</span></div><div class="drawer-act" style="margin-top:6px"><button type="button" class="btn sm" id="tg-usul">${icon('plus')} Usulkan dosen tambahan</button></div>` : '',
+      onOpen: (dr) => { const bu = dr.querySelector('#tg-usul'); if (bu) bu.onclick = () => { closeDrawer(); usulDosen(m, (id) => form({ ...x0, dosen: id }, m)); }; },
       fields: [{ k: 'dosen', label: 'Dosen', type: 'select', opts: S.dosen.filter(d => d.homebase === m.prodi || (d.prodiAjar || []).includes(m.prodi) || d.homebase === 'Bersama').concat(S.dosen.filter(d => d.homebase !== m.prodi && d.homebase !== 'Bersama' && !(d.prodiAjar || []).includes(m.prodi))).map(d => ({ v: d.id, t: `${d.nama} · ${d.homebase === m.prodi ? 'homebase ' + m.prodi : d.homebase === 'Bersama' ? 'Bersama' : (d.prodiAjar || []).includes(m.prodi) ? 'homebase ' + d.homebase + ', juga mengajar di ' + m.prodi : 'lintas prodi, homebase ' + d.homebase}` })) },
         { k: 'peran', label: 'Peran pada MK ini', type: 'select', opts: [{ v: 'anggota', t: 'Dosen anggota (otomatis menjadi koordinator bila klaim SKS terbesar atau pertama unggah RPS)' }, { v: 'koordinator', t: 'Dosen koordinator tetap (ditetapkan prodi)' }] },
         { k: 'kelas', label: 'Jumlah kelas diampu (dosen yang membagi kelas mengisi kelas masing-masing)', type: 'number' }, { k: 'sksT', label: `SKS teori yang diampu dosen ini, per kelas (MK ini ${m.T} SKS teori)`, type: 'number', step: '0.5' }, { k: 'sksP', label: `SKS praktik yang diampu dosen ini, per kelas (MK ini ${m.P} SKS praktik)`, type: 'number', step: '0.5', watch: ['sksT', 'kelas'], live: () => { const d = document.querySelector('#fd'); if (!d) return ''; const st = +d.querySelector('[name=sksT]').value || 0, sp = +d.querySelector('[name=sksP]').value || 0, lain = S.tugas.filter(q => q.mk === m.id && q.id !== x.id), pT = m.T ? st / m.T : 0, pP = m.P ? sp / m.P : 0; const t = { mk: m.id, kelas: d.querySelector('[name=kelas]').value, porsiT: pT, porsiP: pP }; const b = bebanTugas(S, t, P); const lT = lain.reduce((a, q) => a + (q.porsiT == null ? 1 : q.porsiT) * m.T, 0), lP = lain.reduce((a, q) => a + (q.porsiP == null ? 1 : q.porsiP) * m.P, 0); return `${b ? `Beban penugasan ini: SKS kurikulum <b>${fmt(b.nominal, 2)}</b>, JP total <b>${fmt(b.riil, 2)}</b> (JP/minggu)<br>` : ''}Dosen lain pada MK ini: teori ${fmt(lT, 1)} SKS, praktik ${fmt(lP, 1)} SKS. Total dengan dosen ini: teori <b>${fmt(lT + st, 1)}</b> dari ${m.T}, praktik <b>${fmt(lP + sp, 1)}</b> dari ${m.P}.`; } }],

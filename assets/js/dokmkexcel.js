@@ -2,7 +2,7 @@
    Templat memuat isian yang sudah ada. Impor memeriksa tiap baris, menampilkan pratinjau, lalu menyimpan.
    Aturan: hanya menambah dan memperbarui sel yang diisi di Excel (sel kosong tidak menghapus isian yang ada);
    RPS yang sudah disahkan tidak dapat ditimpa oleh dosen; MK tanpa CPL terkunci; dosen hanya MK yang diampu. */
-import { S, ctx, can, save, saveMany, remove, rerender, toast, uid } from './app.js';
+import { S, ctx, can, save, saveMany, remove, rerender, toast, uid, bolehHapus } from './app.js';
 import { DB } from './db.js';
 import { byProdi, mkTanpaCpl, rpsOf, kelasOf, gerbangTerbuka } from './rules.js';
 import { cocokkanDosen } from './tugasexcel.js';
@@ -419,7 +419,7 @@ export async function imporDokMk(file, pid, modePaksa = null) {
   ['lengkapi', 'tambah', 'timpa'].forEach(md => { plan[md] = rencanaDok(o, md); });
   const kos = (R) => !R.baru.length && !R.ubah.length && !R.hapus.length, lewat = o.lewat.concat(plan.tambah.lewat), catatan = o.catatan.concat(plan.tambah.catatan);
   if (kos(plan.tambah) && kos(plan.timpa) && kos(plan.lengkapi)) { const tetap = plan.tambah.tetap; toast(tetap ? `Tidak ada perubahan: isi ${tetap} MK sama dengan data di aplikasi.${lewat.length ? ` ${lewat.length} baris dilewati: ${lewat.slice(0, 2).join('; ')}` : ''}` : lewat.length ? 'Tidak ada baris yang valid. ' + lewat.slice(0, 2).join('; ') : 'Tidak ada isian terbaca.'); return; }
-  const mode = modePaksa || await pratinjauImpor({ jenis: `dokumen MK (${o.adaLembar.join(', ')})`, baru: plan.tambah.baru, ubah: plan.tambah.ubah, tetap: plan.tambah.tetap, lewat, catatan, pilihan: PILIHAN_DOKMK, rencana: (md) => plan[md] });
+  const mode = modePaksa || await pratinjauImpor({ jenis: `dokumen MK (${o.adaLembar.join(', ')})`, baru: plan.tambah.baru, ubah: plan.tambah.ubah, tetap: plan.tambah.tetap, lewat, catatan, pilihan: bolehHapus() ? PILIHAN_DOKMK : PILIHAN_DOKMK.filter(p => p.v !== 'timpa'), rencana: (md) => plan[md] });
   if (!mode) return;
   const R = plan[mode], { simpan } = R;
   if (mode === 'timpa' || R.tugasHapus.length || R.hapus.length) { const { tanyaSandi } = await import('./views/ui.js'); if (!(await tanyaSandi('Impor Excel mode ini dapat mengosongkan isian dan mencabut penugasan pada mata kuliah di berkas.', 'Lanjutkan'))) { toast('Impor dibatalkan.'); return; } }

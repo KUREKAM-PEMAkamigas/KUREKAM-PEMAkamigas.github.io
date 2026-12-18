@@ -4,7 +4,7 @@
    Pengecualian per butir hanya oleh Wakil Direktur I, SPM, atau admin, dengan alasan tertulis. Kurikulum 2023 tidak dikunci.
    Fungsi di sini murni: menerima S (data) dan kode prodi. */
 import { DB } from './db.js';
-import { param, byProdi, trace, telaahKeselarasan, kelengkapanCpl, piTrace, bloomAudit, cekStruktur, ditetapkanProdi } from './rules.js';
+import { param, byProdi, trace, telaahKeselarasan, kelengkapanCpl, piTrace, bloomAudit, cekStruktur, ditetapkanProdi, prodiUsulan } from './rules.js';
 import { auditPeta } from './auditcpl.js';
 
 export const NAMA_TAHAP = {
@@ -108,7 +108,7 @@ export const tahapMerahPertama = (hasil) => { const t = hasil.slice(0, 5).find(x
 
 /** Apakah pekerjaan pada tahap ke-n terkunci? Mengembalikan null (boleh) atau { tahap, nama, merah, h, pesan }. */
 export function kunciTahap(S, pid, n) {
-  if (!gerbangAktif(S) || !pid || !n || n <= 1 || ditetapkanProdi(S, pid)) return null;
+  if (!gerbangAktif(S) || !pid || !n || n <= 1 || prodiUsulan(S, pid) || ditetapkanProdi(S, pid)) return null;
   const hasil = periksaTahap(S, pid), t = hasil.slice(0, n - 1).find(x => !x.hijau);
   if (!t) return null;
   return { tahap: t.no, nama: t.nama, merah: t.merah, h: (t.butir.find(b => b.k === 'bad') || {}).h || MENU_TAHAP[t.no],

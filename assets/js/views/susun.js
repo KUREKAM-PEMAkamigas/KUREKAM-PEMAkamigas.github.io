@@ -19,6 +19,8 @@ import { cfgJam, cfgRambu, levelBoleh, jamSah, smtMinBk, bebanDari, bebanMk, bag
 import { MISI_PT, VISI_PT_TEKS, tujuanOf, cekVisiTujuan } from '../visirambu.js';
 import { tanya, head, formDrawer, ro, kpi, animateCounts, opts, short, prodiName, bar, unduh } from './ui.js';
 
+/* Prodi usulan (prodi baru, Kurikulum 2027): rambu semester dan level menjadi peringatan, tidak memblok simpan (18 Des 2026). */
+const prodiLonggar = () => !!(S.prodi.find(p => p.id === ctx.prodi) || {}).usulan;
 const akadMkF = (m) => !/magang|tugas akhir/i.test(m.kel || '');
 const RANAH = { S: 'Sikap', P: 'Pengetahuan', KU: 'Keterampilan umum', KK: 'Keterampilan khusus' };
 const RANAH_HINT = { S: 'A', P: 'C', KU: 'C', KK: 'C' };
@@ -395,9 +397,9 @@ export function mkView(el) {
       o.smt = +o.smt; o.T = +o.T || 0; o.P = +o.P || 0; o.inti = o.inti === true || o.inti === '1';
       { const dipilih = new Set(o.bk || []), bi = {}; Object.keys(lvBk).forEach(id => { if (dipilih.has(id) && ['I', 'R', 'M'].includes(lvBk[id])) bi[id] = lvBk[id]; }); o.bkIrm = bi; const pm = {}; Object.keys(bgManual).forEach(id => { if (dipilih.has(id) && bgManual[id] !== '' && bgManual[id] != null) pm[id] = +bgManual[id]; }); o.bkPorsi = pm; }
       if (!o.nama) return 'Nama MK wajib diisi.';
-      { const rbm = cfgRambu(S, ctx.prodi), boleh = levelBoleh(o.smt, rbm); const salah = Object.keys(o.bkIrm).filter(id => !boleh.includes(o.bkIrm[id])); if (salah.length && akadMkF(o)) return `Level ${salah.map(id => `${(S.bk.find(b => b.id === id) || {}).kode} = ${o.bkIrm[id]}`).join(', ')} di luar rambu semester ${o.smt}. Level yang boleh: ${boleh.join(', ')}.`;
-        const dalam = (o.bk || []).map(id => S.bk.find(b => b.id === id)).filter(b => b && smtMinBk(b) > o.smt); if (dalam.length && !alasanOk(o.alasanCpl) && akadMkF(o)) return `Bahan kajian ${dalam.map(b => `${b.kode} (${b.kedalaman}, paling awal semester ${smtMinBk(b)})`).join(', ')} terlalu dalam untuk semester ${o.smt}. Pilih bahan kajian yang sesuai, atau isi alasan pengecualian.`; }
-      { const tinggi = (o.cpl || []).map(id => S.cpl.find(c => c.id === id)).filter(c => c && cplTerlaluTinggi(c, o.smt)); if (tinggi.length && !alasanOk(o.alasanCpl) && akadMkF(o)) return `CPL ${tinggi.map(c => c.kode).join(', ')} terlalu tinggi untuk semester ${o.smt}. Pilih CPL yang sesuai, atau isi alasan pengecualian.`; } if (o.P > P.praktikMaxSks && !/magang|tugas akhir/i.test(o.kel)) return `MK praktik dibatasi 1–${P.praktikMaxSks} SKS (Pedoman).`; if (o.T === 0 && o.P > 0 && !/magang|tugas akhir/i.test(o.kel) && !awalPraktik(o.nama)) return 'Nama MK praktik harus diawali "Praktik" atau "Praktikum" (keputusan 21 Nov 2026).';
+      { const rbm = cfgRambu(S, ctx.prodi), boleh = levelBoleh(o.smt, rbm); const salah = Object.keys(o.bkIrm).filter(id => !boleh.includes(o.bkIrm[id])); if (salah.length && akadMkF(o) && !prodiLonggar()) return `Level ${salah.map(id => `${(S.bk.find(b => b.id === id) || {}).kode} = ${o.bkIrm[id]}`).join(', ')} di luar rambu semester ${o.smt}. Level yang boleh: ${boleh.join(', ')}.`;
+        const dalam = (o.bk || []).map(id => S.bk.find(b => b.id === id)).filter(b => b && smtMinBk(b) > o.smt); if (dalam.length && !alasanOk(o.alasanCpl) && akadMkF(o) && !prodiLonggar()) return `Bahan kajian ${dalam.map(b => `${b.kode} (${b.kedalaman}, paling awal semester ${smtMinBk(b)})`).join(', ')} terlalu dalam untuk semester ${o.smt}. Pilih bahan kajian yang sesuai, atau isi alasan pengecualian.`; }
+      { const tinggi = (o.cpl || []).map(id => S.cpl.find(c => c.id === id)).filter(c => c && cplTerlaluTinggi(c, o.smt)); if (tinggi.length && !alasanOk(o.alasanCpl) && akadMkF(o) && !prodiLonggar()) return `CPL ${tinggi.map(c => c.kode).join(', ')} terlalu tinggi untuk semester ${o.smt}. Pilih CPL yang sesuai, atau isi alasan pengecualian.`; } if (o.P > P.praktikMaxSks && !/magang|tugas akhir/i.test(o.kel)) return `MK praktik dibatasi 1–${P.praktikMaxSks} SKS (Pedoman).`; if (o.T === 0 && o.P > 0 && !/magang|tugas akhir/i.test(o.kel) && !awalPraktik(o.nama)) return 'Nama MK praktik harus diawali "Praktik" atau "Praktikum" (keputusan 21 Nov 2026).';
       o.id = o.id || uid(ctx.prodi + '-MK'); o.prodi = ctx.prodi; o.kode = o.kode || kodeBaruMk(byProdi(S.mk, ctx.prodi).filter(m => m.id !== o.id), o);
       await save('mk', o, `Simpan MK ${o.nama} (${ctx.prodi})`); rerender();
     },
@@ -427,7 +429,7 @@ export function mkView(el) {
       const base = hint ? hint.innerHTML : '';
       const filt = () => {
         const smt = +smtEl.value, ada = alasanOk(al.value); let n = 0;
-        box.querySelectorAll('.cp').forEach(l => { const i = l.querySelector('input'); const c = S.cpl.find(z => z.id === i.value); const tg = !ada && !!cplTerlaluTinggi(c, smt), blk = tg && !i.checked; l.classList.toggle('blk', blk); i.disabled = blk; if (tg) n++; });
+        box.querySelectorAll('.cp').forEach(l => { const i = l.querySelector('input'); const c = S.cpl.find(z => z.id === i.value); const tg = !ada && !prodiLonggar() && !!cplTerlaluTinggi(c, smt), blk = tg && !i.checked; l.classList.toggle('blk', blk); i.disabled = blk; if (tg) n++; });
         if (hint) hint.innerHTML = base + (n ? `<br><b>${n} CPL terlalu tinggi untuk semester ${smt}</b> (yang belum dipilih tidak aktif; yang sudah terpilih harus dilepas). Isi alasan pengecualian di bawah (sedikitnya 10 huruf) bila memang perlu.` : '');
       };
       const boxB = dr.querySelector('[data-multi=bk]'), hintB = dr.querySelector('[data-help=bk]'), baseB = hintB ? hintB.innerHTML : '';

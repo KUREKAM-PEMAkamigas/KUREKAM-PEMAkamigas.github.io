@@ -1,11 +1,11 @@
 /* KUREKAM · Sinkronisasi beban dosen lintas prodi: melihat beban dosen semua prodi, prodi meminta dosen homebase lain mengajar,
-   prodi homebase menyetujui atau menolak; persetujuan otomatis membentuk penugasan. Hanya JP dan prodi yang terlihat, bukan rincian MK prodi lain. */
+   prodi homebase menyetujui atau menolak; persetujuan otomatis membentuk penugasan. Semua prodi dapat melihat rincian MK dosen lintas prodi (hanya baca) dan daftar MK yang belum berpengampu; mengubah penugasan tetap lewat prodi pemilik atau permintaan. Batas beban hanya penanda, tidak mengunci. */
 import { S, ctx, save, rerender, esc, icon, uid, toast, addLog } from '../app.js';
 import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, kelasOf, taAktif, byProdi } from '../rules.js';
 import { head, formDrawer, prodiTag, short, unduh } from './ui.js';
 
 let tab = 'dosen', fHome = '', hanyaSisa = false;
-const KL = { ok: 'Aman', near: 'Di bawah batas', bad: 'Melebihi batas' }, WARNA = { ok: '#10b981', near: '#f5a524', bad: '#f0616d' };
+const KL = { ok: 'Wajar', near: 'Di bawah batas bawah', bad: 'Di atas penanda' }, WARNA = { ok: '#10b981', near: '#f5a524', bad: '#f0616d' };
 const STAT = { diajukan: ['Menunggu keputusan', '#f5a524'], disetujui: ['Disetujui', '#10b981'], ditolak: ['Ditolak', '#f0616d'] };
 const par = () => S.settings.paritas || 'ganjil';
 const namaD = (id) => (S.dosen.find(d => d.id === id) || {}).nama || id;
@@ -32,21 +32,24 @@ export default function sinkronView(el) {
   const tunggu = tampil.filter(q => q.status === 'diajukan' && bolehPutus(q)).length;
   const lengkap = (S.prodi || []).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
   const rendah = lengkap.filter(x => x.pct < 80);
+  const kosong = mkTanpaPengampu(S, par()).slice().sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
   el.innerHTML = `
   ${rendah.length ? `<div class="ribbon warn" style="display:block;margin-bottom:10px">${icon('alert')} <b>Data penugasan belum lengkap di ${rendah.map(x => `${esc(x.id)} (${x.pct}%)`).join(', ')}.</b> Selama penugasan belum diisi, JP total dosen tampak lebih rendah dari kenyataan dan sisa kapasitasnya tampak lebih besar. Gunakan angka di bawah sebagai perkiraan awal, dan ajukan permintaan hanya setelah prodi pemilik dosen mengisi penugasannya.</div>` : ''}
-  <div class="ribbon info">${icon('info')} <span><b>Sinkronisasi beban dosen antar prodi.</b> Lihat total JP per minggu seluruh dosen (batas wajar ${P.bebanRiilMin} sampai ${P.bebanRiilMax} JP), lalu ajukan permintaan agar dosen homebase prodi lain mengajar di prodi Bapak/Ibu. Prodi homebase dosen yang menyetujui; setelah disetujui, penugasan terbentuk otomatis. Rincian MK prodi lain tidak ditampilkan.</span></div>
+  <div class="ribbon info">${icon('info')} <span><b>Sinkronisasi beban dosen antar prodi.</b> Lihat total JP per minggu seluruh dosen (penanda wajar ${P.bebanRiilMin} sampai ${P.bebanRiilMax} JP; batas bawah dapat diatur khusus per dosen), lalu ajukan permintaan agar dosen homebase prodi lain mengajar di prodi Bapak/Ibu. Prodi homebase dosen yang menyetujui; setelah disetujui, penugasan terbentuk otomatis. Rincian MK dosen di semua prodi dapat dilihat untuk koordinasi (hanya baca). Batas beban hanya penanda dan tidak mengunci penugasan.</span></div>
   <div class="filters" style="margin-top:12px">
     <div class="seg"><button data-p="ganjil" class="${par() === 'ganjil' ? 'on' : ''}">Semester ganjil</button><button data-p="genap" class="${par() === 'genap' ? 'on' : ''}">Semester genap</button></div>
-    <div class="seg"><button data-t="dosen" class="${tab === 'dosen' ? 'on' : ''}">Beban dosen lintas prodi</button><button data-t="minta" class="${tab === 'minta' ? 'on' : ''}">Permintaan${tunggu ? ` (${tunggu} menunggu)` : ''}</button></div>
+    <div class="seg"><button data-t="dosen" class="${tab === 'dosen' ? 'on' : ''}">Beban dosen lintas prodi</button><button data-t="kosong" class="${tab === 'kosong' ? 'on' : ''}">MK belum berpengampu (${kosong.length})</button><button data-t="minta" class="${tab === 'minta' ? 'on' : ''}">Permintaan${tunggu ? ` (${tunggu} menunggu)` : ''}</button></div>
   </div>
-  ${tab === 'dosen' ? `
+  ${tab === 'kosong' ? `
+  <div class="card">${head('Mata kuliah yang belum punya pengampu', `Semester ${par()}, semua prodi. Prodi lain dapat menawarkan dosen yang bebannya masih ringan lewat permintaan.`, 'alert', '#f5a524')}
+  <div class="tbl-wrap" style="max-height:640px"><table class="tbl"><thead><tr><th>Prodi</th><th>Smt</th><th>Mata kuliah</th><th class="num">SKS (T+P)</th></tr></thead><tbody>${kosong.map(m => `<tr><td>${prodiTag(m.prodi)}</td><td>${m.smt}</td><td>${esc(m.nama)}</td><td class="num">${m.T || 0}+${m.P || 0}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Semua MK sudah punya pengampu.</td></tr>'}</tbody></table></div></div>` : tab === 'dosen' ? `
   <div class="filters"><select class="inp" id="f-home"><option value="">Semua homebase</option>${homes.map(h => `<option ${h === fHome ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>
     <label class="small"><input type="checkbox" id="f-sisa" ${hanyaSisa ? 'checked' : ''}> Hanya yang masih punya sisa kapasitas</label>
     <button class="btn sm" id="x-csv">${icon('download')} Unduh untuk rapat sinkronisasi (CSV)</button></div>
   <div class="card">${head('Beban dosen semua prodi', `Semester ${par()}, diurutkan dari beban terendah. JP total = seluruh prodi tempat dosen mengajar.`, 'user', '#14b8a6')}
-  <div class="tbl-wrap" style="max-height:640px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th class="num">JP total</th><th>Beban per prodi (JP)</th><th class="num">Sisa</th><th>Status</th><th></th></tr></thead><tbody>
+  <div class="tbl-wrap" style="max-height:640px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th class="num">JP total</th><th>Beban per prodi (JP)</th><th>Rincian MK (hanya baca)</th><th class="num">Sisa</th><th>Status</th><th></th></tr></thead><tbody>
   ${daftar.map(r => { const per = {}; r.items.forEach(i => { per[i.m.prodi] = (per[i.m.prodi] || 0) + i.riil; }); const sisa = P.bebanRiilMax - r.riil;
-    return `<tr><td><b>${esc(r.d.nama)}</b></td><td>${prodiTag(r.d.homebase)}</td><td class="num">${fmt(r.riil, 1)}</td><td>${Object.keys(per).map(p => `<span class="tag" style="--c:#0ea5e9">${esc(p)} ${fmt(per[p], 1)}</span>`).join(' ') || '<span class="muted">belum ada penugasan</span>'}</td><td class="num">${sisa > 0 ? fmt(sisa, 1) : '0'}</td><td>${r.items.length ? `<span class="tag" style="--c:${WARNA[r.k]}">${KL[r.k]}</span>` : '<span class="tag" style="--c:#94a3b8">Belum ada data</span>'}</td><td>${bolehMinta() && r.d.homebase !== ctx.prodi && sisa > 0 ? `<button class="btn sm" data-minta="${esc(r.d.id)}">Minta mengajar</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7" class="muted">Tidak ada dosen yang sesuai filter.</td></tr>'}
+    return `<tr><td><b>${esc(r.d.nama)}</b></td><td>${prodiTag(r.d.homebase)}</td><td class="num">${fmt(r.riil, 1)}</td><td>${Object.keys(per).map(p => `<span class="tag" style="--c:#0ea5e9">${esc(p)} ${fmt(per[p], 1)}</span>`).join(' ') || '<span class="muted">belum ada penugasan</span>'}</td><td class="small">${r.items.length ? `<details><summary>${new Set(r.items.map(i => i.m.id)).size} MK</summary>${r.items.map(i => `<div>${prodiTag(i.m.prodi)} ${esc(short(i.m.nama, 38))} <span class="muted">smt ${i.m.smt}, ${fmt(i.kls)} kelas, ${fmt(i.riil, 1)} JP</span></div>`).join('')}</details>` : ''}</td><td class="num">${sisa > 0 ? fmt(sisa, 1) : '0'}</td><td>${r.items.length ? `<span class="tag" style="--c:${WARNA[r.k]}">${KL[r.k]}</span>` : '<span class="tag" style="--c:#94a3b8">Belum ada data</span>'}</td><td>${bolehMinta() && r.d.homebase !== ctx.prodi ? `<button class="btn sm" data-minta="${esc(r.d.id)}">Minta mengajar</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8" class="muted">Tidak ada dosen yang sesuai filter.</td></tr>'}
   </tbody></table></div></div>` : `
   <div class="filters">${bolehMinta() ? `<button class="btn pri" data-minta="">${icon('plus')} Ajukan permintaan dosen</button>` : ''}</div>
   <div class="card">${head('Permintaan penugasan lintas prodi', 'Prodi peminta mengajukan, prodi homebase dosen memutuskan.', 'link', '#8b5cf6')}

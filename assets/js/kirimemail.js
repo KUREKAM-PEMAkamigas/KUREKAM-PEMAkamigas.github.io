@@ -35,7 +35,11 @@ export async function kirimRps(mkId, paksa = false) {
   const files = [{ nama: `RPS_${m.kode}.docx`, mime: docx.type, b64: await b64(docx) }];
   if (xl) files.push({ nama: xl.nama, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', b64: await b64(xl.blob) });
   const dsn = (S.dosen || []).find(d => d.id === ctx.dosen);
-  const isi = { token: EMAIL_TOKEN, mk: { kode: m.kode, nama: m.nama, prodi: m.prodi }, dosen: (dsn && dsn.nama) || '', persen: pct, waktu: new Date().toISOString(), files };
+  /* Penerima salinan: dosen yang menyunting (email akun masuk) dan Kaprodi prodi MK ini. Penerima tetap (Wadir I) diatur di skrip. */
+  const ok = (e) => /^\S+@\S+\.\S+$/.test(e || '');
+  const kp = (S.pengguna || []).find(u => (u.jabatanProdi || []).includes('kaprodi') && u.prodi === m.prodi);
+  const salinan = [...new Set([DB.user && DB.user.email, kp && kp.email].filter(ok).map(e => e.toLowerCase()))];
+  const isi = { token: EMAIL_TOKEN, salinan, mk: { kode: m.kode, nama: m.nama, prodi: m.prodi }, dosen: (dsn && dsn.nama) || '', persen: pct, waktu: new Date().toISOString(), files };
   await fetch(EMAIL_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(isi) });
   tulis(mkId, { pct, t: Date.now() });
   return { ok: true, pct };

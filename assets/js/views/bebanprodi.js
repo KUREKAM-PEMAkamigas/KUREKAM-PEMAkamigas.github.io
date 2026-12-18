@@ -3,6 +3,7 @@
    insight otomatis, peringkat, profil relatif, tren, lanskap beban, komposisi kelompok, dan rincian MK.
    Dua sumber data: Rancangan 2027 (koleksi mk) dan kurikulum berjalan (koleksi lama). */
 import { prodiBerjalan } from '../rules.js';
+import { DB } from '../db.js';
 import { S, ctx, saveCtx, can, save, remove, rerender, esc, icon, toast, uid, saveSettings, addLog } from '../app.js';
 import { labelGrup } from '../kode.js';
 import { chart, AX } from '../charts.js';
@@ -56,7 +57,7 @@ export function hitung(list, pid, c, maxSmt = 8) {
 }
 
 const pct = (v, cap) => { const p = cap ? v / cap * 100 : 0; return `<span class="st ${p > 100 ? 'bad' : p > 85 ? 'near' : 'ok'}">${fmt(v, v % 1 ? 1 : 0)}</span>`; };
-const namaSrc = (s) => s === 'lama' ? 'Kurikulum berjalan' : `Rancangan ${S.settings.tahunKurikulum || 2027}`;
+const namaSrc = (s) => s === 'lama' ? 'Kurikulum berjalan' : `Rancangan ${DB.kurikulum === '2023' ? 2023 : (S.settings.tahunKurikulum || 2027)}`;
 
 export default function bebanProdiView(el) {
   if (!sim) sim = resmi();

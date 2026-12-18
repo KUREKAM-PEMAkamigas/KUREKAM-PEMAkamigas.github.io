@@ -190,6 +190,7 @@ export function rpsView(el) {
         <button class="btn sm" id="print-sap">${icon('download')} Unduh SAP</button>
         <button class="btn sm" id="print-acp">${icon('download')} Unduh ACP</button>
         <button class="btn sm" id="unduh-paket">${icon('download')} Unduh paket (RPS + SAP + ACP)</button>
+        <button class="btn sm" id="kirim-email">${icon('upload')} Kirim ke email</button>
         ${ed && r.status === 'draf' && can('rps', { prodi: m.prodi, mk: m.id }) ? (() => { const bad = periksaRps(m, r).filter(c => c.k === 'bad'); return `<button class="btn vio sm" id="aju" ${bad.length ? `disabled title="Belum bisa diajukan: ${esc(bad.map(c => c.butir).join('; '))}"` : ''}>${icon('upload')} Ajukan ke kaprodi</button>${bad.length ? `<span class="small" style="color:#b42335;align-self:center">Ajukan belum aktif: ${bad.length} butir belum sesuai (${esc(bad.map(c => c.butir).join('; '))}). Buka Asisten RPS lalu klik tombol Perbaiki di.</span>` : ''}`; })() : ''}
         ${r.status === 'diajukan' && can('sahkanRps', m) ? `<button class="btn pri sm" id="sah">${icon('check')} Sahkan RPS</button><button class="btn sm danger" id="tolak">Kembalikan ke dosen</button>` : ''}
         ${r.status === 'disahkan' && can('sahkanRps', m) ? `<button class="btn sm danger" id="batal">Batalkan pengesahan</button>` : ''}
@@ -277,6 +278,17 @@ export function rpsView(el) {
     q('#print').onclick = () => cetakRps(m, r);
     q('#print-sap').onclick = () => cetakDok('Satuan Acara Pembelajaran (SAP)', badanSap(m, r, true), () => berkasDocxSap(m, r), namaBerkasSap(m));
     q('#print-acp').onclick = () => cetakDok('Analisis Capaian Pembelajaran (ACP)', badanAcp(m, r, true), () => berkasDocxAcp(m, r), namaBerkasAcp(m));
+    q('#kirim-email').onclick = () => {
+      const daftar = (ctx.role === 'dosen' ? S.mk.filter(x => mine(x)) : byProdi(S.mk, ctx.prodi)).filter(akad).filter(x => { const rr = rpsOf(S, x.id); return rr && rpsLengkap(rr) > 0; });
+      formDrawer({ title: 'Kirim RPS dan SAP ke email', sub: 'Setiap mata kuliah dikirim sebagai satu email berisi RPS (Word), SAP (Word), dan Excel dokumen MK. Penerima: Wadir I, akun Anda, dan Kaprodi.', obj: { pilih: daftar.some(x => x.id === m.id) ? [m.id] : [] },
+        fields: [{ k: 'pilih', label: `Pilih mata kuliah (${daftar.length} MK yang sudah terisi)`, type: 'multi', opts: daftar.map(x => ({ v: x.id, t: `${x.kode} ${x.nama} (${Math.round(rpsLengkap(rpsOf(S, x.id)))}%)` })), full: true, help: 'Untuk mengirim semua, centang semua MK.' }],
+        onSave: async (o) => {
+          const ids = o.pilih || []; if (!ids.length) return 'Pilih sedikitnya satu mata kuliah.';
+          const { kirimManual } = await import('../kirimemail.js');
+          toast(`Mengirim ${ids.length} email, mohon tunggu.`);
+          try { const h = await kirimManual(ids, (i, n, mm) => toast(`Mengirim ${i} dari ${n}: ${mm.kode}`)); toast(h.ok ? `${h.n} email dikirim${h.lewat ? `, ${h.lewat} dilewati karena RPS kosong` : ''}. Cek kotak masuk dan folder Spam beberapa menit lagi.` : h.alasan); } catch (e) { console.error(e); return 'Pengiriman gagal: ' + (e.message || e); }
+        } });
+    };
     q('#unduh-paket').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxSap(m, r), namaBerkasSap(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxAcp(m, r), namaBerkasAcp(m)); toast('Tiga berkas Word diunduh: RPS, SAP, dan ACP.'); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
     q('#asis').onclick = () => bukaAsistenRps(m, draw, blankRps);
     const kr = q('#kos-rps'); if (kr) kr.onclick = async () => { const t = await kosongkanRps(m); if (t) toast(t); rerender(); };

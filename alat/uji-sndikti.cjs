@@ -86,7 +86,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   await pg.evaluate(() => { location.hash = '#cpl'; }); await pg.waitForTimeout(1200);
   const kartu = await pg.evaluate(() => { const c = document.querySelector('#master-snd'); return c ? { rows: c.querySelectorAll('tr[data-snd]').length, tambah: c.querySelectorAll('[data-snd-tambah]').length, teks: /Menguasai konsep teoretis matematika/.test(c.textContent), judul: c.querySelector('h3') && c.querySelector('h3').textContent } : null; });
   lapor(kartu && kartu.rows === 29 && kartu.teks, 'kartu Master tampil (29 baris dengan bunyi)', kartu);
-  lapor(kartu && kartu.tambah === 2, 'prodi boleh menambah P dan KK, tidak S dan KU', kartu && kartu.tambah);
+  lapor(kartu && kartu.tambah === 4, 'prodi boleh menambah keempat ranah (S dan KU khusus prodinya)', kartu && kartu.tambah);
   /* form CPL: pilih ranah P, rumusan "Merancang..." */
   await pg.click('#add'); await pg.waitForTimeout(500);
   await pg.selectOption('[name=ranah]', 'P'); await pg.waitForTimeout(200);

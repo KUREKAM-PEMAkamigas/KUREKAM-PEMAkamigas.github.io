@@ -37,7 +37,7 @@ export function masterSnd(S, pid) {
     const khusus = (((st.prodi || {})[pid]) || {})[r] || {}; /* S dan KU juga boleh ditambah atau diubah khusus untuk satu prodi lewat unggah Excel */
     const ubah = r === 'S' ? Object.assign({}, (st.bersama || {}).S || {}, khusus) : r === 'KU' ? Object.assign({}, (((st.jenjang || {})[jj]) || {}).KU || {}, khusus) : khusus;
     const kode = new Set([...Object.keys(baku), ...Object.keys(ubah).filter(k => ubah[k] != null || k in baku)]);
-    out[r] = [...kode].filter(k => !(ubah[k] === null && !(k in baku))).map(k => ({ kode: k, teks: ubah[k] != null ? ubah[k] : baku[k], baku: k in baku, diubah: k in baku && ubah[k] != null && ubah[k] !== baku[k] })).sort(urut);
+    out[r] = [...kode].filter(k => ubah[k] !== null) /* null = unsur dihapus (unsur bawaan juga dapat dihapus untuk prodi ini) */.map(k => ({ kode: k, teks: ubah[k] != null ? ubah[k] : baku[k], baku: k in baku, diubah: k in baku && ubah[k] != null && ubah[k] !== baku[k] })).sort(urut);
     if (!SND_BERSAMA_RANAH.includes(r) && out[r].length) out.perProdi = true;
   });
   return out;

@@ -190,4 +190,4 @@ export const APP_LAIN = { simantap: { nama: 'SIMANTAP 2.0', url: 'https://simant
 
 /* Pengiriman otomatis hasil RPS ke email lewat Apps Script (aplikasi web). Kosongkan EMAIL_URL untuk mematikan. Isi setelah skrip alat/email-rps.gs diterbitkan. */
 export const EMAIL_URL = '';
-export const EMAIL_TOKEN = '';
+export const EMAIL_TOKEN = '3889d8460ddfc68356347e54d4ac093f';

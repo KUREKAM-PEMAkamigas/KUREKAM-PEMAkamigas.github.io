@@ -1,7 +1,7 @@
 /* KUREKAM PEM Akamigas · Aplikasi utama: state, peran, router, dan utilitas bersama. */
 import { APP, APP_LAIN, PERAN, MENU_PERAN, DEVELOPER_SHA } from './config.js';
 import { DB } from './db.js';
-import { RUTE_RINGAN } from './ringan.js';
+import { RUTE_RINGAN, RUTE_RINGAN_PRODI } from './ringan.js';
 import { kolomSandi, pasangMata } from './auth-ui.js';
 import { buildSeed } from './seed.js';
 import { migrasiLG, setKodeBaku } from './kode.js';
@@ -485,7 +485,7 @@ export function route_() {
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'beranda';
   let r = ROUTES.find(x => x.id === id) || ROUTES[0];
   if (!bolehMenu(r.id)) { r = ROUTES[0]; try { history.replaceState(null, '', location.pathname + location.search + '#beranda'); } catch (e) { /* abaikan */ } }
-  if (lean && !RUTE_RINGAN.includes(r.id)) {
+  if (lean && !(lean === 'prodi' ? RUTE_RINGAN_PRODI : RUTE_RINGAN).includes(r.id)) {
     disposeAll(); disposeHero(); closeDrawer(); renderSide(r.id); renderTop(r); pasangSide(); terapkanSide(r.id);
     $('#view').innerHTML = '<div class="empty">Memuat data lengkap…</div>';
     muatPenuh().then(() => route_()).catch(e => { $('#view').innerHTML = `<div class="card empty">Data lengkap belum dapat dimuat: ${esc(e.message || e)}<br><button class="btn" id="cobaLagi">Coba lagi</button></div>`; const b = document.getElementById('cobaLagi'); if (b) b.onclick = () => route_(); });
@@ -637,7 +637,7 @@ export async function start() {
     try { salinan = await DB.bacaCache(); } catch (e) { salinan = null; }
     if (salinan && salinan.mk && salinan.mk.length) {
       try {
-        DB.dariCache = true; lean = !!salinan.__ringan; load(salinan); terapkanAkun();
+        DB.dariCache = true; lean = salinan.__ringan ? String(salinan.__ringan).split(':')[0] : false; load(salinan); terapkanAkun();
         if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
         tampilBannerSegar(true); route_();
       } catch (e) { console.warn('Salinan lokal tidak dipakai:', e.message || e); DB.dariCache = false; salinan = null; lean = false; tampilBannerSegar(false); }
@@ -645,12 +645,12 @@ export async function start() {
   }
   /* Akun yang hanya berperan dosen: muat ringan (data RPS miliknya); gagal apa pun kembali ke muat lengkap. */
   if (!dalamSimulasi() && DB.mode === 'firebase' && !sidikDev) {
-    try { const u = await DB.akunSendiri(); if (u && u.dosen && (u.peran || []).length === 1 && u.peran[0] === 'dosen') ringanId = u.dosen; } catch (e) { ringanId = null; }
+    try { const u = await DB.akunSendiri(); if (u && (u.peran || []).length === 1) { if (u.peran[0] === 'dosen' && u.dosen) ringanId = 'dosen:' + u.dosen; else if (u.peran[0] === 'prodi' && u.prodi) ringanId = 'prodi:' + u.prodi; } } catch (e) { ringanId = null; }
   }
   try {
-    if (ringanId) { try { d = await DB.loadRingan(ringanId); lean = true; } catch (e) { console.warn('Muat ringan gagal, memakai muat lengkap:', e.message || e); ringanId = null; lean = false; d = null; } }
+    if (ringanId) { try { d = await DB.loadRingan(ringanId); lean = ringanId.split(':')[0]; } catch (e) { console.warn('Muat ringan gagal, memakai muat lengkap:', e.message || e); ringanId = null; lean = false; d = null; } }
     if (!d) d = await DB.loadAll();
-    lean = !!ringanId;
+    lean = ringanId ? ringanId.split(':')[0] : false;
     try { DB.simpanCache(d, ringanId ? ringanId : null); } catch (x) { /* abaikan */ } DB.dariCache = false; tampilBannerSegar(false);
   }
   catch (e) {
@@ -745,7 +745,7 @@ export async function start() {
   if (!ringanId) import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
   try { document.addEventListener('visibilitychange', () => { if (document.hidden) siramTitikTertunda(); }); } catch (e) { /* abaikan */ }
   if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
-  if (ringanId && !(location.hash || '').replace(/^#\/?/, '')) { try { history.replaceState(null, '', location.pathname + location.search + '#rps'); } catch (e) { /* abaikan */ } }
+  if (ringanId && !(location.hash || '').replace(/^#\/?/, '')) { try { history.replaceState(null, '', location.pathname + location.search + (lean === 'prodi' ? '#mk' : '#rps')); } catch (e) { /* abaikan */ } }
   fase2Selesai();
   route_();
 }

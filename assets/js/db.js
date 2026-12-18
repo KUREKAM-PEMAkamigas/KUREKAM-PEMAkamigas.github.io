@@ -158,20 +158,29 @@ export const DB = {
     if (mode !== 'firebase' || !user || !user.email) return null;
     try { const sn = await fs.collection('kur_pengguna').doc('U-' + user.email.toLowerCase().replace(/[^a-z0-9]/g, '_')).get(); return sn.exists ? sn.data() : null; } catch (e) { return null; }
   },
-  /** Mode ringan untuk dosen: hanya data yang dipakai menu RPS dan sekitarnya (lihat ringan.js). Koleksi lain dikembalikan kosong. */
-  async loadRingan(dosenId) {
+  /** Mode ringan. spek = 'dosen:<id dosen>' (data RPS miliknya) atau 'prodi:<kode prodi>' (data kurikulum prodinya). Koleksi lain dikembalikan kosong (lihat ringan.js). */
+  async loadRingan(spek) {
+    const [jenis, id] = String(spek).split(':');
     const out = {}, per = {}, t0 = Date.now(), ref = (c) => fs.collection(nm(c));
     COLLECTIONS.forEach(c => { out[c] = []; });
     const baca = async (c, q) => { const tc = Date.now(), sn = await (q || ref(c)).get({ source: 'server' }), a = sn.docs.map(d => d.data()); out[c] = (out[c] || []).concat(a); per[c] = { n: out[c].length, ms: Date.now() - tc }; };
     const potong = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
-    await Promise.all([baca('prodi'), baca('dosen'), baca('settings'), baca('tugas', ref('tugas').where('dosen', '==', dosenId)), baca('riset', ref('riset').where('dosen', '==', dosenId))]);
-    const prodis = Array.from(new Set(out.tugas.map(t => t.prodi).filter(Boolean))), mkIds = Array.from(new Set(out.tugas.map(t => t.mk).filter(Boolean)));
-    const kerja = [];
-    potong(prodis, 10).forEach(g => RINGAN_PER_PRODI.forEach(c => kerja.push(baca(c, ref(c).where('prodi', 'in', g)))));
-    if (out.tugas.some(t => !t.prodi)) throw new Error('Penugasan tanpa prodi: memakai muat lengkap.');
-    potong(mkIds, 10).forEach(g => { kerja.push(baca('rps', ref('rps').where('mk', 'in', g))); kerja.push(baca('tugas', ref('tugas').where('mk', 'in', g))); });
-    await Promise.all(kerja);
-    { const lihat = new Set(); out.tugas = out.tugas.filter(t => { if (lihat.has(t.id)) return false; lihat.add(t.id); return true; }); }
+    const dedup = (c) => { const lihat = new Set(); out[c] = out[c].filter(t => { if (lihat.has(t.id)) return false; lihat.add(t.id); return true; }); };
+    let prodis;
+    if (jenis === 'prodi') {
+      await Promise.all([baca('prodi'), baca('dosen'), baca('settings'), baca('riset'), baca('tugas', ref('tugas').where('prodi', '==', id))]);
+      prodis = [id];
+      await Promise.all(RINGAN_PER_PRODI.map(c => baca(c, ref(c).where('prodi', 'in', prodis))));
+      await Promise.all(potong(out.mk.map(m => m.id), 10).map(g => baca('rps', ref('rps').where('mk', 'in', g))));
+    } else {
+      await Promise.all([baca('prodi'), baca('dosen'), baca('settings'), baca('tugas', ref('tugas').where('dosen', '==', id)), baca('riset', ref('riset').where('dosen', '==', id))]);
+      if (out.tugas.some(t => !t.prodi)) throw new Error('Penugasan tanpa prodi: memakai muat lengkap.');
+      prodis = Array.from(new Set(out.tugas.map(t => t.prodi).filter(Boolean)));
+      const mkIds = Array.from(new Set(out.tugas.map(t => t.mk).filter(Boolean))), kerja = [];
+      potong(prodis, 10).forEach(g => RINGAN_PER_PRODI.forEach(c => kerja.push(baca(c, ref(c).where('prodi', 'in', g)))));
+      potong(mkIds, 10).forEach(g => { kerja.push(baca('rps', ref('rps').where('mk', 'in', g))); kerja.push(baca('tugas', ref('tugas').where('mk', 'in', g))); });
+      await Promise.all(kerja); dedup('tugas');
+    }
     const akun = await this.akunSendiri(); out.pengguna = akun ? [akun] : [];
     this.ukurMuat = { ms: Date.now() - t0, dok: Object.values(out).reduce((a, x) => a + x.length, 0), per, ringan: true };
     try { console.info('KUREKAM muat data ringan:', this.ukurMuat.ms + ' ms,', this.ukurMuat.dok + ' dokumen'); } catch (e) { /* abaikan */ }

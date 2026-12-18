@@ -9,6 +9,8 @@ export const RINGAN_PENUH = ['prodi', 'dosen', 'settings'];
 export const RINGAN_PER_PRODI = ['pl', 'cpl', 'pi', 'bok', 'bk', 'mk', 'cpmk', 'sub'];
 /** Menu yang aman dibuka dengan data ringan (diperiksa dengan membandingkan tampilan data ringan dan data lengkap). */
 export const RUTE_RINGAN = ['rps', 'deskmk', 'cpmk', 'cpmkprodi', 'riset', 'rambu'];
+/** Menu penyusunan kurikulum yang aman dibuka dengan data ringan akun prodi (hanya membaca data prodinya sendiri). */
+export const RUTE_RINGAN_PRODI = ['visi', 'cpl', 'pi', 'bk', 'mk', 'cpmkprodi', 'peta', 'matriks', 'obe', 'deskmk', 'cpmk', 'rps', 'rambu'];
 
 /** Himpunan data ringan dari data lengkap (dipakai uji dan pembanding). */
 export function ringanDari(full, dosenId) {

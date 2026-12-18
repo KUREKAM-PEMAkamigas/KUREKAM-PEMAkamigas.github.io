@@ -112,6 +112,10 @@ function terapkanAkun() {
 }
 export function muatUlangAkun() { terapkanAkun(); }
 
+/** Hapus semua, kosongkan, dan timpa semua hanya boleh oleh admin dan developer. */
+export const bolehHapus = () => ctx.role === 'admin' || ctx.role === 'developer';
+export const PESAN_HAPUS = 'Menghapus semua data dan mengosongkan tahap hanya dapat dilakukan oleh admin. Hubungi admin bila perlu.';
+
 /** Hak akses per peran. */
 export function can(action, obj = {}) {
   const r = ctx.role;

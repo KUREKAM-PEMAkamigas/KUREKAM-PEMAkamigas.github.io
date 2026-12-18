@@ -1,7 +1,7 @@
 /* KUREKAM · Pembantu bersama impor Excel: pilihan mode (perbarui dan tambah, atau ganti semua), konfirmasi ketik GANTI, dan penghapusan aman.
    Mode ganti semua hanya menghapus data prodi yang kodenya tidak ada di Excel dan tidak dipakai data hilir yang berisi pekerjaan
    (misalnya CPL yang sudah dipakai CPMK, MK yang sudah punya CPMK, penugasan dosen, atau RPS yang diajukan). Data seperti itu dipertahankan dan dilaporkan. */
-import { S, remove, saveMany, esc } from './app.js';
+import { S, remove, saveMany, esc, bolehHapus } from './app.js';
 import { titikOtomatis } from './pulih.js';
 import { tanpaGerbang } from './gerbang.js';
 
@@ -40,7 +40,7 @@ export function pratinjauImpor({ jenis, baru = [], ubah = [], tetap = 0, lewat =
     const P = pilihan || [
       { v: 'lengkapi', judul: 'Isi yang kosong saja', ket: 'baris baru ditambahkan; isian yang sudah ada di aplikasi tidak diubah, hanya kolom yang masih kosong yang diisi dari Excel.' },
       { v: 'tambah', judul: 'Perbarui', ket: 'isian di Excel menggantikan isian di aplikasi; data yang tidak ada di Excel dibiarkan.' },
-      ...(ada ? [{ v: 'ganti', judul: 'Timpa semua', ket: `hasilnya sama persis dengan Excel: ${boleh.length} data yang tidak ada di Excel dihapus${tahan.length ? `, ${tahan.length} dipertahankan (RPS sudah diajukan atau disahkan)` : ''}. Data turunannya ikut dihapus.`, kata: 'GANTI', bahaya: true }] : [])];
+      ...(ada && bolehHapus() ? [{ v: 'ganti', judul: 'Timpa semua', ket: `hasilnya sama persis dengan Excel: ${boleh.length} data yang tidak ada di Excel dihapus${tahan.length ? `, ${tahan.length} dipertahankan (RPS sudah diajukan atau disahkan)` : ''}. Data turunannya ikut dihapus.`, kata: 'GANTI', bahaya: true }] : [])];
     const bg = document.createElement('div'); bg.className = 'modal-bg';
     bg.innerHTML = `<div class="modal card wide" role="dialog" aria-modal="true"><h3 style="margin:0 0 8px">Pratinjau impor ${esc(jenis)}</h3><div class="modal-isi">
       <p class="small" id="pv-ring"></p>

@@ -2,7 +2,7 @@
    - RPS satu MK: isi RPS dikembalikan ke kerangka kosong; usulan CPMK/Sub-CPMK dosen MK itu ikut dihapus.
    - Data prodi per tahap (CPL, BoK, bahan kajian, MK, CPMK, Sub-CPMK, RPS): hanya sebelum kurikulum prodi ditetapkan (Kurikulum 2027),
      RPS yang sudah diajukan atau disahkan dipertahankan. Selalu ada konfirmasi dan titik pulih otomatis lebih dulu. */
-import { S, ctx, can, save, saveMany, remove, addLog } from './app.js';
+import { S, ctx, can, save, saveMany, remove, addLog, bolehHapus, PESAN_HAPUS } from './app.js';
 import { DB } from './db.js';
 import { byProdi, rpsOf, ditetapkanProdi } from './rules.js';
 import { rencanaHapus } from './impor.js';
@@ -26,6 +26,7 @@ async function rapikanRujukanSub(pid) {
 
 /** Kosongkan RPS satu MK. Mengembalikan pesan hasil, atau '' bila batal. */
 export async function kosongkanRps(m) {
+  if (!bolehHapus()) return PESAN_HAPUS;
   const r = rpsOf(S, m.id); if (!r) return 'RPS ini memang belum berisi.';
   if (!can('rps', { prodi: m.prodi, mk: m.id })) return 'Anda tidak berwenang mengubah RPS ini.';
   if (kunciRps(r) && ctx.role === 'dosen') return `RPS berstatus ${r.status}. Minta Kaprodi mengembalikannya ke draf lebih dulu.`;
@@ -49,6 +50,7 @@ export function alasanTakBoleh(pid) {
 
 /** Kosongkan data satu tahap milik prodi. Mengembalikan pesan hasil, atau '' bila batal. */
 export async function kosongkanTahap(jenis, pid) {
+  if (!bolehHapus()) return PESAN_HAPUS;
   const al = alasanTakBoleh(pid); if (al) return al;
   const nm = NAMA[jenis];
   if (['cpl', 'bok', 'bk', 'mk'].includes(jenis)) {

@@ -1,7 +1,7 @@
 /* KUREKAM · Ringkasan beban dosen: ringkasan per prodi (homebase, prodi lain, praktisi atau luar), daftar dosen satu baris
    dengan filter dan urutan, kartu per dosen (SKS dan JP teori, praktik, total), dan unduhan Excel. Hanya membaca data. */
 import { S, ctx, esc, icon, openDrawer, rerender, toast } from '../app.js';
-import { beban, fmt, sksWarna } from '../rules.js';
+import { beban, fmt, sksWarna, prodiAktif } from '../rules.js';
 import { head, prodiTag, short, unduh, loadXLSX } from './ui.js';
 
 let fProdi = null, fKel = '', urut = 'tinggi', cari = '';
@@ -23,7 +23,7 @@ const jumlah = (items) => items.reduce((a, i) => ({ sT: a.sT + (+i.m.T || 0) * i
 
 function olah(par) {
   const { rows, P } = beban(S, par);
-  const prodiIds = (S.prodi || []).map(p => p.id);
+  const prodiIds = prodiAktif(S).map(p => p.id);
   const ringkas = prodiIds.map(pid => {
     const g = { internal: new Set(), lintas: new Set(), luar: new Set() }, s = { internal: [], lintas: [], luar: [] };
     rows.forEach(r => { const it = r.items.filter(i => i.m.prodi === pid); if (!it.length) return; const k = kelompok(r, pid); g[k].add(r.d.id); s[k].push(...it); });
@@ -44,7 +44,7 @@ export function rekapHtml(par) {
   let daftar = aktif.filter(r => !fProdi || r.prodi.has(fProdi)).map(r => { const it = fProdi ? r.items.filter(i => i.m.prodi === fProdi) : r.items; return { r, kel: kelompok(r, fProdi), here: jumlah(it) }; });
   daftar = daftar.filter(x => !fKel || x.kel === fKel).filter(x => !cari || String(x.r.d.nama).toLowerCase().includes(cari.toLowerCase()));
   daftar.sort((a, b) => urut === 'rendah' ? a.r.riil - b.r.riil : urut === 'nama' ? String(a.r.d.nama).localeCompare(String(b.r.d.nama), 'id') : b.r.riil - a.r.riil);
-  const prodiOpsi = (S.prodi || []).map(p => `<option value="${esc(p.id)}" ${p.id === fProdi ? 'selected' : ''}>${esc(p.id)}</option>`).join('');
+  const prodiOpsi = prodiAktif(S).map(p => `<option value="${esc(p.id)}" ${p.id === fProdi ? 'selected' : ''}>${esc(p.id)}</option>`).join('');
   return `
   <div class="card" style="margin-top:18px">${head('Ringkasan per prodi', `Semester ${par}. Tiap sel: jumlah dosen, SKS (SKS kurikulum × kelas), dan JP total per minggu untuk MK di prodi itu.`, 'layers', '#14b8a6')}
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prodi</th><th>Dosen homebase prodi ini</th><th>Dosen homebase prodi lain</th><th>Praktisi dan dosen luar</th><th>Total</th><th class="num">MK belum berpengampu</th></tr></thead><tbody>

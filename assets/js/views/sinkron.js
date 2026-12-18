@@ -1,7 +1,7 @@
 /* KUREKAM · Sinkronisasi beban dosen lintas prodi: melihat beban dosen semua prodi, prodi meminta dosen homebase lain mengajar,
    prodi homebase menyetujui atau menolak; persetujuan otomatis membentuk penugasan. Semua prodi dapat melihat rincian MK dosen lintas prodi (hanya baca) dan daftar MK yang belum berpengampu; mengubah penugasan tetap lewat prodi pemilik atau permintaan. Batas beban hanya penanda, tidak mengunci. */
 import { S, ctx, save, rerender, esc, icon, uid, toast, addLog } from '../app.js';
-import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, kelasOf, taAktif, byProdi } from '../rules.js';
+import { prodiAktif, gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, kelasOf, taAktif, byProdi } from '../rules.js';
 import { head, formDrawer, prodiTag, short, unduh } from './ui.js';
 
 let tab = 'dosen', fHome = '', hanyaSisa = false;
@@ -30,7 +30,7 @@ export default function sinkronView(el) {
   const minta = (S.minta || []).slice().sort((a, b) => String(b.t).localeCompare(String(a.t)));
   const tampil = minta.filter(q => ctx.role !== 'prodi' || q.prodiMinta === ctx.prodi || homeD(q.dosen) === ctx.prodi);
   const tunggu = tampil.filter(q => q.status === 'diajukan' && bolehPutus(q)).length;
-  const lengkap = (S.prodi || []).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
+  const lengkap = prodiAktif(S).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
   const rendah = lengkap.filter(x => x.pct < 80);
   const kosong = mkTanpaPengampu(S, par()).slice().sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
   el.innerHTML = `

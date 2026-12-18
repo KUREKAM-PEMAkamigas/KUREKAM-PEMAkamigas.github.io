@@ -1,6 +1,7 @@
 /* KUREKAM · Ruang Pantau (Wakil Direktur I) dan Kinerja Saya (dosen, prodi). */
 import { S, ctx, esc, icon, openDrawer, saveSettings, toast, addLog } from '../app.js';
 import { DB } from '../db.js';
+import { prodiAktif } from '../rules.js';
 import { PERAN } from '../config.js';
 import { chart, PAL, AX } from '../charts.js';
 import { kpi, head, prodiTag, bar, pctColor, unduh, loadXLSX, formDrawer } from './ui.js';
@@ -74,7 +75,7 @@ function tabAktif(box) {
 }
 
 function tabLinimasa(box) {
-  const prodiOpt = S.prodi.map(p => `<option ${saring.prodi === p.id ? 'selected' : ''}>${p.id}</option>`).join('');
+  const prodiOpt = prodiAktif(S).map(p => `<option ${saring.prodi === p.id ? 'selected' : ''}>${p.id}</option>`).join('');
   const L = J.filter(x => (!saring.prodi || x.prodi === saring.prodi) && (!saring.peran || x.peran === saring.peran) && (!saring.jenis || x.jenis === saring.jenis)
     && (!saring.q || (x.nama + ' ' + x.email + ' ' + x.aksi).toLowerCase().includes(saring.q.toLowerCase())));
   box.innerHTML = `<div class="card" style="margin-top:12px">${head('Linimasa aktivitas', `${L.length} kejadian dalam ${rentang} hari`, 'calendar', '#0ea5e9')}
@@ -116,7 +117,7 @@ function tabDosen(box) {
   const L = semua.filter(x => !pf || x.prodi === pf).sort((a, b) => urutDosen === 'tertinggal' ? (a.skor ?? -1) - (b.skor ?? -1) : urutDosen === 'aktif' ? b.hariAktif - a.hariAktif : (b.skor ?? -1) - (a.skor ?? -1));
   const top = L.filter(x => x.skor != null).slice(0, 20);
   box.innerHTML = `<div class="card" style="margin-top:12px">${head('Grafik kerja dosen', `Skor = Hasil ${B.hasil}% + Tepat waktu ${B.tepat}% + Mutu ${B.mutu}%. Hasil dibandingkan jumlah mata kuliah yang ditugaskan.`, 'pulse', '#10b981', `<button class="btn sm" id="kd-bobot">${icon('gear')} Ubah bobot</button>`)}
-    <div class="filters"><select class="inp" id="kd-p" style="width:auto"><option value="">Semua prodi (homebase)</option>${S.prodi.map(p => `<option ${pf === p.id ? 'selected' : ''}>${p.id}</option>`).join('')}</select>
+    <div class="filters"><select class="inp" id="kd-p" style="width:auto"><option value="">Semua prodi (homebase)</option>${prodiAktif(S).map(p => `<option ${pf === p.id ? 'selected' : ''}>${p.id}</option>`).join('')}</select>
       <div class="seg">${[['skor', 'Paling produktif'], ['tertinggal', 'Paling tertinggal'], ['aktif', 'Paling aktif']].map(([k, t]) => `<button data-u="${k}" class="${urutDosen === k ? 'on' : ''}">${t}</button>`).join('')}</div></div>
     <div class="grid g2"><div id="kd-c1" style="height:${Math.max(260, top.length * 22 + 40)}px"></div><div id="kd-c2" style="height:260px"></div></div>
     <div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Dosen</th><th>Prodi</th><th>MK</th><th>Status</th><th>Skor</th><th>Hasil</th><th>Tepat waktu</th><th>Mutu</th><th>Hari aktif</th><th>Sedang mengerjakan</th></tr></thead><tbody>

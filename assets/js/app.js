@@ -4,7 +4,7 @@ import { DB } from './db.js';
 import { kolomSandi, pasangMata } from './auth-ui.js';
 import { buildSeed } from './seed.js';
 import { migrasiLG, setKodeBaku } from './kode.js';
-import { param, gerbangTerbuka, setProdiAktif } from './rules.js';
+import { param, gerbangTerbuka, setProdiAktif, prodiAktif } from './rules.js';
 import { bobotRps, bobotWajib } from './bobotcpl.js';
 import { jadwalkanUmpan } from './sinkron.js';
 import { icon } from './icons.js';
@@ -449,7 +449,7 @@ function renderSide(cur) {
 }
 
 function renderTop(route) {
-  const prodiOpts = (ctx.penyusun ? S.prodi.filter(p => prodiPenyusun().includes(p.id)) : S.prodi).map(p => `<option value="${p.id}" ${p.id === ctx.prodi ? 'selected' : ''}>${p.id}</option>`).join('');
+  const prodiOpts = (ctx.penyusun ? S.prodi.filter(p => prodiPenyusun().includes(p.id)) : prodiAktif(S)).map(p => `<option value="${p.id}" ${p.id === ctx.prodi ? 'selected' : ''}>${p.id}</option>`).join('');
   const dosenOpts = S.dosen.map(d => `<option value="${d.id}" ${d.id === ctx.dosen ? 'selected' : ''}>${esc(d.nama)}</option>`).join('');
   $('#top').innerHTML = `
     <button class="btn ghost menu-btn" id="menuBtn" aria-label="Menu">${icon('menu')}</button>
@@ -467,7 +467,7 @@ function renderTop(route) {
     ${DB.user ? `<button class="btn" id="sandiBtn" title="${esc(DB.user.email)}">${icon('gear')} Kata sandi</button>` : ''}
     ${DB.user ? `<button class="btn" id="logoutBtn">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => { if (lebar()) { const min = document.querySelector('.app').classList.contains('min'); try { localStorage.setItem(PREF_SIDE, min ? 'open' : 'min'); } catch (e) { /* abaikan */ } terapkanSide(route.id); tutupSide(); } else { const o = $('#side').classList.toggle('open'); document.body.classList.toggle('side-open', o); } };
-  const ks = $('#kurSel'); if (ks) ks.onchange = e => { DB.setKurikulum(e.target.value); location.reload(); };
+  const ks = $('#kurSel'); if (ks) ks.onchange = e => { if (e.target.value === '2023') { const aktif = S.prodi.find(p => p.id === ctx.prodi); if (aktif && aktif.usulan) { const b = S.prodi.find(p => !p.usulan); if (b) { ctx.prodi = b.id; saveCtx(); } } } DB.setKurikulum(e.target.value); location.reload(); };
   $('#roleSel').onchange = e => { setPeran(e.target.value); ctx.pilihDev = e.target.value; saveCtx(); route_(); };
   const gs = $('#sandiBtn'); if (gs) gs.onclick = formSandi;
   const sm = $('#simBtn'); if (sm) sm.onclick = () => ubahSimulasi(!dalamSimulasi());

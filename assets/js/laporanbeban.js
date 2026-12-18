@@ -1,6 +1,6 @@
 /* KUREKAM · Laporan beban dan penugasan dosen (Word dan Excel), per prodi atau semua prodi.
    Dipakai sebagai dasar surat tugas dan SK Direktur penugasan mengajar. Hanya membaca data. */
-import { beban, fmt, sksWarna, mkTanpaPengampu, taAktif } from './rules.js';
+import { beban, fmt, sksWarna, mkTanpaPengampu, taAktif, prodiAktif } from './rules.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
 
 const luar = (d) => /praktisi|luar biasa/i.test(d.status || '');
@@ -13,7 +13,7 @@ const urutMk = (a, b) => a.m.prodi.localeCompare(b.m.prodi) || a.m.smt - b.m.smt
 /** Data laporan. pid kosong = semua prodi. */
 export function kumpulBeban(S, par, pid = '') {
   const { rows, P } = beban(S, par);
-  const prodi = (S.prodi || []).filter(p => !pid || p.id === pid);
+  const prodi = prodiAktif(S).filter(p => !pid || p.id === pid);
   const per = prodi.map(p => {
     const dosen = rows.map(r => ({ r, items: r.items.filter(i => i.m.prodi === p.id).sort(urutMk) })).filter(x => x.items.length)
       .sort((a, b) => String(a.r.d.nama).localeCompare(String(b.r.d.nama), 'id'));

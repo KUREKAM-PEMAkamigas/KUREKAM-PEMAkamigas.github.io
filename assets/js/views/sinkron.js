@@ -32,15 +32,29 @@ export default function sinkronView(el) {
   const tunggu = tampil.filter(q => q.status === 'diajukan' && bolehPutus(q)).length;
   const lengkap = prodiAktif(S).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 8 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
   const rendah = lengkap.filter(x => x.pct < 80);
+  /* Penugasan lintas prodi: dosen homebase satu prodi ditugaskan pada MK prodi lain. Langsung berlaku; homebase dapat mengajukan keberatan (tidak mengunci). */
+  const lintasTugas = S.tugas.map(t => { const m = S.mk.find(x => x.id === t.mk), d = S.dosen.find(x => x.id === t.dosen); return m && d ? { t, m, d } : null; })
+    .filter(x => x && x.d.homebase && x.d.homebase !== 'Bersama' && x.d.homebase !== x.m.prodi && (x.m.smt % 2 === 1) === (par() === 'ganjil'))
+    .filter(x => ctx.role !== 'prodi' || x.d.homebase === ctx.prodi || x.m.prodi === ctx.prodi)
+    .sort((a, b) => a.d.homebase.localeCompare(b.d.homebase) || a.d.nama.localeCompare(b.d.nama));
+  const keberatanN = lintasTugas.filter(x => x.t.keberatan).length;
+  const bolehKeberatan = (x) => ['admin', 'developer', 'wadir'].includes(ctx.role) || (ctx.role === 'prodi' && ctx.prodi === x.d.homebase);
+  const rowsById = Object.fromEntries(rows.map(r => [r.d.id, r]));
   const kosong = mkTanpaPengampu(S, par()).slice().sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
   el.innerHTML = `
   ${rendah.length ? `<div class="ribbon warn" style="display:block;margin-bottom:10px">${icon('alert')} <b>Data penugasan belum lengkap di ${rendah.map(x => `${esc(x.id)} (${x.pct}%)`).join(', ')}.</b> Selama penugasan belum diisi, JP total dosen tampak lebih rendah dari kenyataan dan sisa kapasitasnya tampak lebih besar. Gunakan angka di bawah sebagai perkiraan awal, dan ajukan permintaan hanya setelah prodi pemilik dosen mengisi penugasannya.</div>` : ''}
   <div class="ribbon info">${icon('info')} <span><b>Sinkronisasi beban dosen antar prodi.</b> Lihat total JP per minggu seluruh dosen (penanda wajar ${P.bebanRiilMin} sampai ${P.bebanRiilMax} JP; batas bawah dapat diatur khusus per dosen), lalu ajukan permintaan agar dosen homebase prodi lain mengajar di prodi Bapak/Ibu. Prodi homebase dosen yang menyetujui; setelah disetujui, penugasan terbentuk otomatis. Rincian MK dosen di semua prodi dapat dilihat untuk koordinasi (hanya baca). Batas beban hanya penanda dan tidak mengunci penugasan.</span></div>
   <div class="filters" style="margin-top:12px">
     <div class="seg"><button data-p="ganjil" class="${par() === 'ganjil' ? 'on' : ''}">Semester ganjil</button><button data-p="genap" class="${par() === 'genap' ? 'on' : ''}">Semester genap</button></div>
-    <div class="seg"><button data-t="dosen" class="${tab === 'dosen' ? 'on' : ''}">Beban dosen lintas prodi</button><button data-t="kosong" class="${tab === 'kosong' ? 'on' : ''}">MK belum berpengampu (${kosong.length})</button><button data-t="minta" class="${tab === 'minta' ? 'on' : ''}">Permintaan${tunggu ? ` (${tunggu} menunggu)` : ''}</button></div>
+    <div class="seg"><button data-t="dosen" class="${tab === 'dosen' ? 'on' : ''}">Beban dosen lintas prodi</button><button data-t="lintas" class="${tab === 'lintas' ? 'on' : ''}">Dosen kami di prodi lain (${lintasTugas.length}${keberatanN ? ', ' + keberatanN + ' keberatan' : ''})</button><button data-t="kosong" class="${tab === 'kosong' ? 'on' : ''}">MK belum berpengampu (${kosong.length})</button><button data-t="minta" class="${tab === 'minta' ? 'on' : ''}">Permintaan${tunggu ? ` (${tunggu} menunggu)` : ''}</button></div>
   </div>
-  ${tab === 'kosong' ? `
+  ${tab === 'lintas' ? `
+  <div class="card">${head('Penugasan dosen lintas prodi', `Semester ${par()}. Penugasan langsung berlaku dan terhitung pada beban dosen. Kaprodi homebase dapat mengajukan keberatan; penugasan tidak terkunci, keputusan akhir dibahas bersama Wadir I dan Akademik.`, 'link', '#8b5cf6')}
+  <div class="tbl-wrap" style="max-height:640px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th>Mengajar di</th><th>Mata kuliah</th><th class="num">Kelas</th><th class="num">JP MK ini</th><th class="num">JP total dosen</th><th>Status</th><th></th></tr></thead><tbody>
+  ${lintasTugas.map(x => { const b = bebanTugas(S, x.t, P), r = rowsById[x.d.id], k = x.t.keberatan;
+    return `<tr><td><b>${esc(x.d.nama)}</b></td><td>${prodiTag(x.d.homebase)}</td><td>${prodiTag(x.m.prodi)}</td><td>${esc(short(x.m.nama, 40))} <span class="muted small">smt ${x.m.smt}</span></td><td class="num">${x.t.kelas || 0}</td><td class="num">${b ? fmt(b.riil, 1) : ''}</td><td class="num">${r ? fmt(r.riil, 1) : ''} ${r ? `<span class="tag" style="--c:${WARNA[r.k]}">${KL[r.k]}</span>` : ''}</td><td class="small">${k ? `<span class="tag" style="--c:#f0616d">Keberatan homebase</span><div>${esc(k.alasan || '')}</div><div class="muted">${esc(k.oleh || '')} · ${esc(String(k.t || '').slice(0, 10))}</div>` : '<span class="muted">Berlaku</span>'}</td>
+    <td>${bolehKeberatan(x) ? (k ? `<button class="btn sm" data-cabut="${x.t.id}">Cabut keberatan</button>` : `<button class="btn sm danger" data-keb="${x.t.id}">Ajukan keberatan</button>`) : ''}</td></tr>`; }).join('') || '<tr><td colspan="9" class="muted">Belum ada penugasan dosen lintas prodi pada semester ini.</td></tr>'}
+  </tbody></table></div></div>` : tab === 'kosong' ? `
   <div class="card">${head('Mata kuliah yang belum punya pengampu', `Semester ${par()}, semua prodi. Prodi lain dapat menawarkan dosen yang bebannya masih ringan lewat permintaan.`, 'alert', '#f5a524')}
   <div class="tbl-wrap" style="max-height:640px"><table class="tbl"><thead><tr><th>Prodi</th><th>Smt</th><th>Mata kuliah</th><th class="num">SKS (T+P)</th></tr></thead><tbody>${kosong.map(m => `<tr><td>${prodiTag(m.prodi)}</td><td>${m.smt}</td><td>${esc(m.nama)}</td><td class="num">${m.T || 0}+${m.P || 0}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Semua MK sudah punya pengampu.</td></tr>'}</tbody></table></div></div>` : tab === 'dosen' ? `
   <div class="filters"><select class="inp" id="f-home"><option value="">Semua homebase</option>${homes.map(h => `<option ${h === fHome ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>
@@ -66,6 +80,10 @@ export default function sinkronView(el) {
   const cs = el.querySelector('#x-csv'); if (cs) cs.onclick = () => {
     const baris = [['Dosen', 'Homebase', 'JP total', 'Sisa kapasitas', 'Status', 'Beban per prodi'].join(';')].concat(daftar.map(r => { const per = {}; r.items.forEach(i => { per[i.m.prodi] = (per[i.m.prodi] || 0) + i.riil; }); return [r.d.nama, r.d.homebase, fmt(r.riil, 1), fmt(Math.max(0, P.bebanRiilMax - r.riil), 1), KL[r.k], Object.keys(per).map(p => p + ' ' + fmt(per[p], 1)).join(', ')].join(';'); }));
     unduh(new Blob(['﻿' + baris.join('\n')], { type: 'text/csv' }), `Sinkronisasi_Beban_Dosen_${par()}.csv`); };
+  el.querySelectorAll('[data-keb]').forEach(b => b.onclick = () => { const t = S.tugas.find(x => x.id === b.dataset.keb); if (!t) return; const m = S.mk.find(x => x.id === t.mk) || {};
+    formDrawer({ title: 'Ajukan keberatan homebase', sub: `${namaD(t.dosen)} ditugaskan pada ${m.nama} (${m.prodi}). Penugasan tetap berlaku sampai diputuskan bersama.`, obj: { alasan: '' }, fields: [{ k: 'alasan', label: 'Alasan keberatan', type: 'textarea' }],
+      onSave: async (o) => { if (!String(o.alasan || '').trim()) return 'Alasan wajib diisi.'; await save('tugas', { ...t, keberatan: { oleh: ctx.nama || ctx.role, t: new Date().toISOString(), alasan: o.alasan.trim() } }, `Keberatan homebase atas penugasan ${namaD(t.dosen)} pada ${m.nama}`); toast('Keberatan tercatat dan terlihat oleh prodi peminta, Wadir I dan Akademik.'); rerender(); } }); });
+  el.querySelectorAll('[data-cabut]').forEach(b => b.onclick = async () => { const t = S.tugas.find(x => x.id === b.dataset.cabut); if (!t) return; const n = { ...t }; delete n.keberatan; await save('tugas', n, `Cabut keberatan homebase atas penugasan ${namaD(t.dosen)}`); rerender(); });
   el.querySelectorAll('[data-minta]').forEach(b => b.onclick = () => formMinta(b.dataset.minta));
   el.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => putus(b.dataset.ok, true));
   el.querySelectorAll('[data-no]').forEach(b => b.onclick = () => putus(b.dataset.no, false));

@@ -28,7 +28,7 @@ function olah(par) {
     const g = { internal: new Set(), lintas: new Set(), luar: new Set() }, s = { internal: [], lintas: [], luar: [] };
     rows.forEach(r => { const it = r.items.filter(i => i.m.prodi === pid); if (!it.length) return; const k = kelompok(r, pid); g[k].add(r.d.id); s[k].push(...it); });
     const tot = jumlah([].concat(s.internal, s.lintas, s.luar));
-    const mk = (S.mk || []).filter(m => m.prodi === pid && m.smt <= 6 && (m.smt % 2 === 1) === (par === 'ganjil'));
+    const mk = (S.mk || []).filter(m => m.prodi === pid && m.smt <= 8 && (m.smt % 2 === 1) === (par === 'ganjil'));
     const tanpa = mk.filter(m => !S.tugas.some(t => t.mk === m.id)).length;
     return { pid, g, a: { internal: jumlah(s.internal), lintas: jumlah(s.lintas), luar: jumlah(s.luar) }, tot, tanpa, nmk: mk.length };
   }).filter(x => x.tot.jt > 0 || x.nmk);

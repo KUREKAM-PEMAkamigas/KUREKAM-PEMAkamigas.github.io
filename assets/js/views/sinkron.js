@@ -30,7 +30,7 @@ export default function sinkronView(el) {
   const minta = (S.minta || []).slice().sort((a, b) => String(b.t).localeCompare(String(a.t)));
   const tampil = minta.filter(q => ctx.role !== 'prodi' || q.prodiMinta === ctx.prodi || homeD(q.dosen) === ctx.prodi);
   const tunggu = tampil.filter(q => q.status === 'diajukan' && bolehPutus(q)).length;
-  const lengkap = prodiAktif(S).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
+  const lengkap = prodiAktif(S).map(p => { const mk = byProdi(S.mk, p.id).filter(m => m.smt <= 8 && (m.smt % 2 === 1) === (par() === 'ganjil')), tanpa = mkTanpaPengampu(S, par()).filter(m => m.prodi === p.id).length; return { id: p.id, n: mk.length, pct: mk.length ? Math.round((mk.length - tanpa) / mk.length * 100) : 0 }; }).filter(x => x.n);
   const rendah = lengkap.filter(x => x.pct < 80);
   const kosong = mkTanpaPengampu(S, par()).slice().sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
   el.innerHTML = `
@@ -74,7 +74,7 @@ export default function sinkronView(el) {
 
 function formMinta(dosenId) {
   const prodiMinta = ctx.role === 'prodi' ? ctx.prodi : '';
-  const mkOpsi = (ctx.role === 'prodi' ? byProdi(S.mk, ctx.prodi) : S.mk).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par() === 'ganjil'));
+  const mkOpsi = (ctx.role === 'prodi' ? byProdi(S.mk, ctx.prodi) : S.mk).filter(m => m.smt <= 8 && (m.smt % 2 === 1) === (par() === 'ganjil'));
   const x = { dosen: dosenId || '', mk: '', kelas: 0, porsiT: 1, porsiP: 1, catatan: '' };
   const dosenOpsi = S.dosen.filter(d => !prodiMinta || d.homebase !== prodiMinta);
   formDrawer({ title: 'Ajukan permintaan dosen', sub: 'Prodi homebase dosen akan memutuskan. Beban dosen setelah disetujui dihitung otomatis.', obj: x,

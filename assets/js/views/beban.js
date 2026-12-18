@@ -139,7 +139,7 @@ function jalanTab(P) {
 }
 
 let hasilTugas = '';
-const mkTugas = (par) => (ctx.role === 'prodi' ? byProdi(S.mk, ctx.prodi) : S.mk).filter(m => m.smt <= 6 && (m.smt % 2 === 1) === (par === 'ganjil')).filter(m => !fHome || fHome === 'Bersama' || m.prodi === fHome).sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
+const mkTugas = (par) => (ctx.role === 'prodi' ? byProdi(S.mk, ctx.prodi) : S.mk).filter(m => m.smt <= 8 && (m.smt % 2 === 1) === (par === 'ganjil')).filter(m => !fHome || fHome === 'Bersama' || m.prodi === fHome).sort((a, b) => a.prodi.localeCompare(b.prodi) || a.smt - b.smt);
 const bolehTugas = () => ['prodi', 'admin', 'developer', 'wadir', 'akademik'].includes(ctx.role);
 function tugasTab(par, P) {
   const mk = mkTugas(par);
@@ -181,7 +181,7 @@ function bindTugas(el, par) {
       onSave: async (o) => { if (!['admin', 'developer'].includes(ctx.role) && !gerbangTerbuka(S, m.prodi)) return PESAN_BELUM_TETAP; o.id = o.id || uid('T-' + m.id); o.ta = o.ta || taAktif(S); o.mk = m.id; o.prodi = m.prodi; o.kelas = +o.kelas || 0; const st = +o.sksT || 0, sp = +o.sksP || 0; if (st > m.T + 1e-9 || sp > m.P + 1e-9) return `SKS yang diampu tidak boleh melebihi SKS MK (teori ${m.T}, praktik ${m.P}).`; if (!st && !sp) return 'Isi SKS teori atau praktik yang diampu dosen ini.'; o.porsiT = m.T ? st / m.T : 0; o.porsiP = m.P ? sp / m.P : 0; o.koordinator = o.peran === 'koordinator'; delete o.peran; delete o.sksT; delete o.sksP; if (!o.kelas) return 'Jumlah kelas wajib diisi.'; if (o.koordinator) for (const q of S.tugas.filter(q => q.mk === m.id && q.id !== o.id && q.koordinator)) await save('tugas', { ...q, koordinator: false }, 'Koordinator MK diganti'); await save('tugas', o, `Tugaskan ${(S.dosen.find(d => d.id === o.dosen) || {}).nama} pada ${m.nama}`); rerender(); },
       onDelete: x.id ? async () => { await remove('tugas', x.id, `Hapus penugasan ${m.nama}`); rerender(); } : null });
   };
-  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const m = S.mk.find(x => x.id === b.dataset.add); form({ kelas: kelasOf(S, m.prodi, m.smt), porsiT: 1, porsiP: 1, koordinator: false, dosen: (S.dosen.find(d => d.homebase === m.prodi) || {}).id }, m); });
+  el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { const m = S.mk.find(x => x.id === b.dataset.add); form({ kelas: kelasOf(S, m.prodi, m.smt) || 1, porsiT: 1, porsiP: 1, koordinator: false, dosen: (S.dosen.find(d => d.homebase === m.prodi) || {}).id }, m); });
   el.querySelectorAll('.tag.pick.click').forEach(t => t.onclick = () => { const x = S.tugas.find(y => y.id === t.dataset.tg); form({ ...x }, S.mk.find(m => m.id === x.mk)); });
   void par; void sksOf;
 }

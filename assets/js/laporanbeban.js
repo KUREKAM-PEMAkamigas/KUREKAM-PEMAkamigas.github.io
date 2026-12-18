@@ -19,7 +19,7 @@ export function kumpulBeban(S, par, pid = '') {
       .sort((a, b) => String(a.r.d.nama).localeCompare(String(b.r.d.nama), 'id'));
     const g = { internal: 0, lintas: 0, luar: 0 }, jp = { internal: 0, lintas: 0, luar: 0 }, sk = { internal: 0, lintas: 0, luar: 0 };
     dosen.forEach(x => { const k = luar(x.r.d) ? 'luar' : x.r.d.homebase === p.id ? 'internal' : 'lintas', t = jml(x.items); g[k]++; jp[k] += t.jt; sk[k] += t.sT + t.sP; });
-    const mk = (S.mk || []).filter(m => m.prodi === p.id && m.smt <= 6 && (m.smt % 2 === 1) === (par === 'ganjil'));
+    const mk = (S.mk || []).filter(m => m.prodi === p.id && m.smt <= 8 && (m.smt % 2 === 1) === (par === 'ganjil'));
     const kosong = mkTanpaPengampu(S, par).filter(m => m.prodi === p.id).sort((a, b) => a.smt - b.smt || String(a.kode).localeCompare(String(b.kode)));
     return { p, dosen, g, jp, sk, kosong, nmk: mk.length, tot: jml([].concat(...dosen.map(x => x.items))) };
   });

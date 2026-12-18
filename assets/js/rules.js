@@ -426,7 +426,7 @@ export function beban(S, paritas = 'ganjil') {
   return { rows, P };
 }
 export function mkTanpaPengampu(S, paritas = 'ganjil') {
-  return S.mk.filter(m => m.smt <= 6 && ((m.smt % 2 === 1) === (paritas === 'ganjil')) && !S.tugas.some(t => t.mk === m.id));
+  return S.mk.filter(m => m.smt <= 8 && ((m.smt % 2 === 1) === (paritas === 'ganjil')) && !S.tugas.some(t => t.mk === m.id));
 }
 export const warnaGrup = (g) => (GRUP[g] || {}).c || '#64748b';
 

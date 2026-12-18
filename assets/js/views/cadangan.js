@@ -1,7 +1,7 @@
 /* KUREKAM · Cadangan & Keamanan: titik pulih, status cadangan harian ke Drive, dan daftar periksa keamanan */
 import { S, ctx, rerender, esc, icon, toast, addLog } from '../app.js';
 import { DB } from '../db.js';
-import { head, tanya, unduh } from './ui.js';
+import { head, tanya, tanyaSandi, unduh } from './ui.js';
 import { buatTitikPulih, daftarTitikPulih, pulihkan, hapusTitikPulih, berkasTitikPulih, buatTitikProdi, daftarTitikProdi, bacaTitikProdi, berkasTitikProdi } from '../pulih.js';
 import { pulihkanProdi } from '../penetapan.js';
 import { ditetapkanProdi, prodiBerjalan } from '../rules.js';
@@ -101,10 +101,10 @@ function cadanganSemua(el) {
     const bu = el.querySelector('#c-unduh');
     if (bu) bu.onclick = () => { const o = {}; Object.keys(S).forEach(k => { o[k] = k === 'settings' ? [S.settings] : S[k]; }); unduh(new Blob([JSON.stringify(o)], { type: 'application/json' }), `kurekam-cadangan-${new Date().toISOString().slice(0, 10)}.json`); };
     el.querySelectorAll('[data-u]').forEach(b => { b.onclick = () => sibuk(b, async () => { const m = cari(b.dataset.u); unduh(await berkasTitikPulih(m), `kurekam-titik-pulih-${m.t.slice(0, 10)}.json`); }); });
-    el.querySelectorAll('[data-h]').forEach(b => { b.onclick = () => sibuk(b, async () => { const m = cari(b.dataset.h); if (!(await tanya(`Hapus titik pulih ${wkt(m.t)}?`, 'Hapus'))) return; await hapusTitikPulih(m); toast('Titik pulih dihapus.'); rerender(); }); });
+    el.querySelectorAll('[data-h]').forEach(b => { b.onclick = () => sibuk(b, async () => { const m = cari(b.dataset.h); if (!(await tanyaSandi(`Hapus titik pulih ${wkt(m.t)}?`, 'Hapus'))) return; await hapusTitikPulih(m); toast('Titik pulih dihapus.'); rerender(); }); });
     el.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => sibuk(b, async () => {
       const m = cari(b.dataset.p);
-      if (!(await tanya(`Seluruh data kurikulum akan diganti dengan isi titik pulih ${wkt(m.t)} (${(m.n || {}).mk || 0} MK, ${(m.n || {}).cpmk || 0} CPMK). Perubahan sesudah waktu itu hilang, tetapi titik pengaman dibuat dulu. Lanjutkan?`, 'Pulihkan'))) return;
+      if (!(await tanyaSandi(`Seluruh data kurikulum akan diganti dengan isi titik pulih ${wkt(m.t)} (${(m.n || {}).mk || 0} MK, ${(m.n || {}).cpmk || 0} CPMK). Perubahan sesudah waktu itu hilang, tetapi titik pengaman dibuat dulu. Lanjutkan?`, 'Pulihkan'))) return;
       const n = await pulihkan(m); await addLog('Pulihkan data dari titik pulih ' + m.t); toast(`${n} kelompok data dipulihkan. Memuat ulang…`); setTimeout(() => location.reload(), 900);
     }); });
   })();

@@ -89,6 +89,13 @@ export const DB = {
   /** true bila sesi ini masuk dengan kata sandi yang BUKAN kata sandi awal (berarti pengguna sudah punya kata sandi sendiri, misalnya lewat email atur ulang); null bila tidak diketahui (sesi tersimpan). */
   get masukDenganSandiSendiri() { return user && sandiPakai != null ? String(sandiPakai).trim().toLowerCase() !== String(user.email || '').toLowerCase() : null; },
   async logout() { if (auth) await auth.signOut(); user = null; sandiPakai = null; },
+  /** Periksa kata sandi akun yang sedang masuk (untuk tindakan berisiko). Di luar Firestore selalu true. */
+  async verifikasiSandi(pass) {
+    if (mode !== 'firebase') return true;
+    if (!user || !pass) return false;
+    try { await user.reauthenticateWithCredential(window.firebase.auth.EmailAuthProvider.credential(user.email, String(pass))); return true; }
+    catch (e) { return false; }
+  },
   /** Ganti kata sandi akun yang sedang masuk. Kata sandi lama diminta ulang demi keamanan. */
   async gantiSandi(lama, baru) {
     /* Sesi yang baru masuk boleh langsung mengganti sandi. Verifikasi ulang hanya bila Firebase memintanya. */

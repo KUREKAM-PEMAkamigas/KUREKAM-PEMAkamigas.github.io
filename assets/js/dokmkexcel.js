@@ -422,6 +422,7 @@ export async function imporDokMk(file, pid, modePaksa = null) {
   const mode = modePaksa || await pratinjauImpor({ jenis: `dokumen MK (${o.adaLembar.join(', ')})`, baru: plan.tambah.baru, ubah: plan.tambah.ubah, tetap: plan.tambah.tetap, lewat, catatan, pilihan: PILIHAN_DOKMK, rencana: (md) => plan[md] });
   if (!mode) return;
   const R = plan[mode], { simpan } = R;
+  if (mode === 'timpa' || R.tugasHapus.length || R.hapus.length) { const { tanyaSandi } = await import('./views/ui.js'); if (!(await tanyaSandi('Impor Excel mode ini dapat mengosongkan isian dan mencabut penugasan pada mata kuliah di berkas.', 'Lanjutkan'))) { toast('Impor dibatalkan.'); return; } }
   for (const mk of o.mkBaru.values()) {
     if (!simpan.some(r => r.mk === mk.id)) continue;
     await save('mk', mk, `MK usulan dari Excel dokumen MK: ${mk.nama} (${mk.prodi})`);

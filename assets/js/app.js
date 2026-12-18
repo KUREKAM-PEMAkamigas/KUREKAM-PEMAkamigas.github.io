@@ -232,6 +232,7 @@ export async function resetData() { const d = buildSeed(); for (const c of Objec
 /** opsi.tanpaBersama: jangan menulis ulang koleksi yang dipakai bersama (dosen, prodi, riset, pengguna) dari salinan memori peramban,
     supaya impor satu prodi tidak menimpa data dosen atau prodi lain bila salinan memori itu usang atau tidak lengkap. */
 export async function replaceData(d, opsi = {}) {
+  if (!opsi.tanpaSandi) { const { tanyaSandi } = await import('./views/ui.js'); if (!(await tanyaSandi('Penggantian data massal (impor "ganti semua" atau pemulihan titik pulih) akan mengganti data yang ada.', 'Lanjutkan'))) throw new Error('Dibatalkan: kata sandi tidak dimasukkan atau tidak cocok.'); }
   const BERSAMA = ['prodi', 'dosen', 'riset', 'pengguna'];
   bersihkanGerbang();
   const ringkasGanti = Object.keys(d).filter(c => KOL_PEKA[c] && Array.isArray(d[c]) && Array.isArray(S[c]) && !(opsi.tanpaBersama && BERSAMA.includes(c))).map(c => `${KOL_PEKA[c]} ${S[c].length} menjadi ${d[c].length}`);

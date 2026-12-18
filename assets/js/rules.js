@@ -410,7 +410,7 @@ export function beban(S, paritas = 'ganjil') {
     if (/magang|tugas akhir/i.test(b.m.kel)) return;
     const r = idx[t.dosen]; r.items.push({ t, ...b }); r.nominal += b.nominal; r.riil += b.riil; r.riilT += b.riilT; r.riilP += b.riilP; r.prodi.add(b.m.prodi);
   });
-  rows.forEach(r => { r.k = r.riil > P.bebanRiilMax ? 'bad' : r.riil < P.bebanRiilMin ? 'near' : 'ok'; r.selisih = r.riil - r.nominal; });
+  rows.forEach(r => { const bm = parseFloat(r.d.bebanMin); r.min = Number.isFinite(bm) ? bm : P.bebanRiilMin; r.k = r.riil > P.bebanRiilMax ? 'bad' : r.riil < r.min ? 'near' : 'ok'; r.selisih = r.riil - r.nominal; });
   return { rows, P };
 }
 export function mkTanpaPengampu(S, paritas = 'ganjil') {

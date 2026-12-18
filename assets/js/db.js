@@ -4,7 +4,7 @@
    Seluruh data dimuat ke memori saat mulai; setiap perubahan ditulis per dokumen. */
 import { FIREBASE_CONFIG } from './config.js';
 
-export const COLLECTIONS = ['prodi', 'dosen', 'pl', 'cpl', 'pi', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real', 'bok', 'bk', 'mk', 'cpmk', 'sub', 'rps', 'tugas', 'revisi', 'lama', 'ajar', 'jadwal', 'riset', 'pengguna', 'log', 'settings'];
+export const COLLECTIONS = ['prodi', 'dosen', 'pl', 'cpl', 'pi', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real', 'bok', 'bk', 'mk', 'cpmk', 'sub', 'rps', 'tugas', 'revisi', 'lama', 'ajar', 'jadwal', 'riset', 'minta', 'pengguna', 'log', 'settings'];
 const LS = 'kurekam_';
 const LS_KUR = 'kurekam_kurikulum';
 /* Kurikulum aktif: '2027' (utama) atau '2023' (data terpisah, awalan kur23_). Koleksi bersama dipakai kedua kurikulum. */
@@ -138,7 +138,7 @@ export const DB = {
     await Promise.all(COLLECTIONS.map(async (c) => {
       if (mode === 'firebase') {
         /* Log aktivitas terus bertambah: cukup 400 terbaru (yang dipakai aplikasi), supaya masuk tidak makin lambat. */
-        let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get({ source: 'server' }); } } else snap = await fs.collection(nm(c)).get({ source: 'server' });
+        let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get({ source: 'server' }); } } else if (c === 'minta') { try { snap = await fs.collection(nm(c)).get({ source: 'server' }); } catch (e) { console.warn('Koleksi permintaan dosen belum dapat dibaca (aturan Firestore belum memuat kur_minta):', e.message); out[c] = []; return; } } else snap = await fs.collection(nm(c)).get({ source: 'server' });
         out[c] = snap.docs.map(d => d.data());
       }
       else { try { out[c] = JSON.parse(lsGet(lk(c)) || '[]'); } catch (e) { out[c] = []; } }

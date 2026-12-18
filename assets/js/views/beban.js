@@ -5,12 +5,14 @@ import { imporPenugasan } from './induk.js';
 import { chart, AX } from '../charts.js';
 import { buatTitikProdi } from '../pulih.js';
 import { gerbangTerbuka, PESAN_BELUM_TETAP, beban, bebanTugas, mkTanpaPengampu, param, fmt, sksOf, kelasOf, taAktif, durasi, byProdi, dosenUtamaMk } from '../rules.js';
+import { rekapHtml, rekapBind } from './rekapbeban.js';
 import { head, formDrawer, kpi, animateCounts, stTag, prodiTag, short, bar, unduh, loadXLSX } from './ui.js';
 
-let fHome = '', tabB = 'rekap';
+let fHome = '', tabB = 'ringkas';
 const KL = { ok: 'Wajar', near: 'Di bawah batas', bad: 'Melebihi batas' };
 
 export default function bebanView(el) {
+  if (ctx.role === 'dosen' && tabB === 'ringkas') tabB = 'rekap';
   const par = S.settings.paritas || 'ganjil';
   const { rows: semua, P } = beban(S, par);
   /* Pengguna prodi hanya melihat dosen yang ditugaskan di prodinya; dosen lintas prodi tampil di tiap prodi yang menugaskannya (JP total tetap beban keseluruhan). */
@@ -34,14 +36,14 @@ export default function bebanView(el) {
   </div>
   <div class="filters" style="margin-top:16px">
     <div class="seg"><button data-p="ganjil" class="${par === 'ganjil' ? 'on' : ''}">Semester ganjil</button><button data-p="genap" class="${par === 'genap' ? 'on' : ''}">Semester genap</button></div>
-    <div class="seg"><button data-t="rekap" class="${tabB === 'rekap' ? 'on' : ''}">Rekap beban</button><button data-t="tugas" class="${tabB === 'tugas' ? 'on' : ''}">Penugasan per MK</button><button data-t="jalan" class="${tabB === 'jalan' ? 'on' : ''}">Beban kurikulum berjalan</button></div>
+    <div class="seg">${ctx.role !== 'dosen' ? `<button data-t="ringkas" class="${tabB === 'ringkas' ? 'on' : ''}">Ringkasan</button>` : ''}<button data-t="rekap" class="${tabB === 'rekap' ? 'on' : ''}">Rekap beban</button><button data-t="tugas" class="${tabB === 'tugas' ? 'on' : ''}">Penugasan per MK</button><button data-t="jalan" class="${tabB === 'jalan' ? 'on' : ''}">Beban kurikulum berjalan</button></div>
     ${ctx.role !== 'dosen' ? `<select class="inp" id="f-home"><option value="">Semua homebase</option>${homes.map(h => `<option ${h === fHome ? 'selected' : ''}>${h}</option>`).join('')}</select>` : ''}
     <button class="btn sm" id="csv">${icon('download')} Unduh CSV</button>
     <button class="btn sm" id="bak-xl" title="Berkas Excel berisi seluruh penugasan (ganjil dan genap), format sama dengan templat impor">${icon('download')} Unduh cadangan penugasan (Excel)</button>
     ${ctx.prodi && ctx.role !== 'dosen' ? `<button class="btn sm" id="bak-now">${icon('layers')} Cadangkan prodi sekarang</button>` : ''}
     <span class="small" style="color:var(--mut)">${lingkup ? `Menampilkan dosen yang ditugaskan di prodi ${lingkup}; JP total adalah beban keseluruhan dosen, termasuk di prodi lain. ` : ''}Cadangan otomatis dibuat setiap penugasan berubah (menu Cadangan &amp; Keamanan).</span>
   </div>
-  ${tabB === 'rekap' ? `
+  ${tabB === 'ringkas' ? rekapHtml(par) : tabB === 'rekap' ? `
   <div class="grid g-21">
     <div class="card">${head('SKS kurikulum dibanding JP total', 'Garis putus-putus = batas maksimal. Selisih keduanya adalah jam praktik yang selama ini tidak terlihat.', 'user', '#f5a524')}<div class="chart" style="height:${Math.max(320, view.filter(r => r.items.length).length * 22 + 60)}px" id="c-b"></div></div>
     <div class="grid" style="align-content:start">
@@ -72,6 +74,7 @@ export default function bebanView(el) {
     unduh(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' }), `beban-dosen-${par}.csv`);
   };
 
+  if (tabB === 'ringkas') rekapBind(el, par);
   if (tabB === 'rekap') {
     const vv = view.filter(r => r.items.length).slice().reverse();
     chart(el.querySelector('#c-b'), { tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } }, legend: { top: 0 }, grid: { left: 8, right: 30, top: 30, bottom: 8, containLabel: true },

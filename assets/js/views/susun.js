@@ -193,7 +193,7 @@ export function cplView(el) {
         if (!ada) { if (ranahSnd(k) !== r) return `Kode harus berawalan ${r} disusul nomor, misalnya ${kodeSnd(r, 6)}.`; if (sn0.master[r].some(x => x.kode === k)) return `Kode ${k} sudah ada.`; }
         await simpanSnd(r, k, o.teks.trim(), ada ? 'Ubah bunyi' : 'Tambah');
       },
-      onDelete: ada && !ada.baku ? async () => { if (pakai.length) throw new Error(`Unsur ${kode} masih dikaitkan CPL ${pakai.map(c => c.kode).join(', ')}. Lepas dulu dari CPL itu.`); await simpanSnd(r, kode, null, 'Hapus'); } : null });
+      onDelete: ada ? async () => { if (pakai.length) throw new Error(`Unsur ${kode} masih dikaitkan CPL ${pakai.map(c => c.kode).join(', ')}. Lepas dulu dari CPL itu.`); await simpanSnd(r, kode, null, 'Hapus'); } : null });
   };
   el.querySelectorAll('[data-snd-tambah]').forEach(b => b.onclick = () => formSnd(b.dataset.sndTambah));
   const bS = el.querySelector('#snd-salin');

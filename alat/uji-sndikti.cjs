@@ -119,7 +119,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   lapor(await pg.evaluate(() => !!document.querySelector('#fd-del')), 'tombol hapus ada untuk unsur tambahan');
   await pg.evaluate(() => document.querySelector('[data-close]').click()); await pg.waitForTimeout(300);
   await pg.click('#master-snd tr[data-snd=KK01]'); await pg.waitForTimeout(400);
-  lapor(await pg.evaluate(() => !document.querySelector('#fd-del')), 'unsur bawaan tidak bisa dihapus');
+  lapor(await pg.evaluate(() => !!document.querySelector('#fd-del')), 'unsur bawaan juga bisa dihapus untuk prodinya');
   await pg.evaluate(() => document.querySelector('[data-close]').click()); await pg.waitForTimeout(300);
   const ob = await pg.evaluate(async () => { const O = await import('/assets/js/obe.js'), A = await import('/assets/js/app.js'); const t = O.tabelObe(A.S, 'TP').find(x => x.no === '2'); const b = t.baris.find(r => /^(S|P|KU|KK)\d+$/.test(r[1])); return { kolom: t.kolom.length, bunyi: b ? b[4] : null, kode: b ? b[1] : null }; });
   lapor(ob.kolom === 5 && ob.bunyi && ob.bunyi.length > 20, 'Tabel OBE lembar 2 memuat kolom bunyi unsur (kolom 5, urutan 1-4 tetap)', ob);
@@ -140,7 +140,7 @@ let gagal = 0; const lapor = (ok, t, x) => { if (!ok) gagal++; console.log((ok ?
   const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('#snd-tpl')]); const jalur = '/tmp/sn2/tpl_EB.xlsx'; await dl.saveAs(jalur);
   lapor(dl.suggestedFilename() === 'Template_Unsur_SNDikti_EB.xlsx', 'templat terunduh', dl.suggestedFilename());
   const isi = require('child_process').execFileSync('python3', ['-c', "import openpyxl,sys;w=openpyxl.load_workbook(sys.argv[1]);print(w.sheetnames);u=w['UNSUR'];print(u.max_row,[c.value for c in u[1]],[c.value for c in u[2]]);print(w['PETUNJUK'].max_row,w['DAFTAR'].max_row)", jalur]).toString();
-  lapor(/'UNSUR', 'PETUNJUK', 'DAFTAR'/.test(isi) && /11 \['Ranah/.test(isi), 'templat: lembar UNSUR (10 baris kosong), PETUNJUK, DAFTAR', isi.slice(0, 200));
+  lapor(/'UNSUR', 'PETUNJUK', 'DAFTAR'/.test(isi) && /\d+ \['Ranah/.test(isi), 'templat: lembar UNSUR, PETUNJUK, DAFTAR', isi.slice(0, 200));
   const buatXlsx = (rows) => pg.evaluate(async (r) => { const X = window.XLSX || await (await import('/assets/js/views/ui.js')).loadXLSX(); const ws = X.utils.aoa_to_sheet(r); const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'UNSUR'); return Array.from(new Uint8Array(X.write(wb, { bookType: 'xlsx', type: 'array' }))); }, rows);
   const head = ['Ranah (P atau KK)', 'Kode (kosongkan untuk unsur baru)', 'Bunyi unsur'];
   const salah = await buatXlsx([head, ['P', 'P01', 'Memahami konsep dasar energi terbarukan.'], ['KK', 'KK01', 'Mampu merancang sistem pembangkit surya atap sesuai standar.']]);

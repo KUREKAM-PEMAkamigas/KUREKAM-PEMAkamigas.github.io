@@ -150,6 +150,20 @@ export function tanya(pesan, ya = 'Ya, lanjutkan') {
     document.body.appendChild(bg); bg.querySelector('[data-y]').focus();
   });
 }
+/** Konfirmasi tindakan berisiko dengan kata sandi akun (Firestore). Di mode lokal cukup konfirmasi biasa. */
+export async function tanyaSandi(pesan, ya = 'Ya, lanjutkan') {
+  const { DB } = await import('../db.js');
+  if (DB.mode !== 'firebase') return tanya(pesan, ya);
+  return new Promise(res => {
+    const bg = document.createElement('div'); bg.className = 'modal-bg';
+    bg.innerHTML = `<div class="modal card" role="alertdialog" aria-modal="true"><p>${esc(pesan)}</p><p class="small muted">Tindakan ini berisiko menghapus atau mengganti data. Masukkan kata sandi akun Anda untuk melanjutkan.</p><input type="password" class="inp" data-p autocomplete="current-password" placeholder="Kata sandi akun" style="width:100%;margin:8px 0"><div class="small" data-e style="color:#d33;min-height:18px"></div><div class="drawer-act"><div class="sp"></div><button class="btn ghost" data-n>Batal</button><button class="btn pri" data-y>${esc(ya)}</button></div></div>`;
+    const done = (v) => { bg.remove(); res(v); }, inp = bg.querySelector('[data-p]'), er = bg.querySelector('[data-e]'), by = bg.querySelector('[data-y]');
+    const kirim = async () => { by.disabled = true; er.textContent = ''; const ok = await DB.verifikasiSandi(inp.value); if (ok) done(true); else { by.disabled = false; er.textContent = 'Kata sandi tidak cocok.'; inp.select(); } };
+    by.onclick = kirim; inp.addEventListener('keydown', e => { if (e.key === 'Enter') kirim(); });
+    bg.querySelector('[data-n]').onclick = () => done(false);
+    document.body.appendChild(bg); inp.focus();
+  });
+}
 /** Dialog tiga pilihan: 'ya', 'buang', atau 'batal'. */
 export function tanya3(pesan, ya, buang, batal) {
   return new Promise(res => {

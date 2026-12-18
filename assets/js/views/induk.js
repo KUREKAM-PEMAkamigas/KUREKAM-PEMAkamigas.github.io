@@ -6,7 +6,7 @@ import { DB, getFirebaseConfig, saveFirebaseConfig, buatTautanFirebase } from '.
 import { PARAM_DEFAULT, KELOMPOK, KAT_IABEE, GRUP, APP, PERAN, MENU_PERAN } from '../config.js';
 import { param, fmt, KMAP, kelasOf, taAktif, daftarTa, kelasTa, RANAH_CPL, HURUF_IABEE, JABATAN_PRODI } from '../rules.js';
 import { daftarTarget, unduhRevisi } from './kesesuaian.js';
-import { head, formDrawer, prodiTag, ro, tanya, unduh, loadXLSX } from './ui.js';
+import { head, formDrawer, prodiTag, ro, tanya, tanyaSandi, unduh, loadXLSX } from './ui.js';
 import { DATA_HEAD, JP_DEFAULT } from './bebanprodi.js';
 import { imporObe } from '../obeimpor.js';
 import { unduhTemplat2023 } from '../templat2023.js';
@@ -188,7 +188,7 @@ function tDosen(el, ed) {
     fields: [{ k: 'nama', label: 'Nama lengkap dan gelar', full: true }, { k: 'nip', label: 'NIP' }, { k: 'nidn', label: 'NIDN/NIDK/NUPTK' }, { k: 'homebase', label: 'Homebase', type: 'select', opts: homes.map(h => ({ v: h, t: h })) }, { k: 'jabatan', label: 'Jabatan fungsional', type: 'select', opts: JAB_FUNGS.map(j => ({ v: j, t: j })) }, { k: 'pendidikan', label: 'Pendidikan terakhir' }, { k: 'bidang', label: 'Bidang keahlian' }, { k: 's1', label: 'Bidang ilmu S1', ph: 'Teknik Perminyakan' }, { k: 's2', label: 'Bidang ilmu S2', ph: 'Teknik Perminyakan' }, { k: 's3', label: 'Bidang ilmu S3 (bila ada)' }, { k: 'sertifikasi', label: 'Sertifikasi kompetensi', type: 'textarea', ph: 'Pisahkan dengan koma, misalnya: Well Control IWCF, Ahli K3 Migas, Asesor BNSP', help: 'Dipakai untuk mencocokkan dosen dengan kompetensi MK inti (indikator 10 IABEE). Tulis nama sertifikasinya, tanpa nomor sertifikat.' }, { k: 'status', label: 'Status', type: 'select', opts: ['', 'Tugas belajar', 'Praktisi', 'Dosen luar biasa'].map(j => ({ v: j, t: j || 'Aktif mengajar' })) },
       { k: 'prodiAjar', label: 'Juga mengajar di prodi (selain homebase)', type: 'multi', opts: S.prodi.map(p => ({ v: p.id, t: p.id, title: p.nama })) }],
     onSave: async (o) => { if (!o.nama) return 'Nama wajib diisi.'; o.id = o.id || uid('D'); await save('dosen', o, `Simpan dosen ${o.nama}`); rerender(); },
-    onDelete: d.id ? async () => { const n = S.tugas.filter(t => t.dosen === d.id); for (const t of n) await remove('tugas', t.id); await remove('dosen', d.id, `Hapus dosen ${d.nama} beserta ${n.length} penugasan`); rerender(); } : null });
+    onDelete: d.id ? async () => { const n = S.tugas.filter(t => t.dosen === d.id); if (!(await tanyaSandi(`Hapus dosen ${d.nama} beserta ${n.length} penugasannya?`, 'Hapus'))) return; for (const t of n) await remove('tugas', t.id); await remove('dosen', d.id, `Hapus dosen ${d.nama} beserta ${n.length} penugasan`); rerender(); } : null });
   if (ed) { el.querySelector('#d-add').onclick = () => form({ homebase: fH && fH !== '' ? fH : 'Bersama', jabatan: 'Lektor', prodiAjar: [] }); el.querySelector('#d-imp').onclick = () => { tab = 'impor'; rerender(); }; el.querySelectorAll('tr[data-d]').forEach(tr => tr.onclick = () => form({ ...S.dosen.find(x => x.id === tr.dataset.d) })); }
 }
 
@@ -599,7 +599,7 @@ export async function imporPenugasan(X, wb) {
   const smtMk = (id) => +((S.mk.find(x => x.id === id) || {}).smt) || 0, parBerkas = new Set(docs.map(q => smtMk(q.mk) % 2));
   /* Hanya penugasan semester sejenis (ganjil atau genap) dengan isi berkas yang boleh ikut dihapus; semester lain tidak disentuh. */
   const sisa = S.tugas.filter(q => (q.ta || TA) === TA && prodiBerkas.has(q.prodi) && !idBerkas.has(q.id) && parBerkas.has(smtMk(q.mk) % 2)); let dihapus = 0;
-  if (sisa.length && await tanya(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Contoh yang akan dihapus: ${[...new Set(sisa.map(q => (S.mk.find(x => x.id === q.mk) || {}).nama || q.mk))].slice(0, 6).join('; ')}. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
+  if (sisa.length && await tanyaSandi(`Ada ${sisa.length} penugasan dosen lama pada prodi ${[...prodiBerkas].join(', ')} yang tidak ada di Excel (hanya tahun ajaran ${TA} dan semester sejenis dengan isi Excel). Contoh yang akan dihapus: ${[...new Set(sisa.map(q => (S.mk.find(x => x.id === q.mk) || {}).nama || q.mk))].slice(0, 6).join('; ')}. Hapus agar hasilnya sama persis dengan Excel? Pilih "Tambah saja" untuk membiarkannya.`, 'Hapus yang tidak ada di Excel')) {
     await titikOtomatis('Sebelum impor penugasan (ganti semua)');
     for (const q of prodiBerkas) await buatTitikProdi(q, 'Sebelum impor penugasan (ganti semua) ' + q, 'sebelum');
     for (const q of sisa) await remove('tugas', q.id); dihapus = sisa.length;

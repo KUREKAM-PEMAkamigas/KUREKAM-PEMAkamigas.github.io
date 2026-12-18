@@ -9,7 +9,7 @@ import { rencanaHapus } from './impor.js';
 import { titikOtomatis } from './pulih.js';
 import { tanpaGerbang } from './gerbang.js';
 import { blankRps } from './views/ajar.js';
-import { tanya } from './views/ui.js';
+import { tanyaSandi as tanya } from './views/ui.js';
 
 const kunciRps = (r) => r && ['diajukan', 'disahkan'].includes(r.status);
 /** Rujukan Sub-CPMK yang sudah tidak ada dibersihkan dari pertemuan dan bahan kajian RPS prodi. */

@@ -603,7 +603,9 @@ export async function start() {
      Data yang sudah diisi pengguna tidak pernah ditimpa otomatis, termasuk saat versi data contoh naik atau saat pemuatan sebagian gagal. */
   const kosong = Object.keys(d).every(c => !(d[c] || []).length || c === 'pengguna' || c === 'log');
   const k23 = DB.kurikulum === '2023';
-  const bolehSeed = k23 ? false : DB.mode !== 'firebase' ? (!d.mk.length || !st || (st.seedVersi || 0) < APP.seedVersi) : kosong;
+  /* Firestore: data contoh TIDAK PERNAH ditulis otomatis. Hasil baca yang tampak kosong dapat berasal dari kegagalan baca atau cache, dan penulisan data contoh akan menghapus seluruh data kerja. */
+  const bolehSeed = k23 ? false : DB.mode !== 'firebase' ? (!d.mk.length || !st || (st.seedVersi || 0) < APP.seedVersi) : false;
+  if (DB.mode === 'firebase' && kosong && !k23) { console.warn('Basis data tampak kosong; data contoh tidak ditulis otomatis.'); try { toast('Basis data tampak kosong. Data tidak diubah. Muat ulang halaman; bila tetap kosong, hubungi pengelola.'); } catch (x) { /* abaikan */ } }
   if (DB.mode === 'firebase' && !kosong && (!st || (st.seedVersi || 0) < APP.seedVersi)) console.warn('Versi data contoh lebih baru, tetapi data Firebase tidak ditimpa.');
   /* Kurikulum 2023 dimulai kosong (tanpa data contoh); hanya koleksi bersama yang diisi bila belum ada sama sekali. */
   if (k23 && DB.mode !== 'firebase' && !(d.prodi || []).length) { const b = buildSeed(); for (const c of ['prodi', 'dosen', 'riset']) { d[c] = b[c] || []; await DB.replaceAll(c, d[c]); } }

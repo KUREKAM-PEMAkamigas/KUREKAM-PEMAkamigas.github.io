@@ -131,7 +131,7 @@ export const DB = {
     await Promise.all(COLLECTIONS.map(async (c) => {
       if (mode === 'firebase') {
         /* Log aktivitas terus bertambah: cukup 400 terbaru (yang dipakai aplikasi), supaya masuk tidak makin lambat. */
-        let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get(); } } else snap = await fs.collection(nm(c)).get();
+        let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get({ source: 'server' }); } } else snap = await fs.collection(nm(c)).get({ source: 'server' });
         out[c] = snap.docs.map(d => d.data());
       }
       else { try { out[c] = JSON.parse(lsGet(lk(c)) || '[]'); } catch (e) { out[c] = []; } }

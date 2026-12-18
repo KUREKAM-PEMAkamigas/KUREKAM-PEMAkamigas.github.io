@@ -133,16 +133,23 @@ export const DB = {
     }
     return mode;
   },
+  /** Ukuran dan lama muat terakhir (untuk memantau pembacaan Firestore): { ms, dok, per: { koleksi: { n, ms } } }. */
+  ukurMuat: null,
   async loadAll() {
-    const out = {};
+    const out = {}, per = {}, t0 = Date.now();
     await Promise.all(COLLECTIONS.map(async (c) => {
+      const tc = Date.now();
+      try {
       if (mode === 'firebase') {
         /* Log aktivitas terus bertambah: cukup 400 terbaru (yang dipakai aplikasi), supaya masuk tidak makin lambat. */
         let snap; if (c === 'log') { try { snap = await fs.collection(nm(c)).orderBy('t', 'desc').limit(400).get(); } catch (e) { snap = await fs.collection(nm(c)).get({ source: 'server' }); } } else if (c === 'minta') { try { snap = await fs.collection(nm(c)).get({ source: 'server' }); } catch (e) { console.warn('Koleksi permintaan dosen belum dapat dibaca (aturan Firestore belum memuat kur_minta):', e.message); out[c] = []; return; } } else snap = await fs.collection(nm(c)).get({ source: 'server' });
         out[c] = snap.docs.map(d => d.data());
       }
       else { try { out[c] = JSON.parse(lsGet(lk(c)) || '[]'); } catch (e) { out[c] = []; } }
+      } finally { per[c] = { n: (out[c] || []).length, ms: Date.now() - tc }; }
     }));
+    this.ukurMuat = { ms: Date.now() - t0, dok: Object.values(per).reduce((a, x) => a + x.n, 0), per };
+    try { console.info('KUREKAM muat data:', this.ukurMuat.ms + ' ms,', this.ukurMuat.dok + ' dokumen', Object.entries(per).sort((a, b) => b[1].n - a[1].n).slice(0, 8).map(([k, v]) => k + '=' + v.n + '/' + v.ms + 'ms').join(' ')); } catch (e) { /* abaikan */ }
     return out;
   },
   async put(col, doc, all) {

@@ -443,7 +443,7 @@ function renderSide(cur) {
     });
   });
   h += `<div class="nav-sec">Aplikasi lain</div><a href="${APP_LAIN.simantap.url}" target="_blank" rel="noopener" style="--c:#8b5cf6"><span class="chip">${icon('medal')}</span><span>SIMANTAP 2.0<small class="nsub">Pemantauan mutu dan akreditasi</small></span></a>`;
-  h += `</nav><div class="side-foot">${APP.institusi}<br>Kurikulum ${DB.kurikulum === '2023' ? '2023 (pendukung PA IABEE)' : APP.tahunKurikulum} · ${dalamSimulasi() ? 'Mode simulasi' : DB.mode === 'firebase' ? 'Firestore' : 'Mode lokal'}</div>`;
+  h += `</nav><div class="side-foot">${APP.institusi}<br>${DB.ukurMuat ? `<span title="Jumlah dokumen yang dibaca dari basis data saat masuk">Muat data ${(DB.ukurMuat.ms / 1000).toFixed(1)} dtk · ${DB.ukurMuat.dok} dokumen</span><br>` : ''}Kurikulum ${DB.kurikulum === '2023' ? '2023 (pendukung PA IABEE)' : APP.tahunKurikulum} · ${dalamSimulasi() ? 'Mode simulasi' : DB.mode === 'firebase' ? 'Firestore' : 'Mode lokal'}</div>`;
   $('#side').innerHTML = h;
   $$('#side a').forEach(a => a.addEventListener('click', () => tutupSide()));
 }

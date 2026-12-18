@@ -595,12 +595,31 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.type ==
 window.addEventListener('unhandledrejection', (ev) => { if (ev.reason instanceof GerbangError) { ev.preventDefault(); toast(ev.reason.message); } });
 /* Migrasi data hanya oleh akun pengelola, apa pun peran yang sedang dipilih di layar (pengelola sering berpindah peran untuk menguji). */
 const bolehMigrasi = () => (ctx.izin && ctx.izin.length ? ctx.izin : [ctx.role]).some(r => ['admin', 'developer', 'wadir'].includes(r));
+function tampilBannerSegar(nyala) {
+  let b = document.getElementById('segar');
+  if (!nyala) { if (b) b.remove(); return; }
+  if (!b) { b = document.createElement('div'); b.id = 'segar'; b.setAttribute('role', 'status'); b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0f766e;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)'; document.body.appendChild(b); }
+  b.textContent = 'Menyegarkan data dari server. Sementara ini tampilan hanya dapat dibaca.';
+}
 export async function start() {
   await cekDeveloper();
   if (dalamSimulasi()) DB.useLocal();
-  let d;
-  try { d = await DB.loadAll(); }
+  /* Tampil cepat: salinan data terakhir akun ini ditampilkan lebih dulu (hanya baca), lalu data terbaru dibaca dari server dan menggantikannya.
+     Selama itu penulisan ke basis data ditolak agar data lama tidak menimpa data baru, dan migrasi tidak berjalan di atas data lama. */
+  let d, salinan = null;
+  if (!dalamSimulasi() && DB.mode === 'firebase') {
+    try { salinan = await DB.bacaCache(); } catch (e) { salinan = null; }
+    if (salinan && salinan.mk && salinan.mk.length) {
+      try {
+        DB.dariCache = true; load(salinan); terapkanAkun();
+        if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
+        tampilBannerSegar(true); route_();
+      } catch (e) { console.warn('Salinan lokal tidak dipakai:', e.message || e); DB.dariCache = false; salinan = null; tampilBannerSegar(false); }
+    } else salinan = null;
+  }
+  try { d = await DB.loadAll(); try { DB.simpanCache(d); } catch (x) { /* abaikan */ } DB.dariCache = false; tampilBannerSegar(false); }
   catch (e) {
+    if (salinan) { tampilBannerSegar(false); toast('Data terbaru belum dapat dibaca dari server. Tampilan masih dari salinan terakhir dan hanya dapat dibaca; muat ulang halaman.'); return; }
     /* Aturan Firestore belum mengizinkan koleksi kur23_: kembali ke Kurikulum 2027 agar aplikasi tetap bisa dipakai. */
     if (DB.kurikulum === '2023' && /permission/i.test(String(e && e.message))) { DB.setKurikulum('2027'); try { localStorage.setItem('kurekam_k23_ditolak', '1'); } catch (x) { /* abaikan */ } location.reload(); return; }
     throw e;

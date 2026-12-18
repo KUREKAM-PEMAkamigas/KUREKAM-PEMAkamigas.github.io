@@ -28,6 +28,13 @@ function loadScript(src) {
 }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { lastError = 'Penyimpanan lokal penuh atau terblokir'; return false; } }
+/* ---- Salinan data di peramban (IndexedDB) agar masuk terasa cepat: ditampilkan lebih dulu, lalu disegarkan dari server. Hanya untuk Firestore, per akun dan per kurikulum; dihapus saat keluar. ---- */
+const CACHE_DB = 'kurekam_salinan', CACHE_TTL = 3 * 24 * 3600 * 1000;
+let cacheAktif = false;
+const tulisOk = () => { if (cacheAktif) throw new Error('Data sedang disegarkan dari server. Tunggu beberapa detik lalu coba lagi.'); };
+const idbBuka = () => new Promise((res, rej) => { try { const r = indexedDB.open(CACHE_DB, 1); r.onupgradeneeded = () => r.result.createObjectStore('s'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); } catch (e) { rej(e); } });
+const idbOp = async (mode, fn) => { const db = await idbBuka(); try { return await new Promise((res, rej) => { const tx = db.transaction('s', mode), st = tx.objectStore('s'), rq = fn(st); tx.oncomplete = () => res(rq ? rq.result : undefined); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }); } finally { db.close(); } };
+const kunciCache = () => kurAktif + ':' + (user ? user.uid : '');
 
 export function getFirebaseConfig() {
   try { const c = JSON.parse(lsGet(LS_FBCFG) || 'null'); if (c && c.projectId) return c; } catch (e) { /* abaikan */ }
@@ -88,7 +95,7 @@ export const DB = {
   },
   /** true bila sesi ini masuk dengan kata sandi yang BUKAN kata sandi awal (berarti pengguna sudah punya kata sandi sendiri, misalnya lewat email atur ulang); null bila tidak diketahui (sesi tersimpan). */
   get masukDenganSandiSendiri() { return user && sandiPakai != null ? String(sandiPakai).trim().toLowerCase() !== String(user.email || '').toLowerCase() : null; },
-  async logout() { if (auth) await auth.signOut(); user = null; sandiPakai = null; },
+  async logout() { await this.hapusCache(); if (auth) await auth.signOut(); user = null; sandiPakai = null; },
   /** Periksa kata sandi akun yang sedang masuk (untuk tindakan berisiko). Di luar Firestore selalu true. */
   async verifikasiSandi(pass) {
     if (mode !== 'firebase') return true;
@@ -133,6 +140,18 @@ export const DB = {
     }
     return mode;
   },
+  get dariCache() { return cacheAktif; },
+  set dariCache(v) { cacheAktif = !!v; },
+  /** Salinan data terakhir akun ini (null bila tidak ada, kedaluwarsa, atau bukan mode Firestore). Akun pengguna hanya memuat milik sendiri. */
+  async bacaCache() {
+    if (mode !== 'firebase' || !user) return null;
+    try { const r = await idbOp('readonly', st => st.get(kunciCache())); if (!r || !r.d || Date.now() - r.t > CACHE_TTL) return null; return r.d; } catch (e) { return null; }
+  },
+  async simpanCache(d) {
+    if (mode !== 'firebase' || !user) return;
+    try { const o = {}; Object.keys(d).forEach(c => { if (c === 'log') return; o[c] = c === 'pengguna' ? (d[c] || []).filter(x => (x.email || '').toLowerCase() === (user.email || '').toLowerCase()) : d[c]; }); await idbOp('readwrite', st => st.put({ t: Date.now(), d: o }, kunciCache())); } catch (e) { /* abaikan: salinan hanya pemercepat */ }
+  },
+  async hapusCache() { try { await new Promise(res => { const r = indexedDB.deleteDatabase(CACHE_DB); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch (e) { /* abaikan */ } },
   /** Ukuran dan lama muat terakhir (untuk memantau pembacaan Firestore): { ms, dok, per: { koleksi: { n, ms } } }. */
   ukurMuat: null,
   async loadAll() {
@@ -153,18 +172,21 @@ export const DB = {
     return out;
   },
   async put(col, doc, all) {
+    tulisOk();
     if (mode === 'firebase') await fs.collection(nm(col)).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc)));
     else lsSet(lk(col), JSON.stringify(all));
   },
   /** Koleksi lintas aplikasi (SIMANTAP): nama koleksi lengkap, tanpa awalan otomatis. Hanya aktif di mode Firestore. */
-  async tulisLuar(col, doc) { if (mode !== 'firebase') return false; await fs.collection(col).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); return true; },
+  async tulisLuar(col, doc) { tulisOk(); if (mode !== 'firebase') return false; await fs.collection(col).doc(String(doc.id)).set(JSON.parse(JSON.stringify(doc))); return true; },
   async bacaLuar(col) { if (mode !== 'firebase') return []; try { const snap = await fs.collection(col).get(); return snap.docs.map(d => d.data()); } catch (e) { console.warn('Koleksi ' + col + ' tidak terbaca:', e.message); return []; } },
   async del(col, id, all) {
+    tulisOk();
     if (mode === 'firebase') await fs.collection(nm(col)).doc(String(id)).delete();
     else lsSet(lk(col), JSON.stringify(all));
   },
   /** Ganti isi satu koleksi. Aman terhadap putus jaringan: dokumen baru ditulis lebih dulu, baru dokumen lama yang tidak dipakai lagi dihapus. */
   async replaceAll(col, arr) {
+    tulisOk();
     if (mode === 'firebase') {
       const ref = fs.collection(nm(col)), old = await ref.get(), baru = new Set(arr.map(d => String(d.id)));
       let batch = fs.batch(), n = 0;
@@ -177,6 +199,7 @@ export const DB = {
   },
   /** Terapkan hanya selisih: tulis dokumen tertentu dan hapus id tertentu. Dokumen lain di koleksi (mis. unggahan orang lain yang belum termuat di peramban ini) tidak disentuh. */
   async terapkanSelisih(col, tulis, hapus, arr) {
+    tulisOk();
     if (mode === 'firebase') {
       const ref = fs.collection(nm(col)); let batch = fs.batch(), n = 0;
       const flush = async () => { await batch.commit(); batch = fs.batch(); n = 0; };

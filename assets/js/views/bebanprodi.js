@@ -21,7 +21,7 @@ const PRESET = {
   p180: ['Praktik seragam 180', { t: 60, p: { MKU: 180, MBS: 180, MBE: 180, MKK: 180 } }]
 };
 
-let src = 'baru', scope = 6, sim = null, jpSes = null, dSmt = 0, dGrp = '';
+let src = 'baru', scope = 8, sim = null, jpSes = null, dSmt = 0, dGrp = '';
 
 const resmi = () => { const P = param(S); return { t: P.menitTeori, p: { ...P.durasiPraktik } }; };
 const jpCfg = () => jpSes || { ...JP_DEFAULT, ...(S.settings.jp || {}) };

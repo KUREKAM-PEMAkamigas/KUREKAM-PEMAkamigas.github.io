@@ -66,7 +66,7 @@ export function struktur(S, pid) {
     s.T += +m.T || 0; s.P += +m.P || 0; s.sks += sksOf(m); s.jp += jpOf(m, P); s.n++; s.mk.push(m);
     g[grupOf(m)] += sksOf(m);
     kat[m.kat] = (kat[m.kat] || 0) + sksOf(m);
-    if (m.smt <= 6) { jpT += (+m.T || 0) * P.menitTeori / 60; jpP += (+m.P || 0) * durasi(m, P) / 60; }
+    if (m.smt <= 8) { jpT += (+m.T || 0) * P.menitTeori / 60; jpP += (+m.P || 0) * durasi(m, P) / 60; }
   });
   const total = mks.reduce((a, m) => a + sksOf(m), 0);
   const totP = mks.reduce((a, m) => a + (+m.P || 0), 0);

@@ -1,12 +1,15 @@
 /* KUREKAM · Ringkasan beban dosen: ringkasan per prodi (homebase, prodi lain, praktisi atau luar), daftar dosen satu baris
    dengan filter dan urutan, kartu per dosen (SKS dan JP teori, praktik, total), dan unduhan Excel. Hanya membaca data. */
 import { S, ctx, esc, icon, openDrawer, rerender, toast } from '../app.js';
-import { beban, fmt } from '../rules.js';
+import { beban, fmt, sksWarna } from '../rules.js';
 import { head, prodiTag, short, unduh, loadXLSX } from './ui.js';
 
 let fProdi = null, fKel = '', urut = 'tinggi', cari = '';
 const KEL = { internal: 'Internal homebase', lintas: 'Dosen lintas prodi', luar: 'Praktisi atau luar' };
-const KL = { ok: 'Wajar', near: 'Di bawah batas bawah', bad: 'Di atas batas' }, WARNA = { ok: '#10b981', near: '#f5a524', bad: '#f0616d' };
+const KL = { ok: 'JP wajar', near: 'JP di bawah minimal', bad: 'JP di atas maksimum' }, WARNA = { ok: '#10b981', near: '#f5a524', bad: '#f0616d' };
+/** Penanda ganda (hanya penanda): warna menurut SKS, dan penanda JP terhadap batas kategori beban dosen. */
+const penanda = (r) => { const w = sksWarna(r.nominal), k = r.kat;
+  return `${tag(fmt(r.nominal, 1) + ' SKS · ' + w.t, w.c)}<div style="margin-top:3px">${tag(KL[r.k] + ' (' + r.min + ' sampai ' + r.max + ', kategori ' + k + ')', WARNA[r.k])}</div>`; };
 const luar = (d) => /praktisi|luar biasa/i.test(d.status || '');
 const tag = (t, c) => `<span class="tag" style="--c:${c}">${esc(t)}</span>`;
 
@@ -47,7 +50,7 @@ export function rekapHtml(par) {
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Prodi</th><th>Dosen homebase prodi ini</th><th>Dosen homebase prodi lain</th><th>Praktisi dan dosen luar</th><th>Total</th><th class="num">MK belum berpengampu</th></tr></thead><tbody>
   ${ringkas.map(x => `<tr><td>${prodiTag(x.pid)}</td>${sel(x.a.internal, x.g.internal.size)}${sel(x.a.lintas, x.g.lintas.size)}${sel(x.a.luar, x.g.luar.size)}${sel(x.tot, x.g.internal.size + x.g.lintas.size + x.g.luar.size)}<td class="num">${x.tanpa ? tag(x.tanpa + ' dari ' + x.nmk, '#f5a524') : x.nmk ? tag('Lengkap', '#10b981') : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Belum ada data.</td></tr>'}
   </tbody></table></div></div>
-  <div class="card" style="margin-top:18px">${head('Daftar dosen', `${daftar.length} dosen${fProdi ? ' mengajar di prodi ' + esc(fProdi) : ' di semua prodi'}. Ketuk baris untuk kartu dosen. Batas wajar ${P.bebanRiilMin} sampai ${P.bebanRiilMax} JP hanya penanda.`, 'user', '#f5a524')}
+  <div class="card" style="margin-top:18px">${head('Daftar dosen', `${daftar.length} dosen${fProdi ? ' mengajar di prodi ' + esc(fProdi) : ' di semua prodi'}. Ketuk baris untuk kartu dosen. Penanda SKS: merah di atas 16, oranye 12 sampai 16, hijau 9 sampai 12, biru 6 sampai 9, abu-abu di bawah 6. Batas JP mengikuti kategori beban dosen. Semuanya hanya penanda.`, 'user', '#f5a524')}
   <div class="filters">
     <select class="inp" id="rb-prodi"><option value="">Semua prodi</option>${prodiOpsi}</select>
     <select class="inp" id="rb-kel"><option value="">Semua kelompok</option>${Object.keys(KEL).map(k => `<option value="${k}" ${k === fKel ? 'selected' : ''}>${KEL[k]}</option>`).join('')}</select>
@@ -55,21 +58,21 @@ export function rekapHtml(par) {
     <input class="inp" id="rb-cari" placeholder="Cari nama dosen" value="${esc(cari)}">
     <button class="btn sm" id="rb-xl">${icon('download')} Unduh Excel rekap</button>
   </div>
-  <div class="tbl-wrap" style="max-height:620px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th>Kelompok</th><th class="num">MK</th><th class="num">SKS teori</th><th class="num">SKS praktik</th><th class="num">JP teori</th><th class="num">JP praktik</th><th class="num">JP total</th>${fProdi ? `<th class="num">JP di ${esc(fProdi)}</th>` : ''}<th>Status</th></tr></thead><tbody>
-  ${daftar.map(({ r, kel, here }) => `<tr class="click" data-rb="${esc(r.d.id)}"><td><b>${esc(r.d.nama)}</b></td><td>${r.d.homebase === 'Bersama' ? '<span class="tag">Bersama</span>' : prodiTag(r.d.homebase)}</td><td class="small">${KEL[kel]}</td><td class="num">${new Set(r.items.map(i => i.m.id)).size}</td><td class="num">${fmt(jumlah(r.items).sT, 1)}</td><td class="num">${fmt(jumlah(r.items).sP, 1)}</td><td class="num">${fmt(r.riilT, 1)}</td><td class="num">${fmt(r.riilP, 1)}</td><td class="num"><b>${fmt(r.riil, 1)}</b></td>${fProdi ? `<td class="num">${fmt(here.jt, 1)}</td>` : ''}<td>${kel === 'luar' ? tag('Tidak dinilai', '#94a3b8') : tag(KL[r.k], WARNA[r.k])}</td></tr>`).join('') || `<tr><td colspan="${fProdi ? 11 : 10}" class="muted">Tidak ada dosen yang sesuai.</td></tr>`}
+  <div class="tbl-wrap" style="max-height:620px"><table class="tbl"><thead><tr><th>Dosen</th><th>Homebase</th><th>Kelompok</th><th class="num">MK</th><th class="num">SKS teori</th><th class="num">SKS praktik</th><th class="num">JP teori</th><th class="num">JP praktik</th><th class="num">JP total</th>${fProdi ? `<th class="num">JP di ${esc(fProdi)}</th>` : ''}<th>Penanda SKS dan JP</th></tr></thead><tbody>
+  ${daftar.map(({ r, kel, here }) => `<tr class="click" data-rb="${esc(r.d.id)}"><td><b>${esc(r.d.nama)}</b></td><td>${r.d.homebase === 'Bersama' ? '<span class="tag">Bersama</span>' : prodiTag(r.d.homebase)}</td><td class="small">${KEL[kel]}</td><td class="num">${new Set(r.items.map(i => i.m.id)).size}</td><td class="num">${fmt(jumlah(r.items).sT, 1)}</td><td class="num">${fmt(jumlah(r.items).sP, 1)}</td><td class="num">${fmt(r.riilT, 1)}</td><td class="num">${fmt(r.riilP, 1)}</td><td class="num"><b>${fmt(r.riil, 1)}</b></td>${fProdi ? `<td class="num">${fmt(here.jt, 1)}</td>` : ''}<td>${kel === 'luar' ? tag('Tidak dinilai', '#94a3b8') : penanda(r)}</td></tr>`).join('') || `<tr><td colspan="${fProdi ? 11 : 10}" class="muted">Tidak ada dosen yang sesuai.</td></tr>`}
   </tbody></table></div></div>`;
 }
 
 function kartu(id, par) {
   const { rows, P } = beban(S, par), r = rows.find(x => x.d.id === id); if (!r) return;
   const t = jumlah(r.items), items = r.items.slice().sort((a, b) => a.m.prodi.localeCompare(b.m.prodi) || a.m.smt - b.m.smt);
-  const st = luar(r.d) ? tag('Tidak dinilai terhadap batas dosen tetap', '#94a3b8') : tag(KL[r.k], WARNA[r.k]);
+  const st = luar(r.d) ? tag('Tidak dinilai terhadap batas dosen tetap', '#94a3b8') : penanda(r);
   openDrawer(`<div class="card-h"><span class="ico-badge" style="--c:#f5a524">${icon('user')}</span><div><h3>${esc(r.d.nama)}</h3><div class="sub">Homebase ${esc(r.d.homebase || '-')} · semester ${par} · ${st}</div></div><div class="sp"></div><button class="btn ghost" data-close>${icon('close')}</button></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Mata kuliah</th><th>Prodi</th><th class="num">Kelas</th><th class="num">SKS teori</th><th class="num">SKS praktik</th><th class="num">JP teori</th><th class="num">JP praktik</th><th class="num">JP total</th></tr></thead><tbody>
   ${items.map(i => `<tr><td>${esc(short(i.m.nama, 44))}<div class="small muted">smt ${i.m.smt}</div></td><td>${prodiTag(i.m.prodi)}</td><td class="num">${fmt(i.kls)}</td><td class="num">${fmt((+i.m.T || 0) * i.pT * i.kls, 1)}</td><td class="num">${fmt((+i.m.P || 0) * i.pP * i.kls, 1)}</td><td class="num">${fmt(i.riilT, 1)}</td><td class="num">${fmt(i.riilP, 1)}</td><td class="num"><b>${fmt(i.riil, 1)}</b></td></tr>`).join('') || '<tr><td colspan="8" class="muted">Belum ada penugasan semester ini.</td></tr>'}
   <tr><td colspan="3"><b>Jumlah</b></td><td class="num"><b>${fmt(t.sT, 1)}</b></td><td class="num"><b>${fmt(t.sP, 1)}</b></td><td class="num"><b>${fmt(t.jT, 1)}</b></td><td class="num"><b>${fmt(t.jP, 1)}</b></td><td class="num"><b>${fmt(t.jt, 1)}</b></td></tr>
   </tbody></table></div>
-  <p class="small muted">SKS = SKS kurikulum × porsi × kelas. JP per minggu = (SKS teori × ${P.menitTeori} menit + SKS praktik × durasi praktik) ÷ ${(S.settings.jp && S.settings.jp.dur) || 60} menit. Batas wajar ${r.min != null ? r.min : P.bebanRiilMin} sampai ${P.bebanRiilMax} JP hanya penanda.</p>`, null, true);
+  <p class="small muted">SKS = SKS kurikulum × porsi × kelas. JP per minggu = (SKS teori × ${P.menitTeori} menit + SKS praktik × durasi praktik) ÷ ${(S.settings.jp && S.settings.jp.dur) || 60} menit. Batas JP kategori ${r.kat}: ${r.min} sampai ${r.max} per minggu. Warna SKS: di atas 16 merah, 12 sampai 16 oranye, 9 sampai 12 hijau, 6 sampai 9 biru, di bawah 6 abu-abu. Semuanya hanya penanda.</p>`, null, true);
 }
 
 export function rekapBind(el, par) {

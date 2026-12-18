@@ -135,7 +135,9 @@ export const PARAM_DEFAULT = {
   /* Kepala formulir SAP dan ACP (mengikuti kepala formulir RPS FM-BPPAK). Nomor dan tanggal terbit adalah usulan awal dan perlu disamakan dengan penomoran dokumen mutu BPPAK. */
   dok: { sap: { no: 'FM-BPPAK.01-07', terbit: '22 November 2026', rev: '00' }, acp: { no: 'FM-BPPAK.01-08', terbit: '22 November 2026', rev: '00' }, lcm: { no: 'FM-BPPAK.01-09', terbit: '5 Desember 2026', rev: '00' } },
   /* Beban dosen: JP total = SKS teori + SKS praktik x (durasi / 60), dikali kelas dan porsi. */
-  bebanRiilMin: 9, bebanRiilMax: 16, jpMingguMax: 24
+  bebanRiilMin: 9, bebanRiilMax: 16, jpMingguMax: 24,
+  /* Kategori beban dosen: batas JP mengajar per minggu (kapasitas 8 JP x 5 hari = 40 JP). Hanya penanda, tidak mengunci. */
+  kategoriBeban: { A: { nama: 'Tanpa tugas tambahan', min: 9, max: 32 }, B: { nama: 'Tugas tambahan ringan', min: 6, max: 24 }, C: { nama: 'Tugas tambahan menengah', min: 3, max: 18 }, D: { nama: 'Manajemen atau pimpinan', min: 3, max: 15 } }
 };
 
 /* Profil D3 (6 semester). Dasar: Permendiktisaintek 39/2025 Pasal 17 (minimal 108 SKS, semester 1-2 maks 20 SKS, magang wajib). Angka lain usulan awal, dapat diubah per prodi di Data Induk > Parameter. */

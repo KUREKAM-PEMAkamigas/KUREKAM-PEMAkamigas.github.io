@@ -400,6 +400,11 @@ export function bebanTugas(S, t, P = param(S)) {
   const riilP = (+m.P || 0) * pP * kls * durasi(m, P) / jp;
   return { m, kls, pT, pP, nominal, riilT, riilP, riil: riilT + riilP, ganjil: m.smt % 2 === 1 };
 }
+/** Penanda SKS beban dosen (hanya penanda, tidak mengunci): di atas 16 merah, 12 sampai 16 oranye, 9 sampai kurang dari 12 hijau, 6 sampai kurang dari 9 biru, di bawah 6 abu-abu. */
+export function sksWarna(n) {
+  const x = Math.round((+n || 0) * 100) / 100;
+  return x > 16 ? { k: 'merah', c: '#f0616d', t: 'Di atas 16 SKS' } : x >= 12 ? { k: 'oranye', c: '#f59e0b', t: '12 sampai 16 SKS' } : x >= 9 ? { k: 'hijau', c: '#10b981', t: '9 sampai 12 SKS' } : x >= 6 ? { k: 'biru', c: '#3b82f6', t: '6 sampai 9 SKS' } : { k: 'abu', c: '#94a3b8', t: 'Di bawah 6 SKS' };
+}
 export function beban(S, paritas = 'ganjil') {
   const P = param(S);
   const rows = S.dosen.map(d => ({ d, items: [], nominal: 0, riil: 0, riilT: 0, riilP: 0, prodi: new Set() }));
@@ -410,7 +415,12 @@ export function beban(S, paritas = 'ganjil') {
     if (/magang|tugas akhir/i.test(b.m.kel)) return;
     const r = idx[t.dosen]; r.items.push({ t, ...b }); r.nominal += b.nominal; r.riil += b.riil; r.riilT += b.riilT; r.riilP += b.riilP; r.prodi.add(b.m.prodi);
   });
-  rows.forEach(r => { const bm = parseFloat(r.d.bebanMin); r.min = Number.isFinite(bm) ? bm : P.bebanRiilMin; r.k = r.riil > P.bebanRiilMax ? 'bad' : r.riil < r.min ? 'near' : 'ok'; r.selisih = r.riil - r.nominal; });
+  const Kb = P.kategoriBeban || {};
+  rows.forEach(r => {
+    const kat = Kb[r.d.kategoriBeban] ? r.d.kategoriBeban : 'A', kc = Kb[kat] || { min: P.bebanRiilMin, max: P.bebanRiilMax }, bm = parseFloat(r.d.bebanMin);
+    r.kat = kat; r.max = +kc.max; r.min = Number.isFinite(bm) ? bm : +kc.min;
+    r.k = r.riil > r.max ? 'bad' : r.riil < r.min ? 'near' : 'ok'; r.selisih = r.riil - r.nominal; r.sks = sksWarna(r.nominal);
+  });
   return { rows, P };
 }
 export function mkTanpaPengampu(S, paritas = 'ganjil') {

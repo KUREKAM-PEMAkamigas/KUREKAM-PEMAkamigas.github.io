@@ -3,6 +3,7 @@
    - Mode "local": localStorage peramban (demo/offline).
    Seluruh data dimuat ke memori saat mulai; setiap perubahan ditulis per dokumen. */
 import { FIREBASE_CONFIG } from './config.js';
+import { RINGAN_PER_PRODI } from './ringan.js';
 
 export const COLLECTIONS = ['prodi', 'dosen', 'pl', 'cpl', 'pi', 'capaian', 'tl', 'capstone', 'lulusan', 'ab', 'real', 'bok', 'bk', 'mk', 'cpmk', 'sub', 'rps', 'tugas', 'revisi', 'lama', 'ajar', 'jadwal', 'riset', 'minta', 'pengguna', 'log', 'settings'];
 const LS = 'kurekam_';
@@ -145,13 +146,37 @@ export const DB = {
   /** Salinan data terakhir akun ini (null bila tidak ada, kedaluwarsa, atau bukan mode Firestore). Akun pengguna hanya memuat milik sendiri. */
   async bacaCache() {
     if (mode !== 'firebase' || !user) return null;
-    try { const r = await idbOp('readonly', st => st.get(kunciCache())); if (!r || !r.d || Date.now() - r.t > CACHE_TTL) return null; return r.d; } catch (e) { return null; }
+    try { const r = await idbOp('readonly', st => st.get(kunciCache())); if (!r || !r.d || Date.now() - r.t > CACHE_TTL) return null; return Object.assign({}, r.d, { __ringan: r.ringan || null }); } catch (e) { return null; }
   },
-  async simpanCache(d) {
+  async simpanCache(d, ringan) {
     if (mode !== 'firebase' || !user) return;
-    try { const o = {}; Object.keys(d).forEach(c => { if (c === 'log') return; o[c] = c === 'pengguna' ? (d[c] || []).filter(x => (x.email || '').toLowerCase() === (user.email || '').toLowerCase()) : d[c]; }); await idbOp('readwrite', st => st.put({ t: Date.now(), d: o }, kunciCache())); } catch (e) { /* abaikan: salinan hanya pemercepat */ }
+    try { const o = {}; Object.keys(d).forEach(c => { if (c === 'log') return; o[c] = c === 'pengguna' ? (d[c] || []).filter(x => (x.email || '').toLowerCase() === (user.email || '').toLowerCase()) : d[c]; }); await idbOp('readwrite', st => st.put({ t: Date.now(), d: o, ringan: ringan || null }, kunciCache())); } catch (e) { /* abaikan: salinan hanya pemercepat */ }
   },
   async hapusCache() { try { await new Promise(res => { const r = indexedDB.deleteDatabase(CACHE_DB); r.onsuccess = r.onerror = r.onblocked = () => res(); }); } catch (e) { /* abaikan */ } },
+  /** Dokumen akun milik pengguna yang sedang masuk (untuk memilih mode muat), atau null. */
+  async akunSendiri() {
+    if (mode !== 'firebase' || !user || !user.email) return null;
+    try { const sn = await fs.collection('kur_pengguna').doc('U-' + user.email.toLowerCase().replace(/[^a-z0-9]/g, '_')).get(); return sn.exists ? sn.data() : null; } catch (e) { return null; }
+  },
+  /** Mode ringan untuk dosen: hanya data yang dipakai menu RPS dan sekitarnya (lihat ringan.js). Koleksi lain dikembalikan kosong. */
+  async loadRingan(dosenId) {
+    const out = {}, per = {}, t0 = Date.now(), ref = (c) => fs.collection(nm(c));
+    COLLECTIONS.forEach(c => { out[c] = []; });
+    const baca = async (c, q) => { const tc = Date.now(), sn = await (q || ref(c)).get({ source: 'server' }), a = sn.docs.map(d => d.data()); out[c] = (out[c] || []).concat(a); per[c] = { n: out[c].length, ms: Date.now() - tc }; };
+    const potong = (a, n) => { const r = []; for (let i = 0; i < a.length; i += n) r.push(a.slice(i, i + n)); return r; };
+    await Promise.all([baca('prodi'), baca('dosen'), baca('settings'), baca('tugas', ref('tugas').where('dosen', '==', dosenId)), baca('riset', ref('riset').where('dosen', '==', dosenId))]);
+    const prodis = Array.from(new Set(out.tugas.map(t => t.prodi).filter(Boolean))), mkIds = Array.from(new Set(out.tugas.map(t => t.mk).filter(Boolean)));
+    const kerja = [];
+    potong(prodis, 10).forEach(g => RINGAN_PER_PRODI.forEach(c => kerja.push(baca(c, ref(c).where('prodi', 'in', g)))));
+    if (out.tugas.some(t => !t.prodi)) throw new Error('Penugasan tanpa prodi: memakai muat lengkap.');
+    potong(mkIds, 10).forEach(g => { kerja.push(baca('rps', ref('rps').where('mk', 'in', g))); kerja.push(baca('tugas', ref('tugas').where('mk', 'in', g))); });
+    await Promise.all(kerja);
+    { const lihat = new Set(); out.tugas = out.tugas.filter(t => { if (lihat.has(t.id)) return false; lihat.add(t.id); return true; }); }
+    const akun = await this.akunSendiri(); out.pengguna = akun ? [akun] : [];
+    this.ukurMuat = { ms: Date.now() - t0, dok: Object.values(out).reduce((a, x) => a + x.length, 0), per, ringan: true };
+    try { console.info('KUREKAM muat data ringan:', this.ukurMuat.ms + ' ms,', this.ukurMuat.dok + ' dokumen'); } catch (e) { /* abaikan */ }
+    return out;
+  },
   /** Ukuran dan lama muat terakhir (untuk memantau pembacaan Firestore): { ms, dok, per: { koleksi: { n, ms } } }. */
   ukurMuat: null,
   async loadAll() {

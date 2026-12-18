@@ -1,6 +1,7 @@
 /* KUREKAM PEM Akamigas · Aplikasi utama: state, peran, router, dan utilitas bersama. */
 import { APP, APP_LAIN, PERAN, MENU_PERAN, DEVELOPER_SHA } from './config.js';
 import { DB } from './db.js';
+import { RUTE_RINGAN } from './ringan.js';
 import { kolomSandi, pasangMata } from './auth-ui.js';
 import { buildSeed } from './seed.js';
 import { migrasiLG, setKodeBaku } from './kode.js';
@@ -188,6 +189,7 @@ async function selarasBobotMk(ids) {
 }
 const titikPra = (col, docs, aksi) => titikSebelumUbah(col, docs, aksi); /* sinkron: foto diambil sebelum data berubah */
 export async function save(col, doc, aksi) {
+  if (lean) await muatPenuh();
   if (!dalamSimulasi()) jagaSimpan(S, col, [doc]);
   if (!(await lolosKontrol(col, [doc]))) return;
   titikPra(col, [doc], aksi);
@@ -203,6 +205,7 @@ export async function save(col, doc, aksi) {
   if (col === 'rps') import('./kirimemail.js').then(m => m.jadwalkanKirimRps(doc)).catch(() => {});
 }
 export async function saveMany(col, docs, aksi) {
+  if (lean) await muatPenuh();
   if (!dalamSimulasi()) jagaSimpan(S, col, docs);
   if (!(await lolosKontrol(col, docs))) return;
   titikPra(col, docs, aksi);
@@ -218,6 +221,7 @@ const KOL_PEKA = { tugas: 'penugasan', rps: 'RPS', dosen: 'dosen', mk: 'mata kul
 function labelDok(col, x) { if (!x) return ''; if (col === 'tugas') { const m = (S.mk || []).find(k => k.id === x.mk), d = (S.dosen || []).find(k => k.id === x.dosen); return (m ? m.nama : x.mk) + (d ? ' / ' + d.nama : ''); } if (col === 'rps') { const m = (S.mk || []).find(k => k.id === x.mk || k.id === x.id); return m ? m.nama : (x.id || ''); } return x.nama || x.kode || x.id || ''; }
 function catatHapus(col, docs, hasil) { if (!KOL_PEKA[col] || !docs.length) return; addLog(`${hasil}: hapus ${KOL_PEKA[col]} (${docs.length}) ${docs.slice(0, 3).map(x => labelDok(col, x)).join('; ')}${docs.length > 3 ? '; dan lainnya' : ''}`, 'hapus'); }
 export async function remove(col, id, aksi) {
+  if (lean) await muatPenuh();
   const sasaran = (S[col] || []).filter(x => x.id === id);
   if (!(await lolosKontrol(col, sasaran))) { catatHapus(col, sasaran, 'DITOLAK'); return; }
   titikPra(col, sasaran, aksi || 'hapus');
@@ -227,7 +231,7 @@ export async function remove(col, id, aksi) {
   try { await DB.del(col, id, S[col]); } catch (e) { gagal = true; toast('Gagal menghapus: ' + e.message); }
   try { jadwalkanUmpan(); if (aksi) addLog(aksi, 'hapus'); else catatHapus(col, sasaran, gagal ? 'GAGAL' : 'Dihapus'); } finally { kerjaSelesai(gagal); }
 }
-export async function saveSettings() { setKodeBaku(param(S).kodeBaku); const doc = Object.assign({ id: 'app' }, S.settings); kerjaMulai('simpan'); let gagal = false; try { await DB.put('settings', doc, [doc]); } catch (e) { gagal = true; toast('Gagal menyimpan pengaturan: ' + e.message); } kerjaSelesai(gagal); }
+export async function saveSettings() { if (lean) await muatPenuh(); setKodeBaku(param(S).kodeBaku); const doc = Object.assign({ id: 'app' }, S.settings); kerjaMulai('simpan'); let gagal = false; try { await DB.put('settings', doc, [doc]); } catch (e) { gagal = true; toast('Gagal menyimpan pengaturan: ' + e.message); } kerjaSelesai(gagal); }
 export async function addLog(aksi, jenis = 'simpan') {
   catat(jenis, aksi);
   const doc = { id: 'LOG' + Date.now() + Math.floor(Math.random() * 1000), t: new Date().toISOString(), user: userName() + (DB.user && DB.user.email ? ' · ' + DB.user.email : ''), aksi };
@@ -481,6 +485,12 @@ export function route_() {
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'beranda';
   let r = ROUTES.find(x => x.id === id) || ROUTES[0];
   if (!bolehMenu(r.id)) { r = ROUTES[0]; try { history.replaceState(null, '', location.pathname + location.search + '#beranda'); } catch (e) { /* abaikan */ } }
+  if (lean && !RUTE_RINGAN.includes(r.id)) {
+    disposeAll(); disposeHero(); closeDrawer(); renderSide(r.id); renderTop(r); pasangSide(); terapkanSide(r.id);
+    $('#view').innerHTML = '<div class="empty">Memuat data lengkap…</div>';
+    muatPenuh().then(() => route_()).catch(e => { $('#view').innerHTML = `<div class="card empty">Data lengkap belum dapat dimuat: ${esc(e.message || e)}<br><button class="btn" id="cobaLagi">Coba lagi</button></div>`; const b = document.getElementById('cobaLagi'); if (b) b.onclick = () => route_(); });
+    return;
+  }
   disposeAll(); disposeHero(); closeDrawer();
   renderSide(r.id); renderTop(r); pasangSide(); terapkanSide(r.id);
   const view = $('#view');
@@ -595,30 +605,56 @@ document.addEventListener('change', (ev) => { if (ev.target && ev.target.type ==
 window.addEventListener('unhandledrejection', (ev) => { if (ev.reason instanceof GerbangError) { ev.preventDefault(); toast(ev.reason.message); } });
 /* Migrasi data hanya oleh akun pengelola, apa pun peran yang sedang dipilih di layar (pengelola sering berpindah peran untuk menguji). */
 const bolehMigrasi = () => (ctx.izin && ctx.izin.length ? ctx.izin : [ctx.role]).some(r => ['admin', 'developer', 'wadir'].includes(r));
-function tampilBannerSegar(nyala) {
+/* Mode ringan (akun yang hanya berperan dosen): data lengkap baru dimuat ketika menu di luar RUTE_RINGAN dibuka atau ada penyimpanan,
+   agar titik pulih dan cadangan prodi tidak pernah dibuat dari data sebagian. */
+let lean = false, penuhP = null, fase2 = Promise.resolve(), fase2Selesai = () => {};
+export const modeRingan = () => lean;
+function muatPenuh() {
+  if (!lean) return Promise.resolve();
+  if (!penuhP) penuhP = (async () => {
+    await fase2;
+    if (!lean) return;
+    tampilBannerSegar(true, 'Memuat data lengkap…');
+    try { const d = await DB.loadAll(); load(d); lean = false; try { DB.simpanCache(d, null); } catch (x) { /* abaikan */ } }
+    finally { tampilBannerSegar(false); }
+  })().catch(e => { penuhP = null; throw e; });
+  return penuhP;
+}
+function tampilBannerSegar(nyala, teks) {
   let b = document.getElementById('segar');
   if (!nyala) { if (b) b.remove(); return; }
   if (!b) { b = document.createElement('div'); b.id = 'segar'; b.setAttribute('role', 'status'); b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;background:#0f766e;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.25)'; document.body.appendChild(b); }
-  b.textContent = 'Menyegarkan data dari server. Sementara ini tampilan hanya dapat dibaca.';
+  b.textContent = teks || 'Menyegarkan data dari server. Sementara ini tampilan hanya dapat dibaca.';
 }
 export async function start() {
   await cekDeveloper();
   if (dalamSimulasi()) DB.useLocal();
   /* Tampil cepat: salinan data terakhir akun ini ditampilkan lebih dulu (hanya baca), lalu data terbaru dibaca dari server dan menggantikannya.
      Selama itu penulisan ke basis data ditolak agar data lama tidak menimpa data baru, dan migrasi tidak berjalan di atas data lama. */
-  let d, salinan = null;
+  let d, salinan = null, ringanId = null;
+  lean = false; penuhP = null; fase2 = new Promise(r => { fase2Selesai = r; });
   if (!dalamSimulasi() && DB.mode === 'firebase') {
     try { salinan = await DB.bacaCache(); } catch (e) { salinan = null; }
     if (salinan && salinan.mk && salinan.mk.length) {
       try {
-        DB.dariCache = true; load(salinan); terapkanAkun();
+        DB.dariCache = true; lean = !!salinan.__ringan; load(salinan); terapkanAkun();
         if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
         tampilBannerSegar(true); route_();
-      } catch (e) { console.warn('Salinan lokal tidak dipakai:', e.message || e); DB.dariCache = false; salinan = null; tampilBannerSegar(false); }
+      } catch (e) { console.warn('Salinan lokal tidak dipakai:', e.message || e); DB.dariCache = false; salinan = null; lean = false; tampilBannerSegar(false); }
     } else salinan = null;
   }
-  try { d = await DB.loadAll(); try { DB.simpanCache(d); } catch (x) { /* abaikan */ } DB.dariCache = false; tampilBannerSegar(false); }
+  /* Akun yang hanya berperan dosen: muat ringan (data RPS miliknya); gagal apa pun kembali ke muat lengkap. */
+  if (!dalamSimulasi() && DB.mode === 'firebase' && !sidikDev) {
+    try { const u = await DB.akunSendiri(); if (u && u.dosen && (u.peran || []).length === 1 && u.peran[0] === 'dosen') ringanId = u.dosen; } catch (e) { ringanId = null; }
+  }
+  try {
+    if (ringanId) { try { d = await DB.loadRingan(ringanId); lean = true; } catch (e) { console.warn('Muat ringan gagal, memakai muat lengkap:', e.message || e); ringanId = null; lean = false; d = null; } }
+    if (!d) d = await DB.loadAll();
+    lean = !!ringanId;
+    try { DB.simpanCache(d, ringanId ? ringanId : null); } catch (x) { /* abaikan */ } DB.dariCache = false; tampilBannerSegar(false);
+  }
   catch (e) {
+    fase2Selesai();
     if (salinan) { tampilBannerSegar(false); toast('Data terbaru belum dapat dibaca dari server. Tampilan masih dari salinan terakhir dan hanya dapat dibaca; muat ulang halaman.'); return; }
     /* Aturan Firestore belum mengizinkan koleksi kur23_: kembali ke Kurikulum 2027 agar aplikasi tetap bisa dipakai. */
     if (DB.kurikulum === '2023' && /permission/i.test(String(e && e.message))) { DB.setKurikulum('2027'); try { localStorage.setItem('kurekam_k23_ditolak', '1'); } catch (x) { /* abaikan */ } location.reload(); return; }
@@ -643,7 +679,7 @@ export async function start() {
   if (/-LO-|^LO-/.test(ctx.dosen || '')) ctx.dosen = ctx.dosen.replace(/\bLO\b/, 'LG');
   saveCtx();
   /* migrasi ringan: RPS contoh mendapat isian integrasi penelitian dan PKM tanpa menghapus data pengguna */
-  if (st && !st.integ5 && d.rps.length && !d.rps.some(r => (r.pertemuan || []).some(p => p.integ))) {
+  if (!ringanId && st && !st.integ5 && d.rps.length && !d.rps.some(r => (r.pertemuan || []).some(p => p.integ))) {
     const fresh = buildSeed(); let n = 0;
     for (const r of d.rps) { const f = fresh.rps.find(x => x.id === r.id); if (!f || !(f.pertemuan || []).some(p => p.integ)) continue; r.penelitian = r.penelitian || f.penelitian || ''; r.pkm = r.pkm || f.pkm || ''; (r.pertemuan || []).forEach((p, i) => { const q = (f.pertemuan || [])[i]; if (q && q.integ && !p.integ) { p.integ = q.integ; p.integUraian = q.integUraian || ''; } }); n++; }
     if (n) await DB.replaceAll('rps', d.rps);
@@ -706,9 +742,11 @@ export async function start() {
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && DB.user && DB.masukDenganSandiSendiri === true) { tandaiSandiSendiri(); await catatSandiDiubah(); }
   /* Ganti sandi bersifat pilihan (keputusan 2 Des 2026): tidak ada layar wajib ganti, jadi refresh tidak pernah meminta sandi. Pengingat tampil sebagai banner. */
   mulaiJejak();
-  import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
+  if (!ringanId) import('./pulih.js').then(m => m.titikHarian()).catch(() => { });
   try { document.addEventListener('visibilitychange', () => { if (document.hidden) siramTitikTertunda(); }); } catch (e) { /* abaikan */ }
   if (!pantau) { pantau = true; window.addEventListener('hashchange', route_); }
+  if (ringanId && !(location.hash || '').replace(/^#\/?/, '')) { try { history.replaceState(null, '', location.pathname + location.search + '#rps'); } catch (e) { /* abaikan */ } }
+  fase2Selesai();
   route_();
 }
 

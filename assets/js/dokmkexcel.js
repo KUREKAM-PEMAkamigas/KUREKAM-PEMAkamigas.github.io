@@ -76,9 +76,9 @@ export async function templatDokKosong() {
   unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' }), 'Template_DokumenMK_kosong.xlsx');
 }
 
-export async function templatDokMk(pid, mkIds, awal = 'Template', namaTunggal = '') {
+export async function templatDokMk(pid, mkIds, awal = 'Template', namaTunggal = '', kembali = false) {
   const semua = lingkupMk(pid).filter(m => akad(m) && !mkTanpaCpl(m) && (!mkIds || mkIds.includes(m.id))).sort((a, b) => a.smt - b.smt || urut(a, b));
-  if (!semua.length) { toast('Belum ada MK yang dapat diisi, jadi yang diunduh templat kosong beserta petunjuknya.'); return templatDokKosong(); }
+  if (!semua.length) { if (kembali) return null; toast('Belum ada MK yang dapat diisi, jadi yang diunduh templat kosong beserta petunjuknya.'); return templatDokKosong(); }
   const X = await loadXLSX(), wb = X.utils.book_new();
   const dD = [], dR = [], dS = [], dC = [], dP = [], ref = [];
   semua.forEach(m => {
@@ -120,7 +120,9 @@ export async function templatDokMk(pid, mkIds, awal = 'Template', namaTunggal = 
   const wp = X.utils.aoa_to_sheet(pet.map(t => [t])); wp['!cols'] = [{ wch: 140 }]; X.utils.book_append_sheet(wb, wp, 'PETUNJUK');
   const wd = X.utils.aoa_to_sheet([['Kode MK · Kode Sub-CPMK', 'Rumusan Sub-CPMK'], ...ref]); wd['!cols'] = [{ wch: 28 }, { wch: 110 }]; X.utils.book_append_sheet(wb, wd, 'DAFTAR');
   const nama = namaTunggal ? `${awal}_DokumenMK_${namaTunggal}.xlsx` : `${awal}_DokumenMK_${pid}.xlsx`;
-  unduh(new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' }), nama);
+  const blobX = new Blob([X.write(wb, { bookType: 'xlsx', type: 'array' })], { type: 'application/octet-stream' });
+  if (kembali) return { nama, blob: blobX };
+  unduh(blobX, nama);
 }
 
 /* ---------- impor ---------- */

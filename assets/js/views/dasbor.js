@@ -23,6 +23,7 @@ export function pimpinan(el) {
     ${kpi('RPS disahkan', nMk ? rpsSah / nMk * 100 : 0, `${rpsSah} dari ${nMk} MK (%)`, '#f5a524', 'audit', 1)}
     ${kpi('Menunggu keputusan Anda', tunggu, 'pengesahan kurikulum dan usulan revisi', '#8b5cf6', 'loop')}
   </div>
+  <div class="small" style="margin-top:8px"><a href="#pantaurps">${icon('audit')} Lihat RPS per prodi dan per dosen, dan unduh laporannya di Pantauan RPS</a></div>
   <div class="grid g5" style="margin-top:18px">${A.map(x => `<div class="status-card tilt" style="--c:${x.p.c};cursor:pointer" data-go="periksa" data-p="${x.p.id}"><div class="lb">${esc(x.p.nama)}</div><div class="big">${x.g.total}<small style="font-size:18px">%</small></div><div class="nm">${x.p.id} · ${x.ok}/${x.ck.length} aturan</div><div class="lb">Keterlacakan ${fmt(x.t.skor)}% · ${x.p.status}</div></div>`).join('')}</div>
   <div class="grid g-21" style="margin-top:18px">
     <div class="card">${head('Peta kemajuan tahap demi tahap', 'Makin hijau makin lengkap. Klik sel untuk membuka prodi tersebut.', 'grid4', '#10b981')}<div class="chart lg" id="c-heat"></div></div>

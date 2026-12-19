@@ -83,9 +83,10 @@ export function excelPantau(X, S, par, rows, ringkasan, dosen) {
 
 export async function wordPantau(S, par, rows, ringkasan, dosen) {
   const B = [], logo = await muatBerkas('assets/img/logo-rps.png'), sem = par === 'semua' ? 'Semua semester' : 'Semester ' + par;
-  if (logo) B.push({ k: 'img', img: { w: 150, h: 150 }, al: 'c' });
   B.push({ k: 'h', t: 'LAPORAN PANTAUAN RPS', al: 'c', sz: 28 });
-  B.push({ k: 'p', t: `${sem}, Tahun Akademik ${taAktif(S)}\nPoliteknik Energi dan Mineral Akamigas\nDisusun ${tglId()}`, al: 'c', sz: 22, b: true });
+  B.push({ k: 'p', t: `${sem}, Tahun Akademik ${taAktif(S)}`, al: 'c', sz: 22, b: true });
+  if (logo) B.push({ k: 'img', img: { w: 150, h: 150 }, al: 'c' });
+  B.push({ k: 'p', t: `Politeknik Energi dan Mineral Akamigas\nDisusun ${tglId()}`, al: 'c', sz: 22, b: true });
   B.push({ k: 'p', t: 'Laporan ini memuat status dan kelengkapan RPS per program studi, per mata kuliah, dan per dosen berdasarkan data yang tersimpan di KUREKAM. Dosen dihitung dari penugasan mengajar. Kelengkapan RPS dihitung dari pertemuan yang sudah terisi.', sz: 20, sb: 120 });
   B.push({ k: 'h', t: '1. Ringkasan per program studi', lvl: 2 });
   const r1 = [['Prodi', 'MK', 'Tanpa pengampu', 'RPS belum dibuat', 'Draf', 'Diajukan', 'Disahkan', 'Diajukan atau disahkan', 'Rata-rata kelengkapan']];

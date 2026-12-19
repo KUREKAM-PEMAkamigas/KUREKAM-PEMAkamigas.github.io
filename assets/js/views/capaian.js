@@ -232,5 +232,10 @@ function tSemester(el, pid, p) {
     ${smts.map(t => `<tr><td>${esc(t)}</td>${ada.map(c => sel(nil(c, t))).join('')}</tr>`).join('')}
     <tr><td><b>Tren</b></td>${tren.join('')}</tr></tbody></table></div>
   <div style="margin-top:12px;padding:14px;border-radius:10px;text-align:center;font-weight:700;color:#fff;background:${bawah.length ? '#be2a45' : '#15803d'}">${bawah.length ? bawah.length + ' CPL DI BAWAH TARGET' : 'SEMUA CPL MEMENUHI TARGET'}</div>
-  <p class="small muted" style="text-align:center">${bawah.length ? 'Bawa ke rapat: ' + bawah.map(c => esc(c.kode)).join(', ') + ' membutuhkan tindak lanjut semester depan.' : 'Semester terbaru memenuhi target pada semua CPL yang terukur.'} Tren membandingkan dua semester terakhir.</p></div>`;
+  <p class="small muted" style="text-align:center">${bawah.length ? 'Bawa ke rapat: ' + bawah.map(c => esc(c.kode)).join(', ') + ' membutuhkan tindak lanjut semester depan.' : 'Semester terbaru memenuhi target pada semua CPL yang terukur.'} Tren membandingkan dua semester terakhir.</p></div>
+  <div class="card" style="margin-top:18px">${head('Tren capaian CPL per semester', 'Garis putus-putus = target ketercapaian. Klik nama CPL di legenda untuk menampilkan atau menyembunyikan.', 'pulse', '#10b981')}<div class="chart" id="c-smt" style="height:340px"></div></div>`;
+  chart(el.querySelector('#c-smt'), { tooltip: { trigger: 'axis', valueFormatter: v => v == null ? '-' : v + '%' }, legend: { type: 'scroll', top: 0 }, grid: { left: 8, right: 16, top: 44, bottom: 8, containLabel: true },
+    xAxis: { type: 'category', data: smts, ...AX }, yAxis: { type: 'value', min: 0, max: 100, ...AX },
+    series: ada.map((c, i) => ({ name: c.kode, type: 'line', smooth: true, connectNulls: true, symbolSize: 8, data: smts.map(t => nil(c, t)),
+      ...(i === 0 ? { markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', color: '#0ea5e9' }, label: { formatter: 'Target ' + krit + '%' }, data: [{ yAxis: krit }] } } : {}) })) });
 }

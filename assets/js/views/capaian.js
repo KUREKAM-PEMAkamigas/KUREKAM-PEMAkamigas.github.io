@@ -8,7 +8,7 @@ import { laporanCplWord } from '../laporancpl.js';
 import { head, formDrawer, ro, kpi, animateCounts, short, stTag, tanya, unduh, loadXLSX } from './ui.js';
 
 let tab = 'capaian';
-const TABS = [['capaian', 'Capaian CPL'], ['tl', 'Tindak lanjut']];
+const TABS = [['capaian', 'Capaian CPL'], ['smt', 'Rekap per semester'], ['tl', 'Tindak lanjut']];
 const nz = (s) => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
 const today = () => new Date().toISOString().slice(0, 10);
 const TL_WARNA = { rencana: 'na', berjalan: 'near', selesai: 'ok' };
@@ -20,7 +20,7 @@ export default function capaianView(el) {
   el.innerHTML = `<div class="seg scroll" style="margin-bottom:14px">${TABS.map(([k, t]) => `<button class="${k === tab ? 'on' : ''}" data-t="${k}">${t}</button>`).join('')}</div><div id="cap-b"></div>`;
   el.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; rerender(); });
   const b = el.querySelector('#cap-b');
-  (tab === 'tl' ? tTl : tCapaian)(b, pid, p, ed);
+  (tab === 'tl' ? tTl : tab === 'smt' ? tSemester : tCapaian)(b, pid, p, ed);
 }
 
 /* ---------- matriks CPL × MK (dari hasil nilai per MK yang tersimpan; angka agregat) ---------- */
@@ -212,4 +212,25 @@ function kartuNilaiBobot(pid, K) {
     <div class="tbl-wrap"><table class="tbl"><thead><tr><th>CPL</th><th class="num">Bobot CPL (%)</th>${angk.map(a => `<th class="num">Angkatan ${esc(a)}</th>`).join('')}<th class="num">Semua angkatan</th></tr></thead><tbody>
     ${A.map(x => `<tr><td><b>${esc(x.c.kode)}</b></td><td class="num">${fmt(x.bobot, 2)}</td>${angk.map(a => sel(per[a][x.c.id])).join('')}${sel(semua[x.c.id])}</tr>`).join('')}
     </tbody></table></div></div>`;
+}
+
+/* ---------- rekap ketercapaian CPL per semester (dari nilai per MK yang tersimpan) ---------- */
+const kunciSmt = (t) => { const m = String(t).match(/(\d{4})\s*\/\s*(\d{4})/); return (m ? +m[1] : 0) * 10 + (/genap/i.test(t) ? 2 : 1); };
+function tSemester(el, pid, p) {
+  const cpl = byProdi(S.cpl, pid), krit = capaianCpl(S, pid).krit;
+  const rec = byProdi(S.capaian || [], pid).filter(r => r.mk && +r.n > 0 && r.smt);
+  const smts = Array.from(new Set(rec.map(r => String(r.smt).trim()))).sort((a, b) => kunciSmt(a) - kunciSmt(b));
+  const nil = (c, t) => { const L = rec.filter(r => r.cpl === c.id && String(r.smt).trim() === t), n = L.reduce((a, r) => a + (+r.n), 0); return n ? Math.round(L.reduce((a, r) => a + (+r.lulus || 0), 0) / n * 100) : null; };
+  const ada = cpl.filter(c => smts.some(t => nil(c, t) != null));
+  if (!ada.length) { el.innerHTML = `<div class="card empty">Belum ada hasil nilai per semester untuk ${esc(pid)}. Rekap ini terisi otomatis saat dosen menghitung capaian di menu Nilai per Mata Kuliah dan menyimpannya.</div>`; return; }
+  const sel = (v) => v == null ? '<td class="num muted">-</td>' : `<td class="num" style="background:${v >= krit ? '#dcfce7' : '#be2a45'};color:${v >= krit ? '#15803d' : '#fff'};font-weight:700">${v}%</td>`;
+  const tren = ada.map(c => { const v = smts.map(t => nil(c, t)).filter(x => x != null); if (v.length < 2) return '<td class="small muted">Belum cukup data</td>'; const d = v[v.length - 1] - v[v.length - 2]; return d > 0 ? '<td style="color:#15803d;font-weight:700">▲ Naik</td>' : d < 0 ? '<td style="color:#b42335;font-weight:700">▼ Turun</td>' : '<td class="muted">Tetap</td>'; });
+  const bawah = ada.filter(c => { const v = smts.map(t => nil(c, t)).filter(x => x != null); return v.length && v[v.length - 1] < krit; });
+  el.innerHTML = `<div class="card">${head('Rekap ketercapaian CPL per semester · ' + pid, esc(p.nama) + '. Persen mahasiswa yang mencapai nilai batas pada tiap CPL, digabung dari semua mata kuliah dan kelas.', 'target', '#0ea5e9')}
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Semester</th>${ada.map(c => `<th class="num">${esc(c.kode)}</th>`).join('')}</tr></thead><tbody>
+    <tr><td><b>Target</b></td>${ada.map(() => `<td class="num"><b>${fmt(krit)}%</b></td>`).join('')}</tr>
+    ${smts.map(t => `<tr><td>${esc(t)}</td>${ada.map(c => sel(nil(c, t))).join('')}</tr>`).join('')}
+    <tr><td><b>Tren</b></td>${tren.join('')}</tr></tbody></table></div>
+  <div style="margin-top:12px;padding:14px;border-radius:10px;text-align:center;font-weight:700;color:#fff;background:${bawah.length ? '#be2a45' : '#15803d'}">${bawah.length ? bawah.length + ' CPL DI BAWAH TARGET' : 'SEMUA CPL MEMENUHI TARGET'}</div>
+  <p class="small muted" style="text-align:center">${bawah.length ? 'Bawa ke rapat: ' + bawah.map(c => esc(c.kode)).join(', ') + ' membutuhkan tindak lanjut semester depan.' : 'Semester terbaru memenuhi target pada semua CPL yang terukur.'} Tren membandingkan dua semester terakhir.</p></div>`;
 }

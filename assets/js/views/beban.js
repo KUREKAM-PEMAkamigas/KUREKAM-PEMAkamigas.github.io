@@ -13,6 +13,7 @@ const KL = { ok: 'Wajar', near: 'Di bawah batas', bad: 'Melebihi batas' };
 
 export default function bebanView(el) {
   if (ctx.role === 'dosen' && tabB === 'ringkas') tabB = 'rekap';
+  if (tabB === 'jalan' && !S.ajar.length) tabB = 'tugas';
   const par = S.settings.paritas || 'ganjil';
   const { rows: semua, P } = beban(S, par);
   /* Pengguna prodi hanya melihat dosen yang ditugaskan di prodinya; dosen lintas prodi tampil di tiap prodi yang menugaskannya (JP total tetap beban keseluruhan). */
@@ -36,7 +37,7 @@ export default function bebanView(el) {
   </div>
   <div class="filters" style="margin-top:16px">
     <div class="seg"><button data-p="ganjil" class="${par === 'ganjil' ? 'on' : ''}">Semester ganjil</button><button data-p="genap" class="${par === 'genap' ? 'on' : ''}">Semester genap</button></div>
-    <div class="seg">${ctx.role !== 'dosen' ? `<button data-t="ringkas" class="${tabB === 'ringkas' ? 'on' : ''}">Ringkasan</button>` : ''}<button data-t="rekap" class="${tabB === 'rekap' ? 'on' : ''}">Rekap beban</button><button data-t="tugas" class="${tabB === 'tugas' ? 'on' : ''}">Penugasan per MK</button><button data-t="jalan" class="${tabB === 'jalan' ? 'on' : ''}">Beban kurikulum berjalan</button></div>
+    <div class="seg">${ctx.role !== 'dosen' ? `<button data-t="ringkas" class="${tabB === 'ringkas' ? 'on' : ''}">Ringkasan</button>` : ''}<button data-t="rekap" class="${tabB === 'rekap' ? 'on' : ''}">Rekap beban</button><button data-t="tugas" class="${tabB === 'tugas' ? 'on' : ''}">Penugasan per MK</button>${S.ajar.length ? `<button data-t="jalan" class="${tabB === 'jalan' ? 'on' : ''}">Beban kurikulum berjalan</button>` : ''}</div>
     ${ctx.role !== 'dosen' ? `<select class="inp" id="f-home"><option value="">Semua homebase</option>${homes.map(h => `<option ${h === fHome ? 'selected' : ''}>${h}</option>`).join('')}</select>` : ''}
     <button class="btn sm" id="csv">${icon('download')} Unduh CSV</button>
     <button class="btn sm" id="bak-xl" title="Berkas Excel berisi seluruh penugasan (ganjil dan genap), format sama dengan templat impor">${icon('download')} Unduh cadangan penugasan (Excel)</button>

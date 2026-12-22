@@ -13,8 +13,9 @@ export function kerjaMk(S, mkId, jalur = 'reg') {
   const m = S.mk.find(x => x.id === mkId) || { id: mkId, nama: mkId };
   const p0 = S.rps.find(x => x.mk === mkId), r = jalur === 'int' ? (p0 && p0.int ? { ...p0.int, id: p0.id, mk: p0.mk, prodi: p0.prodi } : undefined) : p0;
   const nSub = S.sub.filter(s => s.mk === mkId).length;
-  const pert = r ? (r.pertemuan || []).filter(p => !p.ujian) : [];
-  const nIsi = pert.filter(isi).length, target = Math.max(14, pert.length || 14);
+  const pert = r ? (r.pertemuan || []) : [];
+  /* 16 minggu kuliah: pertemuan ujian (UTS, UAS) dihitung terisi, sama dengan penghitung kelengkapan SAP */
+  const nIsi = pert.filter(q => q.ujian || isi(q)).length, target = Math.max(16, pert.length);
   const stRps = !r ? 'belum' : (r.status || 'draf');
   const skRps = stRps === 'disahkan' ? 1 : stRps === 'diajukan' ? 0.85 : stRps === 'belum' ? 0 : 0.6 * Math.min(1, nIsi / target);
   const skDok = (st) => st === 'disahkan' ? 1 : st === 'diajukan' ? 0.8 : st === 'disetujui' ? 0.6 : st ? 0.3 : 0;

@@ -348,6 +348,8 @@ export function alasanRambuRps(S, m) {
 export function rpsOf(S, mkId) { return S.rps.find(r => r.mk === mkId); }
 /** Dosen yang menurut penugasan mengampu kelas internasional pada MK ini (kelasInt > 0). */
 export const dosenKelasInt = (S, mkId) => Array.from(new Set(S.tugas.filter(t => t.mk === mkId && +t.kelasInt > 0).map(t => t.dosen)));
+/** Dosen yang mengampu minimal satu kelas reguler pada MK ini (jumlah kelas dikurangi kelas internasional lebih dari 0). */
+export const dosenKelasReg = (S, mkId) => Array.from(new Set(S.tugas.filter(t => t.mk === mkId && (+t.kelas || 0) - (+t.kelasInt || 0) > 0).map(t => t.dosen)));
 /** MK punya jalur RPS Internasional bila ada penugasan kelas internasional atau RPS Internasional sudah dibuat. */
 export const mkPunyaInt = (S, mkId) => dosenKelasInt(S, mkId).length > 0 || !!((S.rps.find(r => r.mk === mkId) || {}).int);
 export function rpsLengkap(r) {

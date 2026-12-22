@@ -18,7 +18,7 @@ import { alasanRps, usulanMk } from '../usulan.js';
 import { kartuVerif, ikatVerif, formVerif, verifOf } from './verifrps.js';
 import { bukaGeneratorDok, turunkanDok } from './dokgen.js';
 import { detect, badge, ANJURAN_SMT, selisihRentang, kkoSemester } from '../bloom.js';
-import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf as rpsOfReg, dosenKelasInt, mkPunyaInt, rpsLengkap, sapLengkap, durasi } from '../rules.js';
+import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf as rpsOfReg, dosenKelasInt, dosenKelasReg, mkPunyaInt, rpsLengkap, sapLengkap, durasi } from '../rules.js';
 import { TEKNIK, RUBRIK, teknikDari, kriteriaTeknik } from '../rubrik.js';
 import { pecahBahan, gabungBahan, pecahPustaka, gabungUtama, gabungPend, opsiPustaka, pecahMateri, gabungMateri, pecahBaris, pecahIndikator, pecahMetode, METODE_DEF, daringDef, tatapDef, jamDefault, kenaliSyarat } from '../rpsisi.js';
 import { kerangkaKosong, unduh, tanya, head, formDrawer, ro, prodiName, short, statusTag, stTag, bar, pctColor, opts } from './ui.js';
@@ -179,7 +179,7 @@ export function rpsView(el) {
     if (ctx.role === 'dosen' && !gerbangTerbuka(S, m.prodi)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dapat diisi', 'audit', '#10b981', ro())}<div class="ribbon bad">${icon('alert')} <b>Menunggu penetapan prodi.</b> ${PESAN_BELUM_TETAP}</div></div>`; return; }
     if (mkTanpaCpl(m)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dapat diisi', 'audit', '#10b981', ro())}<div class="ribbon bad">${icon('alert')} <b>RPS terkunci.</b> ${PESAN_KUNCI_CPL}</div></div>`; return; }
     if (jalur === 'int' && !mkPunyaInt(S, m.id)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS Kelas Internasional', 'audit', '#0ea5e9')}<div class="empty">Mata kuliah ini belum punya kelas internasional pada penugasan. Prodi menandainya di menu Beban &amp; Penugasan, kolom "berapa kelas internasional" pada penugasan dosen.</div></div>`; return; }
-    const intBolehI = jalur !== 'int' || ctx.role !== 'dosen' || dosenKelasInt(S, m.id).includes(ctx.dosen);
+    const intBolehI = ctx.role !== 'dosen' || (jalur === 'int' ? dosenKelasInt(S, m.id).includes(ctx.dosen) : (dosenKelasReg(S, m.id).includes(ctx.dosen) || !dosenKelasInt(S, m.id).includes(ctx.dosen)));
     const P = param(S), r = rpsOf(S, m.id), ed = intBolehI && can('rps', { prodi: m.prodi, mk: m.id }) && (!r || r.status !== 'disahkan' || ctx.role === 'prodi' || ['admin', 'developer'].includes(ctx.role));
     const subs = S.sub.filter(s => s.mk === m.id), peng = S.tugas.filter(t => t.mk === m.id).map(t => (S.dosen.find(d => d.id === t.dosen) || {}).nama).filter(Boolean);
     if (jalur === 'int' && !r) {

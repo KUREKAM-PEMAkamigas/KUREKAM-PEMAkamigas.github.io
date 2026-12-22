@@ -26,7 +26,7 @@ import { rapikanEntri, normRiset, opsiRiset, riset, ringkasIntegrasi, teksRiset,
 
 /* Jalur RPS: 'reg' = Reguler (rekaman utama), 'int' = Internasional (bahasa Inggris), disimpan di dalam rekaman yang sama pada field int. */
 let jalur = 'reg';
-function rpsOf(S_, mkId) { const p = rpsOfReg(S_, mkId); if (jalur !== 'int' || !p) return p; return p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi } : undefined; }
+function rpsOf(S_, mkId) { const p = rpsOfReg(S_, mkId); if (jalur !== 'int' || !p) return p; return p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi, bahasa: 'en' } : undefined; }
 async function save(kol, o, msg) {
   if (kol === 'rps' && jalur === 'int') { const p = rpsOfReg(S, o.mk); if (!p) return; const { id, mk, prodi, int, ...isi } = o; return saveApp('rps', { ...p, int: isi }, msg + ' (Internasional)'); }
   return saveApp(kol, o, msg);
@@ -295,8 +295,8 @@ export function rpsView(el) {
     const tl = q('#tolak'); if (tl) tl.onclick = () => formVerif(m, { statusAwal: 'perbaiki', wajib: true, judul: 'Kembalikan RPS ke dosen: tulis alasannya', onDone: async (o) => { if (o.status === 'perbaiki') { r.status = 'draf'; await save('rps', r, `Kembalikan RPS ${m.nama} ke dosen`); } draw(); } });
     ikatVerif(R, m, draw);
     q('#print').onclick = () => cetakRps(m, r);
-    q('#print-sap').onclick = () => cetakDok('Satuan Acara Pembelajaran (SAP)', badanSap(m, r, true), () => berkasDocxSap(m, r), namaBerkasSap(m));
-    q('#print-acp').onclick = () => cetakDok('Analisis Capaian Pembelajaran (ACP)', badanAcp(m, r, true), () => berkasDocxAcp(m, r), namaBerkasAcp(m));
+    q('#print-sap').onclick = () => cetakDok('Satuan Acara Pembelajaran (SAP)', badanSap(m, r, true), () => berkasDocxSap(m, r), namaBerkasSap(m, r));
+    q('#print-acp').onclick = () => cetakDok('Analisis Capaian Pembelajaran (ACP)', badanAcp(m, r, true), () => berkasDocxAcp(m, r), namaBerkasAcp(m, r));
     q('#kirim-email').onclick = () => {
       const daftar = (ctx.role === 'dosen' ? S.mk.filter(x => mine(x)) : byProdi(S.mk, ctx.prodi)).filter(akad).filter(x => { const rr = rpsOf(S, x.id); return rr && rpsLengkap(rr) > 0; });
       formDrawer({ title: 'Kirim RPS dan SAP ke email', sub: 'Setiap mata kuliah dikirim sebagai satu email berisi RPS (Word), SAP (Word), dan Excel dokumen MK. Penerima: Wadir I, akun Anda, dan Kaprodi.', obj: { pilih: daftar.some(x => x.id === m.id) ? [m.id] : [] },
@@ -308,7 +308,7 @@ export function rpsView(el) {
           try { const h = await kirimManual(ids, (i, n, mm) => toast(`Mengirim ${i} dari ${n}: ${mm.kode}`)); toast(h.ok ? `${h.n} email dikirim${h.lewat ? `, ${h.lewat} dilewati karena RPS kosong` : ''}. Cek kotak masuk dan folder Spam beberapa menit lagi.` : h.alasan); } catch (e) { console.error(e); return 'Pengiriman gagal: ' + (e.message || e); }
         } });
     };
-    q('#unduh-paket').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxSap(m, r), namaBerkasSap(m)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxAcp(m, r), namaBerkasAcp(m)); toast('Tiga berkas Word diunduh: RPS, SAP, dan ACP.'); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
+    q('#unduh-paket').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m, r)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxSap(m, r), namaBerkasSap(m, r)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxAcp(m, r), namaBerkasAcp(m, r)); toast('Tiga berkas Word diunduh: RPS, SAP, dan ACP.'); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
     q('#asis').onclick = () => bukaAsistenRps(m, draw, blankRps);
     const kr = q('#kos-rps'); if (kr) kr.onclick = async () => { const t = await kosongkanRps(m); if (t) toast(t); rerender(); };
     q('#gen-dok').onclick = () => bukaGeneratorDok(m, draw);
@@ -327,7 +327,7 @@ function cetakDok(judul, badan, buatWord, nama) {
 function cetakRps(m, r) {
   openDrawer(`<div class="no-print filters"><button class="btn pri" id="rep-doc">${icon('download')} Unduh Word (format templat)</button><button class="btn ghost" data-close>Tutup</button></div>
   <div class="report rps-doc" id="rep">${badanRps(m, r, true)}</div>`, (dr) => {
-    dr.querySelector('#rep-doc').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m)); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
+    dr.querySelector('#rep-doc').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m, r)); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
   }, true);
   void closeDrawer;
 }

@@ -10,15 +10,16 @@ import { teknikDari } from './rubrik.js';
 import { APP } from './config.js';
 import { konteksMk, bloomDari, bobotRingkas, bobotSubPenuh, bobotCpmk, rentang, daftarPustaka, tahunDari, pc, namaBerkas, RANAH_NAMA, cplSingkat, BIRU, ABU, BELUM, isiAtau, kepalaFormulir, statusDok } from './dokbantu.js';
 import { acpEfektif } from './dokgen.js';
+import { inggris } from './inggris.js';
 import { tglPanjang } from './sapdok.js';
 
-export const namaBerkasAcp = (m) => namaBerkas('ACP', m);
+export const namaBerkasAcp = (m, r) => namaBerkas('ACP', m).replace(/\.docx$/, r && r.bahasa === 'en' ? '_EN.docx' : '.docx');
 const W = 9638;
 const WARNA = { 1: 'DCE6F1', 2: 'E2EFDA', 3: 'FFF2CC', 4: 'FCE4D6', 5: 'F8CBAD', 6: 'F4B6B6' };
 const kepala = (arr) => arr.map(t => ({ t: `**${t}**`, shade: BIRU, al: 'c' }));
 const sebagaiMampu = (t) => String(t || '').replace(/\.$/, '').replace(/^Mampu\s+/i, '').replace(/^./, c => c.toUpperCase());
 
-export function modelAcp(m, r) {
+function modelAcpId(m, r) {
   const k = konteksMk(m, r), B = [], tahun = tahunDari(r);
   const subUrut = k.subs.slice().sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true }));
   const cpmkUrut = k.cpmk.slice().sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true }));
@@ -161,3 +162,5 @@ export async function berkasDocxAcp(m, r) {
   return buatDocx({ blocks: modelAcp(m, r), logo, landscape: false, margin: 1134, footer: `ACP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `ACP ${m.nama}` });
 }
 export const badanAcp = (m, r, logo = false) => htmlBlok(modelAcp(m, r), logo ? 'assets/img/logo-rps.png' : '');
+
+export function modelAcp(m, r) { const b = modelAcpId(m, r); return r && r.bahasa === 'en' ? inggris(b) : b; }

@@ -8,8 +8,9 @@ import { buatDocx, muatBerkas } from './docxlib.js';
 import { htmlBlok } from './rpsdok.js';
 import { konteksMk, butirMateri, judulPertemuan, sumberBelajar, capaianPertemuan, indikatorBernomor, penilaianPertemuan, bloomDari, KOTA, tahunDari, pc, namaBerkas, cplSingkat, BIRU, ABU, BELUM, isiAtau, kepalaFormulir, statusDok } from './dokbantu.js';
 import { susunSap } from './dokgen.js';
+import { inggris } from './inggris.js';
 
-export const namaBerkasSap = (m) => namaBerkas('SAP', m);
+export const namaBerkasSap = (m, r) => namaBerkas('SAP', m).replace(/\.docx$/, r && r.bahasa === 'en' ? '_EN.docx' : '.docx');
 const W = 9638, LW = 2600;
 const butir = (arr, tanda = '• ') => arr.map(x => tanda + x).join('\n');
 const nomori = (arr) => arr.map((x, i) => `${i + 1}.  ${x}`).join('\n');
@@ -27,7 +28,7 @@ export function sapEfektif(m, r, x) {
   return { pendahuluan: pilih(s.pendahuluan, g.pendahuluan), inti: pilih(s.inti, g.inti), penutup: pilih(s.penutup, g.penutup), media: pilih(s.media, g.media), soal: pilih(s.soal, g.soal), judul: pilih(x.judul, g.judul), cakup: g.cakup };
 }
 
-export function modelSap(m, r) {
+function modelSapId(m, r) {
   const k = konteksMk(m, r), B = [];
   const peng = namaAtau0(k.pengampu, '(dosen pengampu belum ditetapkan)');
   const tahun = tahunDari(r), tglSah = tglPanjang(r && r.sapTgl);
@@ -136,3 +137,5 @@ export async function berkasDocxSap(m, r) {
   return buatDocx({ blocks: modelSap(m, r), logo, landscape: false, margin: 1134, footer: `SAP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `SAP ${m.nama}` });
 }
 export const badanSap = (m, r, logo = false) => htmlBlok(modelSap(m, r), logo ? 'assets/img/logo-rps.png' : '');
+
+export function modelSap(m, r) { const b = modelSapId(m, r); return r && r.bahasa === 'en' ? inggris(b) : b; }

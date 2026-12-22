@@ -2,6 +2,7 @@
    korelasi, deskripsi, pustaka, rencana 16 pertemuan (8 kolom bernomor), dan SAP.
    Dipakai untuk pratinjau cetak dan unduhan Word oleh dosen, Prodi, SPM, Akademik, dan Wakil Direktur I. */
 import { S } from './app.js';
+import { inggris } from './inggris.js';
 import { APP } from './config.js';
 import { labelKel } from './kode.js';
 import { param, durasi, fmt, kriteriaPi, iabeeOf, cplSingkat, kaprodiDari } from './rules.js';
@@ -12,7 +13,7 @@ import { buatDocx, muatBerkas } from './docxlib.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export const namaBerkasRps = (m) => `RPS_${m.kode}_${String(m.nama).replace(/[^A-Za-z0-9]+/g, '_')}.docx`;
+export const namaBerkasRps = (m, r) => `RPS_${m.kode}_${String(m.nama).replace(/[^A-Za-z0-9]+/g, '_')}${r && r.bahasa === 'en' ? '_EN' : ''}.docx`;
 
 export const CATATAN_JUDUL = 'Catatan sesuai dengan SN Dikti (Permendiktisaintek No. 39 Tahun 2025 jo. Permendiktisaintek No. 10 Tahun 2026):';
 export const CATATAN_RPS = [
@@ -63,7 +64,7 @@ function gabung(rows, kol, kunci, isi) {
   }
 }
 
-export function modelRps(m, r) {
+function modelRpsId(m, r) {
   const P = param(S), p = S.prodi.find(x => x.id === m.prodi) || { nama: m.prodi };
   const cplMk = (m.cpl || []).map(id => S.cpl.find(c => c.id === id)).filter(Boolean);
   const cpmk = S.cpmk.filter(c => c.mk === m.id).sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true })), subs = S.sub.filter(s => s.mk === m.id).sort((a, b) => String(a.kode).localeCompare(String(b.kode), 'id', { numeric: true }));
@@ -289,3 +290,5 @@ export async function berkasDocxRps(m, r) {
   const logo = await muatBerkas('assets/img/logo-rps.png');
   return buatDocx({ blocks: modelRps(m, r), logo, footer: `RPS ${m.kode} ${m.nama} · KUREKAM`, judul: `RPS ${m.nama}` });
 }
+
+export function modelRps(m, r) { const b = modelRpsId(m, r); return r && r.bahasa === 'en' ? inggris(b) : b; }

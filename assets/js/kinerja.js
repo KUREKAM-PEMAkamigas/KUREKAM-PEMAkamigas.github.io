@@ -1,7 +1,7 @@
 /* KUREKAM · Grafik kerja dosen dan prodi.
    Yang dinilai hasil kerja di aplikasi, dibandingkan beban mata kuliah yang ditugaskan, bukan banyaknya klik.
    Skor = Hasil x bobot + Tepat waktu x bobot + Mutu x bobot (bobot diatur Wakil Direktur I). Komponen tanpa data tidak dihitung dan bobotnya dibagi ke komponen lain. */
-import { prodiBerjalan } from './rules.js';
+import { prodiBerjalan, dosenKelasInt, dosenKelasReg } from './rules.js';
 import { jadwalTanggal, hariIni } from './jadwal.js';
 
 export const BOBOT_BAWAAN = { hasil: 50, tepat: 30, mutu: 20 };
@@ -9,9 +9,9 @@ export const bobotKinerja = (S) => Object.assign({}, BOBOT_BAWAAN, (S.settings.p
 
 const isi = (p) => !!(p && !p.ujian && String(p.materi || '').trim());
 /** Rincian kerja satu mata kuliah. */
-export function kerjaMk(S, mkId) {
+export function kerjaMk(S, mkId, jalur = 'reg') {
   const m = S.mk.find(x => x.id === mkId) || { id: mkId, nama: mkId };
-  const r = S.rps.find(x => x.mk === mkId);
+  const p0 = S.rps.find(x => x.mk === mkId), r = jalur === 'int' ? (p0 && p0.int ? { ...p0.int, id: p0.id, mk: p0.mk, prodi: p0.prodi } : undefined) : p0;
   const nSub = S.sub.filter(s => s.mk === mkId).length;
   const pert = r ? (r.pertemuan || []).filter(p => !p.ujian) : [];
   const nIsi = pert.filter(isi).length, target = Math.max(14, pert.length || 14);
@@ -34,7 +34,9 @@ export function kerjaMk(S, mkId) {
 export function kinerjaDosen(S, dosenId, aktif) {
   const B = bobotKinerja(S);
   const mkIds = [...new Set(S.tugas.filter(t => t.dosen === dosenId).map(t => t.mk))].filter(id => S.mk.some(m => m.id === id));
-  const rinci = mkIds.map(id => kerjaMk(S, id));
+  /* Jalur Reguler dihitung kecuali dosen hanya mengampu kelas internasional; jalur Internasional dihitung bila ia mengampu kelas internasional. */
+  const rinci = [];
+  mkIds.forEach(id => { const int = dosenKelasInt(S, id).includes(dosenId), reg = dosenKelasReg(S, id).includes(dosenId) || !int; if (reg) rinci.push(kerjaMk(S, id)); if (int) rinci.push(kerjaMk(S, id, 'int')); });
   const T = jadwalTanggal(S).find(t => t.id === 't3'), tenggat = T && T.akhir, hari = hariIni();
   const tepatMk = rinci.map(k => {
     if (!tenggat) return null;

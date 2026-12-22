@@ -1,5 +1,5 @@
 /* KUREKAM · CPMK, Sub-CPMK, RPS, dan SAP */
-import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, toast } from '../app.js';
+import { S, ctx, can, save as saveApp, saveMany, remove, rerender, esc, icon, uid, openDrawer, closeDrawer, toast } from '../app.js';
 import { labelKel, labelGrup } from '../kode.js';
 import { APP } from '../config.js';
 import { DB } from '../db.js';
@@ -18,12 +18,19 @@ import { alasanRps, usulanMk } from '../usulan.js';
 import { kartuVerif, ikatVerif, formVerif, verifOf } from './verifrps.js';
 import { bukaGeneratorDok, turunkanDok } from './dokgen.js';
 import { detect, badge, ANJURAN_SMT, selisihRentang, kkoSemester } from '../bloom.js';
-import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf, rpsLengkap, sapLengkap, durasi } from '../rules.js';
+import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf as rpsOfReg, rpsLengkap, sapLengkap, durasi } from '../rules.js';
 import { TEKNIK, RUBRIK, teknikDari, kriteriaTeknik } from '../rubrik.js';
 import { pecahBahan, gabungBahan, pecahPustaka, gabungUtama, gabungPend, opsiPustaka, pecahMateri, gabungMateri, pecahBaris, pecahIndikator, pecahMetode, METODE_DEF, daringDef, tatapDef, jamDefault, kenaliSyarat } from '../rpsisi.js';
 import { kerangkaKosong, unduh, tanya, head, formDrawer, ro, prodiName, short, statusTag, stTag, bar, pctColor, opts } from './ui.js';
 import { rapikanEntri, normRiset, opsiRiset, riset, ringkasIntegrasi, teksRiset, jenisInteg, kecocokan, labelRiset, BENTUK } from '../riset.js';
 
+/* Jalur RPS: 'reg' = Reguler (rekaman utama), 'int' = Internasional (bahasa Inggris), disimpan di dalam rekaman yang sama pada field int. */
+let jalur = 'reg';
+function rpsOf(S_, mkId) { const p = rpsOfReg(S_, mkId); if (jalur !== 'int' || !p) return p; return p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi } : undefined; }
+async function save(kol, o, msg) {
+  if (kol === 'rps' && jalur === 'int') { const p = rpsOfReg(S, o.mk); if (!p) return; const { id, mk, prodi, int, ...isi } = o; return saveApp('rps', { ...p, int: isi }, msg + ' (Internasional)'); }
+  return saveApp(kol, o, msg);
+}
 const akad = (m) => !/magang|tugas akhir/i.test(m.kel);
 const hintOf = (m) => (+m.P > +m.T ? 'P' : 'C');
 const namaBahan = (m) => { const r = rpsOf(S, m.id); if (!r) return []; const l = (r.bahanList && r.bahanList.length ? r.bahanList : pecahBahan(r.bahan)).map(b => (b.t || '').trim()).filter(Boolean); return Array.from(new Set([...(r.kataKunci || []), ...l])); };
@@ -53,6 +60,7 @@ function mkList(el, onPick, extra) {
 
 /* ================= CPMK & Sub-CPMK ================= */
 export function cpmkView(el) {
+  jalur = 'reg';
   el.innerHTML = `<div class="grid g-12 split-mk"><div class="card" id="left"></div><div id="right"></div></div>`;
   const draw = () => {
     mkList(el.querySelector('#left'), draw, m => { const n = S.cpmk.filter(c => c.mk === m.id).length, s = S.sub.filter(c => c.mk === m.id).length; return `<span class="tag" style="--c:${n ? '#10b981' : '#f0616d'}">${n} CPMK · ${s} Sub</span>`; });
@@ -148,8 +156,10 @@ function tombolExcelDok(wadah) {
   f.onchange = () => { if (f.files[0]) imporDokMk(f.files[0], pid).catch(gagal); };
 }
 export function rpsView(el) {
-  el.innerHTML = `<div class="filters" id="rps-unggah" style="margin-bottom:12px"></div><div class="grid g-12 split-mk"><div class="card" id="left"></div><div id="right"></div></div>`;
+  el.innerHTML = `<div class="filters" id="rps-unggah" style="margin-bottom:12px"></div><div class="filters" id="rps-jalur" style="margin-bottom:12px"></div><div class="grid g-12 split-mk"><div class="card" id="left"></div><div id="right"></div></div>`;
   const draw = () => {
+    el.querySelector('#rps-jalur').innerHTML = `<div class="seg"><button data-j="reg" class="${jalur === 'reg' ? 'on' : ''}">RPS Reguler</button><button data-j="int" class="${jalur === 'int' ? 'on' : ''}">RPS Kelas Internasional (bahasa Inggris)</button></div>`;
+    el.querySelectorAll('#rps-jalur [data-j]').forEach(b => b.onclick = () => { jalur = b.dataset.j; draw(); });
     mkList(el.querySelector('#left'), draw, m => { const r = rpsOf(S, m.id); return statusTag(r ? r.status : ''); });
     const m = S.mk.find(x => x.id === sel); const R = el.querySelector('#right');
     if (!m) {
@@ -170,6 +180,13 @@ export function rpsView(el) {
     if (mkTanpaCpl(m)) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dapat diisi', 'audit', '#10b981', ro())}<div class="ribbon bad">${icon('alert')} <b>RPS terkunci.</b> ${PESAN_KUNCI_CPL}</div></div>`; return; }
     const P = param(S), r = rpsOf(S, m.id), ed = can('rps', { prodi: m.prodi, mk: m.id }) && (!r || r.status !== 'disahkan' || ctx.role === 'prodi' || ['admin', 'developer'].includes(ctx.role));
     const subs = S.sub.filter(s => s.mk === m.id), peng = S.tugas.filter(t => t.mk === m.id).map(t => (S.dosen.find(d => d.id === t.dosen) || {}).nama).filter(Boolean);
+    if (jalur === 'int' && !r) {
+      const p = rpsOfReg(S, m.id), edI = can('rps', { prodi: m.prodi, mk: m.id });
+      R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS Kelas Internasional belum dibuat', 'audit', '#0ea5e9')}<div class="empty">${p ? (edI ? 'RPS Internasional dipakai pada kelas internasional dan ditulis dalam bahasa Inggris. Tombol di bawah menyalin seluruh isi RPS Reguler (struktur, pekan, dan penilaian), lalu isinya diterjemahkan oleh dosen pengampu.<br><button class="btn pri" id="int-salin" style="margin-top:10px">' + icon('plus') + ' Salin dari RPS Reguler</button>' : 'RPS Internasional belum dibuat oleh dosen pengampu.') : 'Buat RPS Reguler terlebih dahulu, karena RPS Internasional disalin dari RPS Reguler.'}</div></div>`;
+      const b = R.querySelector('#int-salin');
+      if (b) b.onclick = async () => { const { int, id, mk, prodi, sapStatus, acpStatus, sapOleh, sapTgl, tgl, sumber, unggahDosen, oleh, ...isi } = JSON.parse(JSON.stringify(p)); await saveApp('rps', { ...p, int: { ...isi, status: 'draf' } }, `Salin RPS Reguler menjadi RPS Internasional ${m.nama}`); toast('RPS Internasional dibuat dari RPS Reguler. Terjemahkan isinya ke bahasa Inggris.'); draw(); };
+      return;
+    }
     if (!r) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dibuat', 'audit', '#10b981')}<div class="empty">${subs.length ? '' : 'Lengkapi CPMK dan Sub-CPMK terlebih dahulu. '}${ed ? `<br><div class="filters" style="justify-content:center;margin-top:10px"><button class="btn pri" id="mk-rps">${icon('plus')} Buat RPS kosong 16 pertemuan</button><button class="btn vio" id="mk-gen">${icon('spark')} Buat draf otomatis dengan Asisten RPS</button></div><div class="small muted" style="margin-top:8px">Punya RPS lama? Pakai tombol Unggah RPS dari Word di atas, lalu lengkapi kekurangannya dengan Asisten RPS.</div>` : 'Dosen pengampu belum menyusun RPS.'}</div></div>`; const b = R.querySelector('#mk-rps'); if (b) b.onclick = async () => { await save('rps', blankRps(m), `Buat RPS ${m.nama}`); draw(); }; const gb = R.querySelector('#mk-gen'); if (gb) gb.onclick = () => bukaAsistenRps(m, draw, blankRps); return; }
     const lk = rpsLengkap(r), sp = sapLengkap(r), bobot = r.pertemuan.reduce((a, p) => a + (+p.bobot || 0), 0);
     const cover = subs.filter(s => !r.pertemuan.some(p => (p.sub || []).includes(s.id)));
@@ -360,6 +377,7 @@ export function susunDeskripsi(m, kunci) {
   return t;
 }
 export function deskView(el) {
+  jalur = 'reg';
   el.innerHTML = `<div class="filters" id="dk-excel" style="margin-bottom:12px"></div><div class="grid g-12 split-mk"><div class="card" id="left"></div><div id="right"></div></div>`;
   const draw = () => {
     mkList(el.querySelector('#left'), draw, m => { const r = rpsOf(S, m.id); return deskLengkap(r) ? '<span class="st ok">lengkap</span>' : '<span class="st near">belum</span>'; });

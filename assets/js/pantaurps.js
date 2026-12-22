@@ -14,11 +14,16 @@ const tglId = () => new Date().toLocaleDateString('id-ID', { day: 'numeric', mon
 const namaDosen = (S, id) => (S.dosen.find(d => d.id === id) || {}).nama || '?';
 
 /** Satu baris per mata kuliah yang berlaku pada paritas semester (ganjil, genap, atau semua). */
-export function barisMk(S, par) {
+export function barisMk(S, par, jalur = 'reg') {
   const pid = new Set(prodiAktif(S).map(p => p.id));
   return S.mk.filter(m => pid.has(m.prodi) && m.smt <= 8 && bukanRuang(m) && (par === 'semua' || (m.smt % 2 === 1) === (par === 'ganjil')))
     .map(m => {
-      const k = kerjaMk(S, m.id), ts = S.tugas.filter(t => t.mk === m.id);
+      let k = kerjaMk(S, m.id); const ts = S.tugas.filter(t => t.mk === m.id);
+      if (jalur === 'int') {
+        /* RPS Internasional disimpan di dalam rekaman RPS Reguler (field int) */
+        const p = S.rps.find(x => x.mk === m.id), ri = p && p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi } : null, pert = ri ? (ri.pertemuan || []).filter(q => !q.ujian) : [], isi = (q) => !!String(q.materi || '').trim();
+        k = { ...k, r: ri, stRps: ri ? (ri.status || 'draf') : 'belum', nIsi: pert.filter(isi).length, target: Math.max(14, pert.length || 14), perbaiki: 0 };
+      }
       const dosenIds = [...new Set(ts.map(t => t.dosen))], utama = ts.length ? dosenUtamaMk(S, m.id) : '';
       const st = !ts.length ? 'tanpa' : k.stRps === 'belum' ? 'belum' : k.stRps;
       const lengkap = Math.round(rpsLengkap(k.r)), sap = Math.round(sapLengkap(k.r)), kurang = [];
@@ -57,9 +62,9 @@ export function ringkasDosen(S, rows) {
   }).sort((a, b) => (b.rata - a.rata) || String(a.d.nama).localeCompare(String(b.d.nama), 'id'));
 }
 
-export const teksGrup = (S, par, ringkasan, dosen) => {
+export const teksGrup = (S, par, ringkasan, dosen, jl = '') => {
   const t = ringkasan.reduce((a, x) => { URUT_STAT.forEach(s => { a[s] = (a[s] || 0) + x.n[s]; }); a.n += x.nMk; return a; }, { n: 0 });
-  const lines = [`*Pantauan RPS ${par === 'semua' ? 'semua semester' : 'semester ' + par} ${taAktif(S)}* (${tglId()})`, `Dari ${t.n} MK: ${t.disahkan} disahkan, ${t.diajukan} diajukan, ${t.draf} draf, ${t.belum} belum dibuat, ${t.tanpa} belum ada pengampu.`, ''];
+  const lines = [`*Pantauan RPS${jl} ${par === 'semua' ? 'semua semester' : 'semester ' + par} ${taAktif(S)}* (${tglId()})`, `Dari ${t.n} MK: ${t.disahkan} disahkan, ${t.diajukan} diajukan, ${t.draf} draf, ${t.belum} belum dibuat, ${t.tanpa} belum ada pengampu.`, ''];
   ringkasan.forEach(x => lines.push(`${x.p.id}: ${x.n.disahkan + x.n.diajukan} dari ${x.nMk} MK sudah diajukan atau disahkan (${x.selesai}%)`));
   const belum = dosen.filter(x => x.kat === 'Belum mulai');
   if (belum.length) lines.push('', `Dosen yang belum mulai mengisi RPS: ${belum.map(x => x.d.nama).join('; ')}.`);
@@ -81,9 +86,9 @@ export function excelPantau(X, S, par, rows, ringkasan, dosen) {
   return wb;
 }
 
-export async function wordPantau(S, par, rows, ringkasan, dosen) {
+export async function wordPantau(S, par, rows, ringkasan, dosen, jl = '') {
   const B = [], logo = await muatBerkas('assets/img/logo-rps.png'), sem = par === 'semua' ? 'Semua semester' : 'Semester ' + par;
-  B.push({ k: 'h', t: 'LAPORAN PANTAUAN RPS', al: 'c', sz: 28 });
+  B.push({ k: 'h', t: 'LAPORAN PANTAUAN RPS' + jl.toUpperCase(), al: 'c', sz: 28 });
   B.push({ k: 'p', t: `${sem}, Tahun Akademik ${taAktif(S)}`, al: 'c', sz: 22, b: true });
   if (logo) B.push({ k: 'img', img: { w: 150, h: 150 }, al: 'c' });
   B.push({ k: 'p', t: `Politeknik Energi dan Mineral Akamigas\nDisusun ${tglId()}`, al: 'c', sz: 22, b: true });

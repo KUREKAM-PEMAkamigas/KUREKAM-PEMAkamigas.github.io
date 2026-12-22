@@ -271,7 +271,7 @@ function tinjau(hasil, draw) {
  * 'lengkapi' (Isi yang kosong saja) = hanya bagian yang masih kosong di aplikasi yang diisi. Pertemuan dicocokkan menurut nomor.
  */
 export function gabungRps(lama, baru, mode) {
-  if (!lama || mode === 'timpa') return baru;
+  if (!lama || mode === 'timpa') return lama && lama.int ? { ...baru, int: lama.int } : baru;
   const lk = mode === 'lengkapi', pakai = (v, kini) => !kosong(v) && (!lk || kosong(kini)), r = JSON.parse(JSON.stringify(lama));
   const tetapKunci = new Set(['id', 'mk', 'prodi', 'pertemuan', 'bahanList', 'status']);
   Object.keys(baru).forEach(k => { if (tetapKunci.has(k)) return; if (['oleh', 'tgl', 'sumber', 'unggahDosen'].includes(k)) { r[k] = baru[k]; return; } if (pakai(baru[k], lama[k])) { r[k] = baru[k]; if (k === 'bahan') r.bahanList = baru.bahanList || []; } });

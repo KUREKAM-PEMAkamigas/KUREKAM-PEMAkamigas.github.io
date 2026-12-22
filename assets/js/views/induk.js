@@ -593,7 +593,7 @@ export async function imporPenugasan(X, wb) {
     terpakai.add(d.id);
     const old = S.tugas.find(x => x.dosen === d.id && x.mk === m.id && (x.ta || TA) === TA);
     if (!old) baru++; if (d.homebase !== m.prodi) lintas.add(d.id);
-    docs.push({ ...(old || { id: uid('T-' + m.id) + docs.length }), ta: TA, mk: m.id, prodi: m.prodi, dosen: d.id, kelas, ...(c.ki >= 0 ? { kelasInt: (() => { const v = String(row[c.ki] == null ? '' : row[c.ki]).trim().toLowerCase(); const n = /^(ya|y|ok|internasional)$/.test(v) ? kelas : Math.floor(parseFloat(v.replace(',', '.')) || 0); return Math.max(0, Math.min(kelas, n)); })() } : {}), porsiT: c.sT >= 0 && rapi(row[c.sT]) !== '' ? (m.T ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sT]).replace(',', '.')) || 0) / m.T)) : 0) : pecah(c.pt >= 0 ? row[c.pt] : '', 1), porsiP: c.sP >= 0 && rapi(row[c.sP]) !== '' ? (m.P ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sP]).replace(',', '.')) || 0) / m.P)) : 0) : pecah(c.pp >= 0 ? row[c.pp] : '', 1), koordinator: c.ko >= 0 ? /^(koordinator|ya|y|1|true|x)$/i.test(rapi(row[c.ko])) : !!(old && old.koordinator) });
+    docs.push(pastiPilih({ ...(old || { id: uid('T-' + m.id) + docs.length }), ta: TA, mk: m.id, prodi: m.prodi, dosen: d.id, kelas, ...(c.ki >= 0 ? { kelasInt: (() => { const v = String(row[c.ki] == null ? '' : row[c.ki]).trim().toLowerCase(); const n = /^(ya|y|ok|internasional)$/.test(v) ? kelas : Math.floor(parseFloat(v.replace(',', '.')) || 0); return Math.max(0, Math.min(kelas, n)); })() } : {}), porsiT: c.sT >= 0 && rapi(row[c.sT]) !== '' ? (m.T ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sT]).replace(',', '.')) || 0) / m.T)) : 0) : pecah(c.pt >= 0 ? row[c.pt] : '', 1), porsiP: c.sP >= 0 && rapi(row[c.sP]) !== '' ? (m.P ? Math.max(0, Math.min(1, (parseFloat(String(row[c.sP]).replace(',', '.')) || 0) / m.P)) : 0) : pecah(c.pp >= 0 ? row[c.pp] : '', 1), koordinator: c.ko >= 0 ? /^(koordinator|ya|y|1|true|x)$/i.test(rapi(row[c.ko])) : !!(old && old.koordinator) }));
   }
   if (!docs.length) throw new Error('Tidak ada penugasan yang valid. ' + lewat.concat(ambigu).join('; '));
   const lastK = new Map(); docs.forEach((q, i) => { if (q.koordinator) lastK.set(q.mk, i); });
@@ -655,3 +655,6 @@ function tLog(el) {
   ${S.log.slice(0, 300).map(l => `<tr><td class="small" style="white-space:nowrap">${esc(new Date(l.t).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }))}</td><td class="small">${esc(l.user || '')}</td><td>${esc(l.aksi || '')}</td></tr>`).join('') || '<tr><td colspan="3" class="empty">Belum ada aktivitas.</td></tr>'}
   </tbody></table></div></div>`;
 }
+
+/** Pilihan kelas (A/B/C) dibuang bila jumlah kelas dari Excel tidak lagi cocok, agar tidak ada data kelas yang bertentangan. */
+function pastiPilih(t) { if (Array.isArray(t.kelasPilih) && (t.kelasPilih.length !== (+t.kelas || 0) || t.kelasPilih.includes('C') !== ((+t.kelasInt || 0) > 0))) { const u = { ...t }; delete u.kelasPilih; return u; } return t; }

@@ -164,7 +164,7 @@ export const DEVELOPER_SHA = ['f512cb3abb950d4c65241a0fda6c394decc7b29da869d6f51
 
 /* Menu yang tampil per peran. null berarti semua menu. Rute di luar daftar dialihkan ke Beranda. */
 export const MENU_PERAN = {
-  dosen: ['beranda', 'kinerja', 'jadwal', 'rambu', 'peta', 'cpmkprodi', 'deskmk', 'cpmk', 'rps', 'riset', 'nilai', 'evalsub', 'realisasi', 'beban', 'bloom'],
+  dosen: ['beranda', 'rambu', 'peta', 'cpmkprodi', 'deskmk', 'cpmk', 'rps', 'riset', 'nilai', 'evalsub', 'realisasi'],
   prodi: ['beranda', 'pantaurps', 'kesesuaian', 'cadangan', 'kinerja', 'jadwal', 'rambu', 'asisten', 'impor', 'visi', 'cpl', 'pi', 'bk', 'mk', 'cpmkprodi', 'peta', 'matriks', 'obe', 'deskmk', 'cpmk', 'rps', 'riset', 'realisasi', 'beban', 'sinkron', 'bebanprodi', 'periksa', 'iabee', 'bahanled', 'generator', 'panduan', 'nilai', 'evalsub', 'capaian', 'lulusan', 'skpi', 'advisory', 'bloom', 'revisi', 'laporan'],
   penyusun: null,
   pimpinan: ['beranda', 'pantaurps', 'beban', 'sinkron', 'bebanprodi', 'kesesuaian', 'usulan', 'jadwal', 'pimpinan', 'mutu', 'akademik', 'iabee', 'capaian', 'lulusan', 'laporan'],

@@ -6,6 +6,7 @@ import { rpsOf } from '../rules.js';
 import { periksaRps } from './asisten.js';
 import { perluTindakan } from './verifrps.js';
 import { pilihMk } from './ajar.js';
+import { dasborDosenView } from './dasbordosen.js';
 import { statusTag, bar } from './ui.js';
 import { APP } from '../config.js';
 import { chart, AX, grad } from '../charts.js';
@@ -37,6 +38,7 @@ function panelPeran() {
 }
 
 export default function beranda(el) {
+  if (ctx.role === 'dosen') return dasborDosenView(el);
   const nMk = S.mk.length, nCpl = S.cpl.length, nRps = S.rps.filter(r => r.status === 'disahkan').length;
   const pr = prodiBerjalan(S).map(p => ({ p, g: progres(S, p.id) }));
   const avg = pr.reduce((a, x) => a + x.g.total, 0) / Math.max(1, pr.length);

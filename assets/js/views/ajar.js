@@ -47,7 +47,7 @@ const liveCpmk = (m) => (v) => {
 const tagRentang = (m, b) => { const g = selisihRentang(b, m.smt); return g ? `<span class="st ${Math.abs(g) >= 2 ? 'bad' : 'near'}" title="Anjuran semester ${m.smt}: C${(ANJURAN_SMT[m.smt] || [])[0]}–C${(ANJURAN_SMT[m.smt] || [])[1]}">${g > 0 ? 'terlalu tinggi' : 'terlalu rendah'} untuk smt ${m.smt}</span>` : ''; };
 let sel = null, fSmt = '';
 /** Memilih mata kuliah yang dibuka pada menu CPMK dan RPS (dipakai tautan di Beranda). */
-export function pilihMk(id) { sel = id; fSmt = ''; }
+export function pilihMk(id, j) { sel = id; fSmt = ''; if (j === 'reg' || j === 'int') jalur = j; }
 
 function mkList(el, onPick, extra) {
   const list = (ctx.role === 'dosen' ? S.mk.filter(m => mine(m)) : byProdi(S.mk, ctx.prodi)).filter(akad).filter(m => !fSmt || m.smt === +fSmt).sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama));

@@ -8,6 +8,8 @@ import { tombolUnggahRps } from '../rpsimpor.js';
 import { kosongkanRps } from '../kosongkan.js';
 import { templatDokMk, templatDokKosong, imporDokMk, mkBolehDok } from '../dokmkexcel.js';
 import { badanRps, berkasDocxRps, namaBerkasRps } from '../rpsdok.js';
+import { adaTerjemah, terjemahRekaman } from '../terjemah.js';
+import { buatTitikProdi } from '../pulih.js';
 import { badanSap, berkasDocxSap, namaBerkasSap } from '../sapdok.js';
 import { badanAcp, berkasDocxAcp, namaBerkasAcp } from '../acpdok.js';
 import { urutkanCpmk } from './matrikscpmk.js';
@@ -184,9 +186,11 @@ export function rpsView(el) {
     const subs = S.sub.filter(s => s.mk === m.id), peng = S.tugas.filter(t => t.mk === m.id).map(t => (S.dosen.find(d => d.id === t.dosen) || {}).nama).filter(Boolean);
     if (jalur === 'int' && !r) {
       const p = rpsOfReg(S, m.id), edI = intBolehI && can('rps', { prodi: m.prodi, mk: m.id });
-      R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS Kelas Internasional belum dibuat', 'audit', '#0ea5e9')}<div class="empty">${p ? (edI ? 'RPS Internasional dipakai pada kelas internasional dan ditulis dalam bahasa Inggris. Tombol di bawah menyalin seluruh isi RPS Reguler (struktur, pekan, dan penilaian), lalu isinya diterjemahkan oleh dosen pengampu.<br><button class="btn pri" id="int-salin" style="margin-top:10px">' + icon('plus') + ' Salin dari RPS Reguler</button>' : 'RPS Internasional belum dibuat oleh dosen pengampu.') : 'Buat RPS Reguler terlebih dahulu, karena RPS Internasional disalin dari RPS Reguler.'}</div></div>`;
+      R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS Kelas Internasional belum dibuat', 'audit', '#0ea5e9')}<div class="empty">${p ? (edI ? 'RPS Internasional dipakai pada kelas internasional dan ditulis dalam bahasa Inggris. Tombol di bawah menyalin seluruh isi RPS Reguler (struktur, pekan, dan penilaian), lalu isinya diterjemahkan oleh dosen pengampu.<br><button class="btn pri" id="int-salin" style="margin-top:10px">' + icon('plus') + ' Salin dari RPS Reguler</button>' + (adaTerjemah() ? ' <button class="btn vio" id="int-terj" style="margin-top:10px">' + icon('spark') + ' Salin dan terjemahkan otomatis</button>' : '') : 'RPS Internasional belum dibuat oleh dosen pengampu.') : 'Buat RPS Reguler terlebih dahulu, karena RPS Internasional disalin dari RPS Reguler.'}</div></div>`;
       const b = R.querySelector('#int-salin');
       if (b) b.onclick = async () => { const { int, id, mk, prodi, sapStatus, acpStatus, sapOleh, sapTgl, tgl, sumber, unggahDosen, oleh, ...isi } = JSON.parse(JSON.stringify(p)); await saveApp('rps', { ...p, int: { ...isi, status: 'draf' } }, `Salin RPS Reguler menjadi RPS Internasional ${m.nama}`); toast('RPS Internasional dibuat dari RPS Reguler. Terjemahkan isinya ke bahasa Inggris.'); draw(); };
+      const bt = R.querySelector('#int-terj');
+      if (bt) bt.onclick = async () => { const { int, id, mk, prodi, sapStatus, acpStatus, sapOleh, sapTgl, tgl, sumber, unggahDosen, oleh, ...isi } = JSON.parse(JSON.stringify(p)); bt.disabled = true; try { const t = await terjemahRekaman({ ...isi, status: 'draf' }, (a, z) => { bt.textContent = `Menerjemahkan ${a} dari ${z}…`; }); await saveApp('rps', { ...p, int: t }, `Salin dan terjemahkan RPS Reguler menjadi RPS Internasional ${m.nama}`); toast('RPS Internasional dibuat dan diterjemahkan otomatis. Mohon dikoreksi dosen pengampu.'); } catch (e) { console.error(e); toast('Terjemahan gagal: ' + e.message); } draw(); };
       return;
     }
     if (!r) { R.innerHTML = `<div class="card">${head(esc(m.nama), 'RPS belum dibuat', 'audit', '#10b981')}<div class="empty">${subs.length ? '' : 'Lengkapi CPMK dan Sub-CPMK terlebih dahulu. '}${ed ? `<br><div class="filters" style="justify-content:center;margin-top:10px"><button class="btn pri" id="mk-rps">${icon('plus')} Buat RPS kosong 16 pertemuan</button><button class="btn vio" id="mk-gen">${icon('spark')} Buat draf otomatis dengan Asisten RPS</button></div><div class="small muted" style="margin-top:8px">Punya RPS lama? Pakai tombol Unggah RPS dari Word di atas, lalu lengkapi kekurangannya dengan Asisten RPS.</div>` : 'Dosen pengampu belum menyusun RPS.'}</div></div>`; const b = R.querySelector('#mk-rps'); if (b) b.onclick = async () => { await save('rps', blankRps(m), `Buat RPS ${m.nama}`); draw(); }; const gb = R.querySelector('#mk-gen'); if (gb) gb.onclick = () => bukaAsistenRps(m, draw, blankRps); return; }
@@ -203,7 +207,7 @@ export function rpsView(el) {
       ${kartuVerif(m)}
       <div class="filters" style="margin-top:12px">
         ${ed ? `<button class="btn sm" id="ed-info">${icon('edit')} Jam tugas</button>` : ''}
-        <button class="btn sm vio" id="asis">${icon('spark')} Asisten RPS${(() => { const k = periksaRps(m, r).filter(c => c.k !== 'ok').length; return k ? ` · ${k} saran` : ''; })()}</button>${ed && r && (r.status === 'draf' || !r.status || ctx.role !== 'dosen') && r.status !== 'disahkan' ? `<button class="btn sm danger" id="kos-rps" title="Kembalikan RPS ini ke kerangka kosong agar dapat diunggah atau diisi dari awal (titik pulih dibuat lebih dulu)">${icon('trash')} Kosongkan RPS</button>` : ''}
+        <button class="btn sm vio" id="asis">${icon('spark')} Asisten RPS${(() => { const k = periksaRps(m, r).filter(c => c.k !== 'ok').length; return k ? ` · ${k} saran` : ''; })()}</button>${jalur === 'int' && ed && adaTerjemah() ? `<button class="btn sm vio" id="terj-int">${icon('spark')} Terjemahkan isi ke Inggris</button>` : ''}${ed && r && (r.status === 'draf' || !r.status || ctx.role !== 'dosen') && r.status !== 'disahkan' ? `<button class="btn sm danger" id="kos-rps" title="Kembalikan RPS ini ke kerangka kosong agar dapat diunggah atau diisi dari awal (titik pulih dibuat lebih dulu)">${icon('trash')} Kosongkan RPS</button>` : ''}
         <button class="btn sm vio" id="gen-dok">${icon('spark')} Generator SAP & ACP${(r.sapStatus === 'disahkan' ? '' : ' · SAP ' + (r.sapStatus || 'draf')) + (r.acpStatus === 'disahkan' ? '' : ' · ACP ' + (r.acpStatus || 'draf'))}</button>
         <button class="btn sm" id="print">${icon('download')} Unduh RPS</button>
         <button class="btn sm" id="print-sap">${icon('download')} Unduh SAP</button>
@@ -310,6 +314,7 @@ export function rpsView(el) {
     };
     q('#unduh-paket').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m, r)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxSap(m, r), namaBerkasSap(m, r)); await new Promise(z => setTimeout(z, 400)); unduh(await berkasDocxAcp(m, r), namaBerkasAcp(m, r)); toast('Tiga berkas Word diunduh: RPS, SAP, dan ACP.'); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
     q('#asis').onclick = () => bukaAsistenRps(m, draw, blankRps);
+    { const tb = q('#terj-int'); if (tb) tb.onclick = async () => { if (!(await tanya('Isi teks RPS Internasional ini akan diterjemahkan otomatis ke bahasa Inggris dan menggantikan teks yang ada. Titik pulih dibuat lebih dulu. Lanjutkan?', 'Terjemahkan'))) return; tb.disabled = true; try { await buatTitikProdi(m.prodi, 'Sebelum terjemahan otomatis RPS ' + m.nama).catch(() => {}); const t = await terjemahRekaman(r, (a, z) => { tb.textContent = `Menerjemahkan ${a} dari ${z}…`; }); await save('rps', { ...r, ...t, status: 'draf' }, `Terjemahkan otomatis RPS Internasional ${m.nama}`); toast('Terjemahan selesai. Mohon dikoreksi dosen pengampu.'); } catch (e) { console.error(e); toast('Terjemahan gagal: ' + e.message); } draw(); }; }
     const kr = q('#kos-rps'); if (kr) kr.onclick = async () => { const t = await kosongkanRps(m); if (t) toast(t); rerender(); };
     q('#gen-dok').onclick = () => bukaGeneratorDok(m, draw);
   };

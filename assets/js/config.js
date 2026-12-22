@@ -193,3 +193,5 @@ export const APP_LAIN = { simantap: { nama: 'SIMANTAP 2.0', url: 'https://simant
 /* Pengiriman otomatis hasil RPS ke email lewat Apps Script (aplikasi web). Kosongkan EMAIL_URL untuk mematikan. Isi setelah skrip alat/email-rps.gs diterbitkan. */
 export const EMAIL_URL = 'https://script.google.com/macros/s/AKfycbxfS6lblg4qOaKB4dClFsjhU_iNfgL2FFI7LfFIFohxFxlAzi5vvIbOz48MpIVr-BuH/exec';
 export const EMAIL_TOKEN = '3889d8460ddfc68356347e54d4ac093f';
+/* Terjemahan otomatis RPS Internasional (Apps Script alat/terjemahan.gs). Kosong = tombol terjemahan tidak tampil. */
+export const TERJEMAH_URL = '';

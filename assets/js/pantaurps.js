@@ -19,14 +19,15 @@ export function barisMk(S, par, jalur = 'reg') {
   return S.mk.filter(m => pid.has(m.prodi) && m.smt <= 8 && bukanRuang(m) && (jalur !== 'int' || mkPunyaInt(S, m.id)) && (par === 'semua' || (m.smt % 2 === 1) === (par === 'ganjil')))
     .map(m => {
       let k = kerjaMk(S, m.id); const ts = S.tugas.filter(t => t.mk === m.id);
-      if (jalur === 'int') {
+      if (jalur === 'int' || jalur === 'intAll') {
         /* RPS Internasional disimpan di dalam rekaman RPS Reguler (field int) */
         const p = S.rps.find(x => x.mk === m.id), ri = p && p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi } : null, pert = ri ? (ri.pertemuan || []).filter(q => !q.ujian) : [], isi = (q) => !!String(q.materi || '').trim();
         k = { ...k, r: ri, stRps: ri ? (ri.status || 'draf') : 'belum', nIsi: pert.filter(isi).length, target: Math.max(14, pert.length || 14), perbaiki: 0 };
       }
-      const dosenIds = jalur === 'int' ? dosenKelasInt(S, m.id) : dosenKelasReg(S, m.id), utama = dosenIds.length ? (jalur === 'int' ? dosenIds[0] : dosenUtamaMk(S, m.id)) : '';
+      const dosenIds = jalur !== 'reg' ? dosenKelasInt(S, m.id) : dosenKelasReg(S, m.id), utama = dosenIds.length ? (jalur !== 'reg' ? dosenIds[0] : dosenUtamaMk(S, m.id)) : '';
       const st = !dosenIds.length ? 'tanpa' : k.stRps === 'belum' ? 'belum' : k.stRps;
       const lengkap = Math.round(rpsLengkap(k.r)), sap = Math.round(sapLengkap(k.r)), kurang = [];
+      if (jalur === 'intAll' && !dosenIds.length) kurang.push('kelas C (internasional) belum ditugaskan kepada dosen');
       if (!k.nSub) kurang.push('Sub-CPMK belum ada');
       if (!k.r) kurang.push('RPS belum dibuat');
       else {

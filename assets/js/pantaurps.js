@@ -2,6 +2,7 @@
    Hanya membaca data: status dan kelengkapan RPS per mata kuliah, per prodi, dan per dosen, serta laporan Word dan Excel. */
 import { prodiAktif, rpsLengkap, sapLengkap, dosenUtamaMk, taAktif, fmt, dosenKelasInt, dosenKelasReg, mkPunyaInt } from './rules.js';
 import { kerjaMk, kinerjaDosen } from './kinerja.js';
+import { kolomIndonesia, porsiInggris } from './bahasa.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
 
 export const STAT = {
@@ -26,7 +27,7 @@ export function barisMk(S, par, jalur = 'reg') {
       }
       const dosenIds = jalur !== 'reg' ? dosenKelasInt(S, m.id) : dosenKelasReg(S, m.id), utama = dosenIds.length ? (jalur !== 'reg' ? dosenIds[0] : dosenUtamaMk(S, m.id)) : '';
       const st = !dosenIds.length ? 'tanpa' : k.stRps === 'belum' ? 'belum' : k.stRps;
-      const lengkap = Math.round(rpsLengkap(k.r)), sap = Math.round(sapLengkap(k.r)), kurang = [];
+      const lengkap = Math.round(rpsLengkap(k.r) * (jalur !== 'reg' && k.r ? porsiInggris(k.r) : 1)), sap = Math.round(sapLengkap(k.r)), kurang = [];
       if (jalur === 'intAll' && !dosenIds.length) kurang.push('kelas C (internasional) belum ditugaskan kepada dosen');
       if (!k.nSub) kurang.push('Sub-CPMK belum ada');
       if (!k.r) kurang.push('RPS belum dibuat');
@@ -35,6 +36,7 @@ export function barisMk(S, par, jalur = 'reg') {
         if (!String(k.r.pustaka || '').trim()) kurang.push('pustaka kosong');
         if (!String(k.r.deskripsi || '').trim()) kurang.push('deskripsi kosong');
         if (sap < 99) kurang.push(`SAP ${sap}%`);
+        if (jalur !== 'reg') { const bi = kolomIndonesia(k.r); if (bi.length) kurang.push('masih berbahasa Indonesia: ' + bi.join(', ')); }
       }
       if (k.perbaiki) kurang.push(`${k.perbaiki} catatan perbaikan`);
       return { m, k, st, lengkap, sap, kurang, dosenIds, utama, pengampu: dosenIds.map(id => namaDosen(S, id)) };

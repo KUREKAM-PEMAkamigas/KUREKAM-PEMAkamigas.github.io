@@ -15,6 +15,7 @@ export function pantauRpsView(el) {
   const sendiri = ctx.role === 'prodi' && !!ctx.prodi;
   if (sendiri) fProdi = ctx.prodi;
   const dua = jalurP === 'dua', semua = barisMk(S, par, dua ? 'reg' : jalurP), rows = semua.filter(r => !sendiri || r.m.prodi === ctx.prodi), rp = ringkasProdi(S, rows), dosen = ringkasDosen(S, rows);
+  const rowsInt = dua ? barisMk(S, par, 'intAll').filter(r => !sendiri || r.m.prodi === ctx.prodi) : undefined;
   /* Kaprodi: ringkasan MK dosen yang sama di prodi lain (jumlah dan persen lengkap saja, tanpa rincian) */
   if (sendiri) { const semuaD = new Map(ringkasDosen(S, semua).map(x => [x.d.id, x])); dosen.forEach(x => { const a = semuaD.get(x.d.id), L = a ? a.L.filter(r => r.m.prodi !== ctx.prodi) : []; x.lain = L.length ? { n: L.length, rata: Math.round(L.reduce((z, r) => z + r.lengkap, 0) / L.length) } : null; }); }
   /* Rekap dua jalur: RPS Internasional dihitung untuk semua MK, dosen pengampu menurut penugasan kelas C */
@@ -56,6 +57,6 @@ export function pantauRpsView(el) {
   const rs = el.querySelector('#pr-reset'); if (rs) rs.onclick = () => { fStat = ''; fProdi = sendiri ? ctx.prodi : ''; cari = ''; ulang(); };
   el.querySelectorAll('[data-buka]').forEach(b => b.onclick = () => { const r = rows.find(x => x.m.id === b.dataset.buka); if (r) { ctx.prodi = r.m.prodi; saveCtx(); } pilihMk(b.dataset.buka); location.hash = '#rps'; });
   el.querySelector('#pr-teks').onclick = async () => { const t = teksGrup(S, par, rp, dosen, jl); try { await navigator.clipboard.writeText(t); toast('Ringkasan teks disalin. Tempel ke grup WhatsApp.'); } catch (e) { prompt('Salin teks berikut', t); } };
-  el.querySelector('#pr-xls').onclick = async () => { try { const X = await loadXLSX(), wb = excelPantau(X, S, par, rows, rp, dosen); const buf = X.write(wb, { bookType: 'xlsx', type: 'array' }); unduh(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `pantauan-rps${jalurP === 'int' ? '-internasional' : ''}-${tgl()}.xlsx`); } catch (e) { toast('Gagal membuat Excel: ' + e.message); } };
-  el.querySelector('#pr-doc').onclick = async () => { try { const blob = await wordPantau(S, par, rows, rp, dosen, jl); unduh(blob, `pantauan-rps${jalurP === 'int' ? '-internasional' : ''}-${tgl()}.docx`); } catch (e) { toast('Gagal membuat Word: ' + e.message); } };
+  el.querySelector('#pr-xls').onclick = async () => { try { const X = await loadXLSX(), wb = excelPantau(X, S, par, rows, rp, dosen, rowsInt); const buf = X.write(wb, { bookType: 'xlsx', type: 'array' }); unduh(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `pantauan-rps${jalurP === 'int' ? '-internasional' : ''}-${tgl()}.xlsx`); } catch (e) { toast('Gagal membuat Excel: ' + e.message); } };
+  el.querySelector('#pr-doc').onclick = async () => { try { const blob = await wordPantau(S, par, rows, rp, dosen, jl, rowsInt); unduh(blob, `pantauan-rps${jalurP === 'int' ? '-internasional' : ''}-${tgl()}.docx`); } catch (e) { toast('Gagal membuat Word: ' + e.message); } };
 }

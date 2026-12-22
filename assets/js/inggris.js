@@ -1,6 +1,8 @@
 /* KUREKAM · Judul dan label tetap dokumen RPS, SAP, dan ACP dalam bahasa Inggris untuk jalur kelas internasional.
    Hanya teks tetap templat yang diterjemahkan. Isian dosen (deskripsi, materi, pustaka, rumusan) dibiarkan apa adanya karena ditulis dosen dalam bahasa Inggris. */
 
+import { KAMUS_TETAP, KAMUS_TETAP2, POLA_TETAP } from './inggris-tetap.js';
+
 const BULAN = { Januari: 'January', Februari: 'February', Maret: 'March', April: 'April', Mei: 'May', Juni: 'June', Juli: 'July', Agustus: 'August', September: 'September', Oktober: 'October', November: 'November', Desember: 'December' };
 const STATUS = { draf: 'draft', diajukan: 'submitted', disahkan: 'approved', disetujui: 'agreed' };
 const PRODI = { 'Teknik Produksi Minyak dan Gas': 'Oil and Gas Production Engineering', 'Teknik Instrumentasi Kilang': 'Refinery Instrumentation Engineering' };
@@ -96,6 +98,11 @@ function baris(s) {
   const tebal = lepas.match(/^\*\*(.+)\*\*$/);
   if (tebal) return `**${baris(tebal[1])}**`;
   if (KAMUS[lepas] != null) return s.replace(lepas, KAMUS[lepas]);
+  if (KAMUS_TETAP[lepas] != null) return s.replace(lepas, KAMUS_TETAP[lepas]);
+  if (KAMUS_TETAP2[lepas] != null) return s.replace(lepas, KAMUS_TETAP2[lepas]);
+  for (const [re, f] of POLA_TETAP) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
+  const nomor = lepas.match(/^(\d+\.\s+|–\s+)(.+)$/s);
+  if (nomor) { const d = baris(nomor[2]); if (d !== nomor[2]) return s.replace(lepas, nomor[1] + d); }
   if (SAMPUL[lepas] != null) return s.replace(lepas, SAMPUL[lepas]);
   for (const [re, f] of POLA) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
   return bulan(s);

@@ -75,7 +75,7 @@ export const teksGrup = (S, par, ringkasan, dosen, jl = '') => {
   return lines.join('\n');
 };
 
-export function excelPantau(X, S, par, rows, ringkasan, dosen) {
+export function excelPantau(X, S, par, rows, ringkasan, dosen, rowsInt) {
   const wb = X.utils.book_new();
   const s1 = [['Prodi', 'Jumlah MK', 'Belum ada pengampu', 'RPS belum dibuat', 'Draf', 'Diajukan', 'Disahkan', 'Diajukan atau disahkan (%)', 'Rata-rata kelengkapan RPS (%)']];
   ringkasan.forEach(x => s1.push([x.p.id, x.nMk, x.n.tanpa, x.n.belum, x.n.draf, x.n.diajukan, x.n.disahkan, x.selesai, x.rata == null ? '' : x.rata]));
@@ -83,13 +83,16 @@ export function excelPantau(X, S, par, rows, ringkasan, dosen) {
   rows.forEach(r => s2.push([r.m.prodi, r.m.smt, r.m.kode, r.m.nama, r.pengampu.join('; '), r.utama ? namaDosen(S, r.utama) : '', STAT[r.st][0], r.lengkap, r.sap, r.kurang.join('; ')]));
   const s3 = [['Dosen', 'Homebase', 'Prodi tempat mengajar', 'Jumlah MK', 'Disahkan', 'Diajukan', 'Draf', 'RPS belum dibuat', 'Rata-rata kelengkapan (%)', 'Kategori', 'Skor kinerja']];
   dosen.forEach(x => s3.push([x.d.nama, x.d.homebase || '', x.prodi.join(', '), x.nMk, x.n.disahkan, x.n.diajukan, x.n.draf, x.n.belum, x.rata, x.kat, x.skor == null ? '' : x.skor]));
-  [['Ringkasan prodi', s1, [10, 11, 18, 16, 8, 10, 10, 22, 26]], ['Daftar MK', s2, [8, 9, 11, 44, 40, 28, 18, 18, 16, 60]], ['Daftar dosen', s3, [36, 10, 20, 10, 10, 10, 8, 14, 22, 14, 12]]].forEach(([n, a, w]) => {
+  const lembar = [['Ringkasan prodi', s1, [10, 11, 18, 16, 8, 10, 10, 22, 26]], [rowsInt ? 'Daftar MK Reguler' : 'Daftar MK', s2, [8, 9, 11, 44, 40, 28, 18, 18, 16, 60]]];
+  if (rowsInt) { const si = [s2[0].slice()]; si[0][4] = 'Dosen kelas C (internasional)'; rowsInt.forEach(r => si.push([r.m.prodi, r.m.smt, r.m.kode, r.m.nama, r.pengampu.join('; '), r.utama ? namaDosen(S, r.utama) : '', STAT[r.st][0], r.lengkap, r.sap, r.kurang.join('; ')])); lembar.push(['Daftar MK Internasional', si, [8, 9, 11, 44, 40, 28, 18, 18, 16, 70]]); }
+  lembar.push(['Daftar dosen', s3, [36, 10, 20, 10, 10, 10, 8, 14, 22, 14, 12]]);
+  lembar.forEach(([n, a, w]) => {
     const ws = X.utils.aoa_to_sheet(a); ws['!cols'] = w.map(c => ({ wch: c })); ws['!autofilter'] = { ref: `A1:${String.fromCharCode(64 + w.length)}${a.length}` }; X.utils.book_append_sheet(wb, ws, n);
   });
   return wb;
 }
 
-export async function wordPantau(S, par, rows, ringkasan, dosen, jl = '') {
+export async function wordPantau(S, par, rows, ringkasan, dosen, jl = '', rowsInt) {
   const B = [], logo = await muatBerkas('assets/img/logo-rps.png'), sem = par === 'semua' ? 'Semua semester' : 'Semester ' + par;
   B.push({ k: 'h', t: 'LAPORAN PANTAUAN RPS' + jl.toUpperCase(), al: 'c', sz: 28 });
   B.push({ k: 'p', t: `${sem}, Tahun Akademik ${taAktif(S)}`, al: 'c', sz: 22, b: true });
@@ -109,6 +112,18 @@ export async function wordPantau(S, par, rows, ringkasan, dosen, jl = '') {
     L.forEach(q => r.push([q.m.kode || '', q.m.nama, q.m.smt, q.pengampu.join('\n') || '-', STAT[q.st][0], q.lengkap + '%', q.kurang.join('; ') || '-']));
     B.push({ k: 'tbl', w: [900, 2400, 500, 2000, 1100, 700, 2300], head: 1, sz: 16, rows: r });
   });
+  if (rowsInt) {
+    B.push({ k: 'h', t: '2B. Mata kuliah yang RPS Internasionalnya belum lengkap', lvl: 2, pb: true });
+    B.push({ k: 'p', t: 'RPS Internasional dihitung lengkap bila isinya terisi dan berbahasa Inggris. Dosen yang tertera adalah dosen yang ditugaskan di kelas C (internasional).', sz: 18, i: true });
+    ringkasan.forEach((x, i) => {
+      const L = rowsInt.filter(r => r.m.prodi === x.p.id && r.st !== 'disahkan');
+      B.push({ k: 'h', t: `2B.${i + 1} ${x.p.id} - ${x.p.nama}`, lvl: 3 });
+      if (!L.length) { B.push({ k: 'p', t: 'Seluruh RPS Internasional sudah disahkan.', sz: 20 }); return; }
+      const r = [['Kode', 'Mata kuliah', 'Smt', 'Pengampu kelas C', 'Status', 'RPS', 'Yang masih kurang']];
+      L.forEach(q => r.push([q.m.kode || '', q.m.nama, q.m.smt, q.pengampu.join('\n') || '-', STAT[q.st][0], q.lengkap + '%', q.kurang.join('; ') || '-']));
+      B.push({ k: 'tbl', w: [900, 2400, 500, 2000, 1100, 700, 2300], head: 1, sz: 16, rows: r });
+    });
+  }
   B.push({ k: 'h', t: '3. Ringkasan per dosen', lvl: 2, pb: true });
   const per = [['Kategori', 'Dosen', 'Prodi', 'MK', 'Disahkan', 'Diajukan', 'Draf', 'Belum dibuat', 'Kelengkapan', 'Skor']];
   ['Lengkap', 'Sebagian', 'Belum mulai'].forEach(k => dosen.filter(x => x.kat === k).forEach(x => per.push([k, x.d.nama, x.prodi.join(', '), x.nMk, x.n.disahkan, x.n.diajukan, x.n.draf, x.n.belum, x.rata + '%', x.skor == null ? '-' : x.skor])));

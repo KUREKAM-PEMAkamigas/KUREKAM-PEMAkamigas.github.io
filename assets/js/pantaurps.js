@@ -1,6 +1,6 @@
 /* KUREKAM · Pantauan RPS lintas prodi untuk pimpinan (Wakil Direktur I, SPM, Akademik, Pimpinan).
    Hanya membaca data: status dan kelengkapan RPS per mata kuliah, per prodi, dan per dosen, serta laporan Word dan Excel. */
-import { prodiAktif, rpsLengkap, sapLengkap, dosenUtamaMk, taAktif, fmt } from './rules.js';
+import { prodiAktif, rpsLengkap, sapLengkap, dosenUtamaMk, taAktif, fmt, dosenKelasInt, mkPunyaInt } from './rules.js';
 import { kerjaMk, kinerjaDosen } from './kinerja.js';
 import { buatDocx, muatBerkas } from './docxlib.js';
 
@@ -16,7 +16,7 @@ const namaDosen = (S, id) => (S.dosen.find(d => d.id === id) || {}).nama || '?';
 /** Satu baris per mata kuliah yang berlaku pada paritas semester (ganjil, genap, atau semua). */
 export function barisMk(S, par, jalur = 'reg') {
   const pid = new Set(prodiAktif(S).map(p => p.id));
-  return S.mk.filter(m => pid.has(m.prodi) && m.smt <= 8 && bukanRuang(m) && (par === 'semua' || (m.smt % 2 === 1) === (par === 'ganjil')))
+  return S.mk.filter(m => pid.has(m.prodi) && m.smt <= 8 && bukanRuang(m) && (jalur !== 'int' || mkPunyaInt(S, m.id)) && (par === 'semua' || (m.smt % 2 === 1) === (par === 'ganjil')))
     .map(m => {
       let k = kerjaMk(S, m.id); const ts = S.tugas.filter(t => t.mk === m.id);
       if (jalur === 'int') {
@@ -24,8 +24,8 @@ export function barisMk(S, par, jalur = 'reg') {
         const p = S.rps.find(x => x.mk === m.id), ri = p && p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi } : null, pert = ri ? (ri.pertemuan || []).filter(q => !q.ujian) : [], isi = (q) => !!String(q.materi || '').trim();
         k = { ...k, r: ri, stRps: ri ? (ri.status || 'draf') : 'belum', nIsi: pert.filter(isi).length, target: Math.max(14, pert.length || 14), perbaiki: 0 };
       }
-      const dosenIds = [...new Set(ts.map(t => t.dosen))], utama = ts.length ? dosenUtamaMk(S, m.id) : '';
-      const st = !ts.length ? 'tanpa' : k.stRps === 'belum' ? 'belum' : k.stRps;
+      const dosenIds = jalur === 'int' ? dosenKelasInt(S, m.id) : [...new Set(ts.map(t => t.dosen))], utama = dosenIds.length ? (jalur === 'int' ? dosenIds[0] : dosenUtamaMk(S, m.id)) : '';
+      const st = !dosenIds.length ? 'tanpa' : k.stRps === 'belum' ? 'belum' : k.stRps;
       const lengkap = Math.round(rpsLengkap(k.r)), sap = Math.round(sapLengkap(k.r)), kurang = [];
       if (!k.nSub) kurang.push('Sub-CPMK belum ada');
       if (!k.r) kurang.push('RPS belum dibuat');

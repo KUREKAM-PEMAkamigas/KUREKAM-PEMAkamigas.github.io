@@ -3,7 +3,7 @@
 import { DB } from './db.js';
 import { S, ctx, can, save, saveMany, remove, rerender, esc, icon, toast, openDrawer, addLog, uid } from './app.js';
 import { prodiTag } from './views/ui.js';
-import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk, rpsSudahDiunggah } from './rules.js';
+import { mkTanpaCpl, kodeBerikut, dosenTerkunci, dosenUtamaMk, rpsSudahDiunggah, mkPunyaInt, dosenKelasInt } from './rules.js';
 import { asesmenBersih } from './rubrik.js';
 import { pecahPustaka, gabungUtama, gabungPend, pecahBahan, gabungBahan } from './rpsisi.js';
 import { bacaRpsLama, terapkanPeta, BIDANG } from './rpslama.js';
@@ -194,9 +194,12 @@ function susun(o, mk) {
 }
 
 /* ---------- antarmuka ---------- */
+let jalurUnggah = 'reg';
 export function tombolUnggahRps(el, draw) {
   const wadah = el.querySelector('#rps-unggah'); if (!wadah) return;
   wadah.innerHTML = `<button class="btn pri sm" id="rps-up">${icon('upload')} Unggah RPS (Word)</button><input type="file" id="rps-file" accept=".docx,.doc" multiple style="display:none"><span class="muted small">RPS format baku maupun RPS lama yang susunannya berbeda (.docx). Aplikasi mengenali tabel pertemuan dari judul kolomnya dan menampilkan hasilnya untuk Anda periksa dulu.</span>`;
+  wadah.insertAdjacentHTML('afterbegin', `<select class="inp" id="rps-jalur-up" style="width:auto" title="RPS Internasional hanya mengisi teks pada RPS Internasional yang sudah dibuat dari RPS Reguler, dan tidak mengubah CPMK, Sub-CPMK, atau RPS Reguler"><option value="reg" ${jalurUnggah === 'reg' ? 'selected' : ''}>Unggah ke RPS Reguler</option><option value="int" ${jalurUnggah === 'int' ? 'selected' : ''}>Unggah ke RPS Internasional</option></select>`);
+  wadah.querySelector('#rps-jalur-up').onchange = (e) => { jalurUnggah = e.target.value; };
   const f = wadah.querySelector('#rps-file'); wadah.querySelector('#rps-up').onclick = () => { f.value = ''; f.click(); };
   if (dosenTerkunci(S, ctx.role, ctx.dosen)) { const u = wadah.querySelector('#rps-up'); u.disabled = true; u.title = 'Menunggu penetapan kurikulum oleh prodi'; u.onclick = null; }
   f.onchange = async () => {
@@ -210,7 +213,7 @@ export function tombolUnggahRps(el, draw) {
 const o_baru = (h) => !!(h.o && h.o.cpmk && h.o.cpmk.length);
 
 function tinjau(hasil, draw) {
-  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || bolehIsi(m)) && (ctx.role !== 'dosen' || !rpsSudahDiunggah(S, m.id) || dosenUtamaMk(S, m.id) === ctx.dosen));
+  const boleh = S.mk.filter(m => can('rps', { prodi: m.prodi, mk: m.id }) && m.smt <= 8 && (!mkTanpaCpl(m) || bolehIsi(m)) && (ctx.role !== 'dosen' || jalurUnggah === 'int' || !rpsSudahDiunggah(S, m.id) || dosenUtamaMk(S, m.id) === ctx.dosen));
   const kartu = (h, i) => {
     const o = h.o, opsi = boleh.filter(m => !h.prodi || m.prodi === h.prodi).sort((a, b) => a.smt - b.smt || a.nama.localeCompare(b.nama));
     const sem = h.mk ? susun(o, h.mk) : null; h.sem = sem;
@@ -239,6 +242,14 @@ function tinjau(hasil, draw) {
         const kt = dr.querySelector(`[data-k="${i}"]`); if (!kt || !kt.querySelector('[data-pakai]').checked || !h.mk || !h.sem) continue;
         const s = h.sem, mk = h.mk;
         if (!s.rps.pertemuan || !s.rps.pertemuan.length) continue;
+        if (jalurUnggah === 'int') {
+          /* Jalur Internasional: hanya menimpa teks pada RPS Internasional di dalam rekaman RPS Reguler. CPMK, Sub-CPMK, MK, penugasan, dan RPS Reguler tidak disentuh. */
+          const lamaR = S.rps.find(r => r.mk === mk.id);
+          if (!lamaR || mk._baru || !mkPunyaInt(S, mk.id)) continue;
+          if (ctx.role === 'dosen' && !dosenKelasInt(S, mk.id).includes(ctx.dosen)) continue;
+          if (ctx.role === 'dosen' && lamaR.int && lamaR.int.status === 'disahkan') continue;
+          await save('rps', { ...lamaR, int: gabungInt(lamaR, s.rps) }, `Unggah RPS Word ke jalur Internasional: ${mk.nama}`); n++; continue;
+        }
         if (!bolehIsi(mk) && !s.cpmk.length) continue;
         if (mk._baru) {
           const baru = { ...mk }; delete baru._baru; await save('mk', baru, `MK usulan dari RPS: ${baru.nama} (${baru.prodi})`);
@@ -278,6 +289,22 @@ export function gabungRps(lama, baru, mode) {
   (baru.pertemuan || []).forEach(pb => {
     const p = (r.pertemuan || []).find(x => x.m === pb.m); if (!p) { (r.pertemuan = r.pertemuan || []).push(pb); return; }
     Object.keys(pb).forEach(k => { if (k === 'm' || k === 'ujian') return; if (k === 'sap' && pb.sap) { p.sap = p.sap || {}; Object.keys(pb.sap).forEach(f => { if (pakai(pb.sap[f], p.sap[f])) p.sap[f] = pb.sap[f]; }); return; } if (k === 'bobot' ? (+pb.bobot && (!lk || !(+p.bobot))) : pakai(pb[k], p[k])) p[k] = pb[k]; });
+  });
+  r.status = 'draf';
+  return r;
+}
+
+/** Menumpuk teks RPS Word (bahasa Inggris) ke RPS Internasional. Dasarnya RPS Internasional yang ada, atau salinan RPS Reguler.
+ *  Hanya teks yang berubah: urutan pertemuan, kaitan Sub-CPMK, bobot, dan status tidak diganti dari berkas. */
+export function gabungInt(lamaR, baru) {
+  const { int, id, mk, prodi, sapStatus, acpStatus, sapOleh, sapTgl, tgl, sumber, unggahDosen, oleh, ...salin } = JSON.parse(JSON.stringify(lamaR));
+  const r = lamaR.int ? JSON.parse(JSON.stringify(lamaR.int)) : { ...salin, status: 'draf' };
+  ['deskripsi', 'bahan', 'pustaka', 'pustakaPendukung', 'penelitian', 'pkm'].forEach(k => { if (!kosong(baru[k])) r[k] = baru[k]; });
+  if (!kosong(baru.bahan) && baru.bahanList) r.bahanList = baru.bahanList;
+  (baru.pertemuan || []).forEach(pb => {
+    const p = (r.pertemuan || []).find(x => x.m === pb.m); if (!p) return;
+    Object.keys(pb).forEach(k => { if (['m', 'ujian', 'sub', 'bobot', 'sap'].includes(k)) return; if (!kosong(pb[k])) p[k] = pb[k]; });
+    if (pb.sap) { p.sap = p.sap || {}; Object.keys(pb.sap).forEach(f => { if (!kosong(pb.sap[f])) p.sap[f] = pb.sap[f]; }); }
   });
   r.status = 'draf';
   return r;

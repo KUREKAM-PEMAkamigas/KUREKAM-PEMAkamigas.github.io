@@ -20,6 +20,12 @@ const FB_VER = '10.12.2';
 
 let mode = 'local', fs = null, auth = null, user = null, lastError = null;
 
+/* Akun simulasi pimpinan (Kepala Badan): nama pengguna tetap, bukan akun Firebase. Hanya membuka data contoh di memori peramban,
+   tidak pernah tersambung ke Firestore, dan tidak menampilkan menu pengguna atau basis data. Sandi disimpan sebagai sidik. */
+const SIM_AKUN = { nama: 'kaban', sidik: '7167aad3ee5d4d5542a2f000a206d5b411a34c6e7320ce0eb817561df44d7989' };
+const SIM_AKUN_KEY = 'kurekam_akun_simulasi';
+let akunSim = false;
+
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script');
@@ -27,8 +33,10 @@ function loadScript(src) {
     document.head.appendChild(s);
   });
 }
-function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { lastError = 'Penyimpanan lokal penuh atau terblokir'; return false; } }
+/* Penyimpanan peramban diganti memori selama akun simulasi dipakai, sehingga data contoh tidak tercampur dan hilang saat keluar. */
+const memori = {};
+function lsGet(k) { if (akunSim) return k in memori ? memori[k] : null; try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { if (akunSim) { memori[k] = v; return true; } try { localStorage.setItem(k, v); return true; } catch (e) { lastError = 'Penyimpanan lokal penuh atau terblokir'; return false; } }
 /* ---- Salinan data di peramban (IndexedDB) agar masuk terasa cepat: ditampilkan lebih dulu, lalu disegarkan dari server. Hanya untuk Firestore, per akun dan per kurikulum; dihapus saat keluar. ---- */
 const CACHE_DB = 'kurekam_salinan', CACHE_TTL = 3 * 24 * 3600 * 1000;
 let cacheAktif = false;
@@ -84,6 +92,19 @@ export const DB = {
   get user() { return user; },
   get error() { return lastError; },
   get needLogin() { return mode === 'firebase' && !user; },
+  /** Akun simulasi: true bila nama pengguna dan sandi cocok; data contoh dibuka di memori saja. */
+  get akunSimulasi() { return akunSim; },
+  async masukSimulasi(nama, sandi) {
+    if (String(nama || '').trim().toLowerCase() !== SIM_AKUN.nama) return false;
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(SIM_AKUN.nama + ':' + String(sandi || '').trim().toLowerCase()));
+    if (Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('') !== SIM_AKUN.sidik) throw Object.assign(new Error('Sandi akun simulasi tidak cocok'), { code: 'auth/wrong-password' });
+    try { sessionStorage.setItem(SIM_AKUN_KEY, '1'); } catch (e) { /* abaikan */ }
+    this.bukaSimulasi(); return true;
+  },
+  /** Halaman dimuat ulang pada tab yang sama: tetap di akun simulasi (data contoh dimulai dari awal). */
+  lanjutSimulasi() { let ada = false; try { ada = sessionStorage.getItem(SIM_AKUN_KEY) === '1'; } catch (e) { /* abaikan */ } if (ada) this.bukaSimulasi(); return ada; },
+  bukaSimulasi() { akunSim = true; mode = 'local'; user = null; kurAktif = '2027'; },
+  keluarSimulasi() { try { sessionStorage.removeItem(SIM_AKUN_KEY); } catch (e) { /* abaikan */ } },
   /** Kata sandi awal = email huruf kecil. Bila gagal karena huruf besar otomatis atau spasi dari papan ketik HP, dicoba sekali lagi dalam bentuk rapi. */
   async login(email, pass) {
     email = String(email || '').trim().toLowerCase();

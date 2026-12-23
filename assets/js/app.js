@@ -74,7 +74,7 @@ export function userName() {
 
 /** Menu yang boleh dibuka peran aktif. */
 /* Data Induk & Pengaturan tidak tampil pada mode simulasi/demo (bukan sambungan Firestore) agar tidak terlihat saat peragaan. */
-export function bolehMenu(id) { if (id === 'induk' && (dalamSimulasi() || DB.mode !== 'firebase')) return false; const m = MENU_PERAN[ctx.penyusun ? 'penyusun' : ctx.role]; return !m || m.includes(id); }
+export function bolehMenu(id) { if (DB.akunSimulasi && ['induk', 'cadangan', 'pantau', 'impor'].includes(id)) return false; if (id === 'induk' && (dalamSimulasi() || DB.mode !== 'firebase')) return false; const m = MENU_PERAN[ctx.penyusun ? 'penyusun' : ctx.role]; return !m || m.includes(id); }
 /** Peran yang boleh dipilih akun ini. Tanpa daftar pengguna (masa penyiapan atau mode demo) semua peran bisa dicoba. */
 export function peranAkun() { return ctx.kunci ? (ctx.izin || []) : Object.keys(PERAN).filter(k => k !== 'developer'); }
 let sidikDev = false;
@@ -92,8 +92,11 @@ function setPeran(v) {
   if (v === 'penyusun') { ctx.role = 'prodi'; ctx.penyusun = true; const ok = prodiPenyusun(); if (ok.length && !ok.includes(ctx.prodi)) ctx.prodi = ok[0]; }
   else { ctx.role = v; ctx.penyusun = false; }
 }
+const PERAN_SIMULASI = ['pimpinan', 'wadir', 'prodi', 'dosen', 'akademik']; // akun simulasi: tanpa SPM, admin, dan developer (menu pengelolaan)
+let simMulai = false;
 function terapkanAkun() {
   ctx.kunci = false; ctx.tanpaPeran = false; ctx.izin = null; ctx.akun = null;
+  if (DB.akunSimulasi) { ctx.kunci = true; ctx.izin = PERAN_SIMULASI.slice(); if (!simMulai || !ctx.izin.includes(ctx.role)) setPeran('pimpinan'); simMulai = true; return; }
   const em = DB.user && DB.user.email ? DB.user.email.toLowerCase() : '';
   if (!em) { if (ctx.role === 'developer') ctx.role = 'admin'; return; }
   const u = S.pengguna.find(x => (x.email || '').toLowerCase() === em);
@@ -462,7 +465,7 @@ function renderTop(route) {
     <div><div class="crumb">${(navKe(route.id) || route).grup || route.sec}</div><h1>${(navKe(route.id) || route).t}${DB.kurikulum === '2023' ? ' <span class="tag" style="--c:#f59e0b;vertical-align:middle">Kurikulum 2023</span>' : ''}</h1></div>
     <div class="sp"></div>
     ${ctx.kunci && ctx.role === 'prodi' && !ctx.penyusun && ctx.akun && ctx.akun.prodi ? `<span class="tag" style="--c:#10b981">Prodi ${esc(ctx.prodi)}</span>` : route.prodi || ctx.role === 'prodi' ? `<div class="role-box"><span class="rl muted small">Prodi</span><select class="inp" id="prodiSel" aria-label="Program studi">${prodiOpts}</select></div>` : ''}
-    <div class="role-box"><span class="rl muted small">Kurikulum</span><select class="inp" id="kurSel" aria-label="Kurikulum" title="Data Kurikulum 2023 dan 2027 terpisah; menu sama">${['2027', '2023'].map(k => `<option value="${k}" ${k === DB.kurikulum ? 'selected' : ''}>${k}${k === '2023' ? ' (pendukung PA)' : ''}</option>`).join('')}</select></div>
+    <div class="role-box"${DB.akunSimulasi ? ' hidden style="display:none"' : ''}><span class="rl muted small">Kurikulum</span><select class="inp" id="kurSel" aria-label="Kurikulum" title="Data Kurikulum 2023 dan 2027 terpisah; menu sama">${['2027', '2023'].map(k => `<option value="${k}" ${k === DB.kurikulum ? 'selected' : ''}>${k}${k === '2023' ? ' (pendukung PA)' : ''}</option>`).join('')}</select></div>
     <div class="role-box">
       <span class="ico-badge" style="--c:${PERAN[ctx.penyusun ? 'penyusun' : ctx.role].c};width:32px;height:32px">${icon('user')}</span>
       <select class="inp" id="roleSel" aria-label="Peran">${peranAkun().map(k => `<option value="${k}" ${k === (ctx.penyusun ? 'penyusun' : ctx.role) ? 'selected' : ''}>${PERAN[k].nama}</option>`).join('')}</select>
@@ -470,12 +473,14 @@ function renderTop(route) {
       ${ctx.role === 'dosen' && ctx.kunci && !sidikDev ? `<span class="tag" style="--c:#0ea5e9" title="Dosen yang sedang login">${esc((S.dosen.find(d => d.id === ctx.dosen) || {}).nama || (DB.user && DB.user.email) || 'Dosen')}</span>` : ''}
     </div>
     ${bisaSimulasi() ? `<button class="btn ${dalamSimulasi() ? 'vio' : ''}" id="simBtn" title="Uji coba fitur dengan data contoh tanpa menyentuh Firebase">${icon('play')} ${dalamSimulasi() ? 'Keluar simulasi' : 'Simulasi'}</button>` : ''}
+    ${DB.akunSimulasi ? `<span class="tag" style="--c:#f0616d">SIMULASI</span><button class="btn" id="akunSimOff">${icon('logout')} Keluar</button>` : ''}
     ${DB.user ? `<button class="btn" id="sandiBtn" title="${esc(DB.user.email)}">${icon('gear')} Kata sandi</button>` : ''}
     ${DB.user ? `<button class="btn" id="logoutBtn">${icon('logout')} Keluar</button>` : ''}`;
   $('#menuBtn').onclick = () => { if (lebar()) { const min = document.querySelector('.app').classList.contains('min'); try { localStorage.setItem(PREF_SIDE, min ? 'open' : 'min'); } catch (e) { /* abaikan */ } terapkanSide(route.id); tutupSide(); } else { const o = $('#side').classList.toggle('open'); document.body.classList.toggle('side-open', o); } };
   const ks = $('#kurSel'); if (ks) ks.onchange = e => { if (e.target.value === '2023') { const aktif = S.prodi.find(p => p.id === ctx.prodi); if (aktif && aktif.usulan) { const b = S.prodi.find(p => !p.usulan); if (b) { ctx.prodi = b.id; saveCtx(); } } } DB.setKurikulum(e.target.value); location.reload(); };
   $('#roleSel').onchange = e => { setPeran(e.target.value); ctx.pilihDev = e.target.value; saveCtx(); route_(); };
   const gs = $('#sandiBtn'); if (gs) gs.onclick = formSandi;
+  const ao = $('#akunSimOff'); if (ao) ao.onclick = () => { DB.keluarSimulasi(); location.reload(); };
   const sm = $('#simBtn'); if (sm) sm.onclick = () => ubahSimulasi(!dalamSimulasi());
   const ps = $('#prodiSel'); if (ps) ps.onchange = e => { ctx.prodi = e.target.value; saveCtx(); route_(); };
   const ds = $('#dosenSel'); if (ds) ds.onchange = e => { ctx.dosen = e.target.value; saveCtx(); route_(); };
@@ -498,6 +503,7 @@ export function route_() {
   const view = $('#view');
   view.style.animation = 'none'; void view.offsetWidth; view.style.animation = '';
   view.innerHTML = DB.kurikulum === '2023' ? `<div class="ribbon">${icon('info')} Kurikulum 2023: data terpisah dari Kurikulum 2027 dan dimulai kosong. Isi dengan unggah Excel (templat Kurikulum 2023), lalu tata sesuai Pedoman sebagai bahan pendukung PA IABEE 2027. Data asli RPS dan nilai tidak diubah.</div>` : APP.dataContoh && S.settings.demo !== false ? `<div class="ribbon">${icon('info')} Data contoh: struktur semester, MK kunci, dan kelas mengikuti Buku Pedoman 2027 (draf). Nama MK ruang prodi, rumusan CPL/CPMK, RPS, dan nama dosen adalah data contoh sampai prodi mengisi atau mengimpor Excel matriks.</div>` : '';
+  if (DB.akunSimulasi) view.innerHTML = `<div class="ribbon info" style="margin:0 0 12px">${icon('info')} <span><b>Akun simulasi pimpinan.</b> Seluruh isian adalah data contoh untuk mencoba aplikasi, bukan data resmi. Peran dapat diganti di kanan atas. Perubahan tidak disimpan dan hilang saat halaman dimuat ulang.</span></div>`;
   if (dalamSimulasi()) view.innerHTML = `<div class="ribbon bad" style="margin:0 0 12px">${icon('alert')} <b>MODE SIMULASI.</b> Data contoh hanya ada di peramban ini. Perubahan di sini tidak disimpan ke Firebase dan tidak terlihat pengguna lain. Klik Keluar simulasi untuk kembali ke data asli.</div>`;
   if (ctx.akun && ctx.akun.sandiAwal && !ctx.akun.sandiDiubah && !sudahSandiSendiri()) view.innerHTML += `<div class="ribbon info">${icon('info')} Anda masih memakai kata sandi awal. Mengganti sandi bersifat pilihan; bila ingin, pakai tombol Kata sandi di kanan atas.</div>`;
   if (ctx.tanpaPeran) view.innerHTML += `<div class="ribbon bad">${icon('alert')} Akun ${esc(DB.user.email)} belum diberi peran di KUREKAM, sehingga hanya dapat melihat. Hubungi admin untuk didaftarkan di Data Induk, tab Pengguna dan peran.</div>`;

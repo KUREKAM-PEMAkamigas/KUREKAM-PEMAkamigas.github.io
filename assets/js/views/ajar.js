@@ -25,12 +25,14 @@ import { detect, badge, ANJURAN_SMT, selisihRentang, kkoSemester } from '../bloo
 import { dosenTerkunci, gerbangTerbuka, PESAN_BELUM_TETAP, kodeBerikut, cpmkProdi, mkTanpaCpl, PESAN_KUNCI_CPL, INTEG, integrasiOf, byProdi, param, jpOf, sksOf, grupOf, warnaGrup, fmt, rpsOf as rpsOfReg, dosenKelasInt, dosenKelasReg, mkPunyaInt, rpsLengkap, sapLengkap, durasi } from '../rules.js';
 import { TEKNIK, RUBRIK, teknikDari, kriteriaTeknik } from '../rubrik.js';
 import { teksInggris } from '../inggris.js';
+import { pasangLaciInggris } from '../tampilinggris-laci.js';
 import { pecahBahan, gabungBahan, pecahPustaka, gabungUtama, gabungPend, opsiPustaka, pecahMateri, gabungMateri, pecahBaris, pecahIndikator, pecahMetode, METODE_DEF, daringDef, tatapDef, jamDefault, kenaliSyarat } from '../rpsisi.js';
 import { kerangkaKosong, unduh, tanya, head, formDrawer, ro, prodiName, short, statusTag, stTag, bar, pctColor, opts } from './ui.js';
 import { rapikanEntri, normRiset, opsiRiset, riset, ringkasIntegrasi, teksRiset, jenisInteg, kecocokan, labelRiset, BENTUK } from '../riset.js';
 
 /* Jalur RPS: 'reg' = Reguler (rekaman utama), 'int' = Internasional (bahasa Inggris), disimpan di dalam rekaman yang sama pada field int. */
 let jalur = 'reg';
+pasangLaciInggris(() => jalur === 'int');
 function rpsOf(S_, mkId) { const p = rpsOfReg(S_, mkId); if (jalur !== 'int' || !p) return p; return p.int ? { ...p.int, id: p.id, mk: p.mk, prodi: p.prodi, bahasa: 'en' } : undefined; }
 async function save(kol, o, msg) {
   if (kol === 'rps' && jalur === 'int') { const p = rpsOfReg(S, o.mk); if (!p) return; const { id, mk, prodi, int, ...isi } = o; return saveApp('rps', { ...p, int: isi }, msg + ' (Internasional)'); }

@@ -83,7 +83,7 @@ const POLA = [
   [/^Perhatian: jumlah bobot penilaian ([\d,]+)%, seharusnya 100%\.$/, (m) => `Note: the total assessment weight is ${poin(m[1])}%, it should be 100%.`],
   [/^Distribusi bobot selaras dengan RPS\. Total bobot ([\d,]+)%, seharusnya 100%\.$/, (m) => `The weight distribution matches the RPS. Total weight ${poin(m[1])}%, it should be 100%.`],
   [/^Evaluasi (Tengah|Akhir) Semester \((UTS|UAS)\), mencakup (\d+) Sub-CPMK$/, (m) => `${m[1] === 'Tengah' ? 'Midterm' : 'Final'} Examination (${m[2]}), covering ${m[3]} Sub-CLOs`],
-  [/^(\d+) poin$/, (m) => `${m[1]} points`], [/^Kriteria: (.+)\nTeknik: (.+)$/, (m) => `Criteria: ${m[1].replace('Ujian Tulis', 'Written Exam').replace('Laporan', 'Report')}\nTechnique: ${({ Kuis: 'Quiz', Tugas: 'Assignment' })[m[2]] || m[2]}`],
+  [/^(\d+) poin$/, (m) => `${m[1]} points`], [/^Kriteria: (.+)\nTeknik: (.+)$/, (m) => `Criteria: ${sisaIstilah(m[1])}\nTechnique: ${({ Kuis: 'Quiz', Tugas: 'Assignment' })[m[2]] || sisaIstilah(m[2])}`],
   [/^Metode: (.+)$/, (m) => `Method: ${m[1]}`], [/^Bobot penilaian pertemuan ini: ([\d,]+)% dari nilai akhir$/, (m) => `Assessment weight of this session: ${poin(m[1])}% of the final score`],
   [/^• (Ujian tulis|Ujian praktik|Laporan) — Rubrik (K\d)$/, (m) => `• ${{ 'Ujian tulis': 'Written examination', 'Ujian praktik': 'Practical examination', Laporan: 'Report' }[m[1]]} — Rubric ${m[2]}`],
   [/^Kurikulum (\d{4})$/, (m) => `Curriculum ${m[1]}`], [/^\*\*(UTS|UAS)\*\*: (.+)$/, (m) => `**${m[1]}**: ${KAMUS[m[2]] || m[2]}`],
@@ -92,6 +92,18 @@ const POLA = [
 
 const SAMPUL = { 'KEMENTERIAN ENERGI DAN SUMBER DAYA MINERAL': 'MINISTRY OF ENERGY AND MINERAL RESOURCES', 'BADAN PENGEMBANGAN SUMBER DAYA MANUSIA ENERGI DAN SUMBER DAYA MINERAL': 'ENERGY AND MINERAL RESOURCES HUMAN RESOURCES DEVELOPMENT AGENCY', 'POLITEKNIK ENERGI DAN MINERAL AKAMIGAS': 'AKAMIGAS ENERGY AND MINERAL POLYTECHNIC' };
 
+/* Sisa istilah teknik penilaian, rubrik, dan label pustaka yang dihasilkan dari kode. */
+const EXTRA = {
+  'Pustaka Utama': 'Main References', 'Pustaka Pendukung': 'Supporting References',
+  'K1. Rubrik Penilaian Ujian Tulis': 'K1. Written Examination Rubric', 'K3. Rubrik Penilaian Presentasi': 'K3. Presentation Assessment Rubric',
+  'K4. Rubrik Penilaian Unjuk Kerja Praktik': 'K4. Practical Performance Assessment Rubric', 'K5. Rubrik Penilaian Tes Lisan dan Diskusi': 'K5. Oral Test and Discussion Assessment Rubric',
+  'K6. Rubrik Penilaian Partisipasi dan Observasi Sikap': 'K6. Participation and Attitude Observation Assessment Rubric',
+  'Nilai = Σ (skor aspek ÷ 4 × bobot aspek). Pelanggaran kejujuran akademik diproses sesuai peraturan akademik.': 'Score = Σ (aspect score ÷ 4 × aspect weight). Academic dishonesty is handled according to the academic regulations.',
+  'Nilai = Σ (skor aspek ÷ 4 × bobot aspek). Pelanggaran K3 berat dapat menggugurkan penilaian sesi tersebut.': 'Score = Σ (aspect score ÷ 4 × aspect weight). A serious safety (K3) violation may void the assessment of that session.',
+};
+const ISTILAH = [[/Partisipasi dan observasi/g, 'Participation and observation'], [/Unjuk kerja praktik/g, 'Practical performance'], [/Unjuk kerja/g, 'Practical performance'], [/Ujian Tulis/g, 'Written Exam'], [/Tes tulis/g, 'Written test'], [/Tes lisan/g, 'Oral test'], [/Laporan/g, 'Report'], [/Presentasi/g, 'Presentation'], [/Observasi/g, 'Observation'], [/Partisipasi/g, 'Participation'], [/Rubrik/g, 'Rubric'], [/Kriteria/g, 'Criteria'], [/Teknik/g, 'Technique'], [/Kuis/g, 'Quiz'], [/Tugas/g, 'Assignment']];
+const PEMBATAS = /^(?:(?:Kriteria|Teknik|Criteria|Technique|UTS|UAS):\s*)?(?:(?:Rubrik K\d(?: \((?:[^()]+)\))?|Partisipasi dan observasi|Unjuk kerja(?: praktik)?|Tes tulis|Tes lisan|Laporan|Presentasi|Observasi|Partisipasi|Ujian Tulis|Kuis|Tugas|Written Exam|Written exam|Report|[·,]|\s+|dan)+)$/;
+const sisaIstilah = (t) => ISTILAH.reduce((x, [re, en]) => x.replace(re, en), t).replace(/ dan /g, ' and ');
 function baris(s) {
   const lepas = s.trim();
   if (!lepas) return s;
@@ -101,10 +113,12 @@ function baris(s) {
   if (KAMUS_TETAP[lepas] != null) return s.replace(lepas, KAMUS_TETAP[lepas]);
   if (KAMUS_TETAP2[lepas] != null) return s.replace(lepas, KAMUS_TETAP2[lepas]);
   for (const [re, f] of POLA_TETAP) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
+  if (EXTRA[lepas] != null) return s.replace(lepas, EXTRA[lepas]);
   const nomor = lepas.match(/^(\d+\.\s+|–\s+)(.+)$/s);
   if (nomor) { const d = baris(nomor[2]); if (d !== nomor[2]) return s.replace(lepas, nomor[1] + d); }
   if (SAMPUL[lepas] != null) return s.replace(lepas, SAMPUL[lepas]);
   for (const [re, f] of POLA) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
+  if (PEMBATAS.test(lepas)) return s.replace(lepas, sisaIstilah(lepas));
   return bulan(s);
 }
 /** Terjemahkan satu teks sel atau paragraf; teks bertingkat baris diterjemahkan per baris bila tidak cocok utuh. */

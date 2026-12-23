@@ -451,7 +451,7 @@ function renderSide(cur) {
       h += `<a href="#${awal}" class="${e.tabs.includes(cur) ? 'on' : ''}" style="--c:${e.c}"><span class="chip">${icon(e.ic)}</span><span>${e.t}${e.sub ? `<small class="nsub">${e.sub}</small>` : ''}</span>${e.step ? `<i class="stp">${e.step}</i>` : ''}${penandaKunci(e)}</a>`;
     });
   });
-  h += `<div class="nav-sec">Aplikasi lain</div><a href="${APP_LAIN.simantap.url}" target="_blank" rel="noopener" style="--c:#8b5cf6"><span class="chip">${icon('medal')}</span><span>SIMANTAP 2.0<small class="nsub">Pemantauan mutu dan akreditasi</small></span></a>`;
+  h += `<div class="nav-sec">Aplikasi lain</div><a href="${APP_LAIN.simantap.url}" target="_blank" rel="noopener" style="--c:#8b5cf6"><span class="chip">${icon('medal')}</span><span>SIMANTAP<small class="nsub">Pemantauan mutu dan akreditasi</small></span></a>`;
   h += `</nav><div class="side-foot">${APP.institusi}<br>${DB.ukurMuat ? `<span title="Jumlah dokumen yang dibaca dari basis data saat masuk">Muat data ${(DB.ukurMuat.ms / 1000).toFixed(1)} dtk · ${DB.ukurMuat.dok} dokumen</span><br>` : ''}Kurikulum ${DB.kurikulum === '2023' ? '2023 (pendukung PA IABEE)' : APP.tahunKurikulum} · ${dalamSimulasi() ? 'Mode simulasi' : DB.mode === 'firebase' ? 'Firestore' : 'Mode lokal'}</div>`;
   $('#side').innerHTML = h;
   $$('#side a').forEach(a => a.addEventListener('click', () => tutupSide()));

@@ -188,7 +188,7 @@ export const ACUAN = [
 ];
 
 /* Aplikasi pendamping. Akun masuk sama (satu proyek Firebase), tetapi sesi masuk dipisah per situs. */
-export const APP_LAIN = { simantap: { nama: 'SIMANTAP 2.0', url: 'https://simantap-spmi.github.io/' } };
+export const APP_LAIN = { simantap: { nama: 'SIMANTAP', url: 'https://simantap-spmi.github.io/' } };
 
 /* Pengiriman otomatis hasil RPS ke email lewat Apps Script (aplikasi web). Kosongkan EMAIL_URL untuk mematikan. Isi setelah skrip alat/email-rps.gs diterbitkan. */
 export const EMAIL_URL = 'https://script.google.com/macros/s/AKfycbxfS6lblg4qOaKB4dClFsjhU_iNfgL2FFI7LfFIFohxFxlAzi5vvIbOz48MpIVr-BuH/exec';

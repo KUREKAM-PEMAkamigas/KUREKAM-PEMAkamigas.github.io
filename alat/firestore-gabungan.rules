@@ -1,5 +1,5 @@
 rules_version = '2';
-// Aturan Firestore untuk proyek simantap-pem (dipakai bersama oleh SIMANTAP 2.0 dan KUREKAM).
+// Aturan Firestore untuk proyek simantap-pem (dipakai bersama oleh SIMANTAP dan KUREKAM).
 // Versi 4 Des 2026: bagian SIMANTAP TIDAK diubah. Bagian KUREKAM diperketat:
 //  - memperbaiki blok kur_umpan yang kurung kurawalnya terbuka sehingga aturan titik pulih dan status tidak berlaku
 //  - titik pulih, status, nilai, jejak, dan sesi memakai aturan sendiri; daftar putih koleksi untuk aturan umum

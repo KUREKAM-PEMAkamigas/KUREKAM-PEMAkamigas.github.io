@@ -8,7 +8,7 @@ export const kata = (t) => String(t || '').toLowerCase().match(/[a-z]+/g) || [];
 export function tampakIndonesia(t) {
   const w = kata(t); if (w.length < 4) return false;
   let i = 0, e = 0; w.forEach(x => { if (ID.has(x)) i++; if (EN.has(x)) e++; });
-  return i >= 2 && i > e;
+  return (i >= 2 && i > e) || (i >= 1 && e === 0 && /^(mampu|mahasiswa)\b/.test(String(t).trim().toLowerCase()));
 }
 
 /** Kolom RPS yang masih berbahasa Indonesia. rekaman = bentuk datar RPS (jalur Internasional). */

@@ -10,6 +10,7 @@ import { param, dosenUtamaMk, kaprodiDari } from './rules.js';
 import { BATAS_KUAT } from './rapor.js';
 import { tglPanjang } from './sapdok.js';
 import { APP } from './config.js';
+import { DB } from './db.js';
 
 const f1 = (v) => v == null || !Number.isFinite(v) ? '–' : (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
 /** Persen tanpa ",0" yang tidak perlu: 25 → "25%", 33,3 → "33,3%". */
@@ -124,7 +125,7 @@ function blokKelas(M, o) {
   const id = [['Mata Kuliah', `${m.nama} (${m.kode})`], ['Program Studi', prodi.nama], ['Semester Kurikulum / SKS', `Semester ${m.smt || '-'} · ${sks}`],
     ['Tahun Akademik', M.smt], ['Kelas', M.kelas || '-'], ['Jumlah Mahasiswa Dinilai', `${M.n} mahasiswa`], ['Dosen Pengampu', pengampu],
     ['Kriteria Ketercapaian', `Mahasiswa mencapai CPMK atau CPL bila skornya ≥ ${M.ambang}; CPL atau CPMK tercapai di kelas bila ≥ ${M.target}% mahasiswa mencapainya.`],
-    ['Kurikulum', `Kurikulum ${APP.tahunKurikulum}`]];
+    ['Kurikulum', `Kurikulum ${DB.kurikulum === '2023' ? 2023 : APP.tahunKurikulum}`]];
   B.push({ k: 'tbl', w: [3000, W - 3000], sz, rows: id.map(x => [{ t: `**${x[0]}**`, shade: ABU }, x[1]]) });
 
   B.push({ k: 'h', lvl: 1, t: '2. Pemetaan CPL, CPMK, Sub-CPMK, dan Penilaian' });

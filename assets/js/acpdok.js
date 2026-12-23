@@ -8,9 +8,11 @@ import { kriteriaPi, iabeeOf } from './rules.js';
 import { teksSndPeta } from './sndikti.js';
 import { teknikDari } from './rubrik.js';
 import { APP } from './config.js';
+import { DB } from './db.js';
 import { konteksMk, bloomDari, bobotRingkas, bobotSubPenuh, bobotCpmk, rentang, daftarPustaka, tahunDari, pc, namaBerkas, RANAH_NAMA, cplSingkat, BIRU, ABU, BELUM, isiAtau, kepalaFormulir, statusDok } from './dokbantu.js';
 import { acpEfektif } from './dokgen.js';
 import { inggris } from './inggris.js';
+import { adaTerjemah, terjemahBlok } from './terjemah.js';
 import { tglPanjang } from './sapdok.js';
 
 export const namaBerkasAcp = (m, r) => namaBerkas('ACP', m).replace(/\.docx$/, r && r.bahasa === 'en' ? '_EN.docx' : '.docx');
@@ -39,7 +41,7 @@ function modelAcpId(m, r) {
   /* Kepala formulir dan otorisasi (bentuk mengikuti RPS FM-BPPAK) */
   B.push(kepalaFormulir(k.p.nama, 'ANALISIS CAPAIAN PEMBELAJARAN (ACP)', 'acp'));
   B.push({ k: 'tbl', w: [3000, W - 3000], sz: 20, rows: [
-    [{ t: '**Mata Kuliah**', shade: ABU }, `**${m.nama}**  (${m.kode})`], [{ t: '**Kurikulum**', shade: ABU }, `Kurikulum ${APP.tahunKurikulum}`], [{ t: '**Tahun Penyusunan**', shade: ABU }, tahun], [{ t: '**Status Dokumen**', shade: ABU }, status],
+    [{ t: '**Mata Kuliah**', shade: ABU }, `**${m.nama}**  (${m.kode})`], [{ t: '**Kurikulum**', shade: ABU }, `Kurikulum ${DB.kurikulum === '2023' ? 2023 : APP.tahunKurikulum}`], [{ t: '**Tahun Penyusunan**', shade: ABU }, tahun], [{ t: '**Status Dokumen**', shade: ABU }, status],
   ] });
   B.push({ k: 'p', t: '', sz: 8, sa: 60 });
   B.push({ k: 'tbl', w: [3212, 3213, 3213], sz: 20, rows: [
@@ -159,7 +161,9 @@ function modelAcpId(m, r) {
 
 export async function berkasDocxAcp(m, r) {
   const logo = await muatBerkas('assets/img/logo-rps.png');
-  return buatDocx({ blocks: modelAcp(m, r), logo, landscape: false, margin: 1134, footer: `ACP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `ACP ${m.nama}` });
+  let blocks = modelAcp(m, r);
+  if (r && r.bahasa === 'en' && adaTerjemah()) { try { blocks = await terjemahBlok(blocks); } catch (e) { console.warn('Terjemahan sisa teks gagal', e); } }
+  return buatDocx({ blocks, logo, landscape: false, margin: 1134, footer: `ACP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `ACP ${m.nama}` });
 }
 export const badanAcp = (m, r, logo = false) => htmlBlok(modelAcp(m, r), logo ? 'assets/img/logo-rps.png' : '');
 

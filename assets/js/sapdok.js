@@ -9,6 +9,7 @@ import { htmlBlok } from './rpsdok.js';
 import { konteksMk, butirMateri, judulPertemuan, sumberBelajar, capaianPertemuan, indikatorBernomor, penilaianPertemuan, bloomDari, KOTA, tahunDari, pc, namaBerkas, cplSingkat, BIRU, ABU, BELUM, isiAtau, kepalaFormulir, statusDok } from './dokbantu.js';
 import { susunSap } from './dokgen.js';
 import { inggris } from './inggris.js';
+import { adaTerjemah, terjemahBlok } from './terjemah.js';
 
 export const namaBerkasSap = (m, r) => namaBerkas('SAP', m).replace(/\.docx$/, r && r.bahasa === 'en' ? '_EN.docx' : '.docx');
 const W = 9638, LW = 2600;
@@ -134,7 +135,9 @@ function namaAtau0(arr, ket) { return arr && arr.length ? arr.join('; ') : ket; 
 
 export async function berkasDocxSap(m, r) {
   const logo = await muatBerkas('assets/img/logo-rps.png');
-  return buatDocx({ blocks: modelSap(m, r), logo, landscape: false, margin: 1134, footer: `SAP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `SAP ${m.nama}` });
+  let blocks = modelSap(m, r);
+  if (r && r.bahasa === 'en' && adaTerjemah()) { try { blocks = await terjemahBlok(blocks); } catch (e) { console.warn('Terjemahan sisa teks gagal', e); } }
+  return buatDocx({ blocks, logo, landscape: false, margin: 1134, footer: `SAP ${m.kode} ${m.nama} · PEM Akamigas`, judul: `SAP ${m.nama}` });
 }
 export const badanSap = (m, r, logo = false) => htmlBlok(modelSap(m, r), logo ? 'assets/img/logo-rps.png' : '');
 

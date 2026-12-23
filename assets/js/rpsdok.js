@@ -3,7 +3,9 @@
    Dipakai untuk pratinjau cetak dan unduhan Word oleh dosen, Prodi, SPM, Akademik, dan Wakil Direktur I. */
 import { S } from './app.js';
 import { inggris } from './inggris.js';
+import { adaTerjemah, terjemahBlok } from './terjemah.js';
 import { APP } from './config.js';
+import { DB } from './db.js';
 import { labelKel } from './kode.js';
 import { param, durasi, fmt, kriteriaPi, iabeeOf, cplSingkat, kaprodiDari } from './rules.js';
 import { teksSndPeta } from './sndikti.js';
@@ -253,7 +255,7 @@ function modelRpsId(m, r) {
     B.push({ k: 'h', lvl: 1, t: 'Satuan Acara Perkuliahan (SAP)', pb: true });
     B.push({ k: 'tbl', w: [600, 3600, 4400, 3200, 4000], head: 1, sz: 17, rows: [['Mg', 'Pendahuluan', 'Kegiatan inti', 'Penutup', 'Media dan alat'], ...sap.map(x => [{ t: String(x.m), al: 'c' }, x.sap.pendahuluan || '', x.sap.inti || '', x.sap.penutup || '', x.sap.media || ''])] });
   }
-  B.push({ k: 'p', t: `Kurikulum ${APP.tahunKurikulum} · Status RPS: ${r.status || 'draf'}${r.tgl ? ' · ' + tglId(r.tgl) : ''} · Dihasilkan dari KUREKAM.`, sz: 16, color: '666666', sb: 120 });
+  B.push({ k: 'p', t: `Kurikulum ${DB.kurikulum === '2023' ? 2023 : APP.tahunKurikulum} · Status RPS: ${r.status || 'draf'}${r.tgl ? ' · ' + tglId(r.tgl) : ''} · Dihasilkan dari KUREKAM.`, sz: 16, color: '666666', sb: 120 });
   return B;
 }
 
@@ -288,7 +290,9 @@ export function badanRps(m, r, logo = false) { return htmlBlok(modelRps(m, r), l
 /** Berkas Word (.docx) lanskap A4 dengan logo, tabel berlebar tetap, rubrik, portofolio, dan evaluasi PI. */
 export async function berkasDocxRps(m, r) {
   const logo = await muatBerkas('assets/img/logo-rps.png');
-  return buatDocx({ blocks: modelRps(m, r), logo, footer: `RPS ${m.kode} ${m.nama} · KUREKAM`, judul: `RPS ${m.nama}` });
+  let blocks = modelRps(m, r);
+  if (r && r.bahasa === 'en' && adaTerjemah()) { try { blocks = await terjemahBlok(blocks); } catch (e) { console.warn('Terjemahan sisa teks gagal', e); } }
+  return buatDocx({ blocks, logo, footer: `RPS ${m.kode} ${m.nama} · KUREKAM`, judul: `RPS ${m.nama}` });
 }
 
 export function modelRps(m, r) { const b = modelRpsId(m, r); return r && r.bahasa === 'en' ? inggris(b) : b; }

@@ -2,6 +2,7 @@
    Hanya teks tetap templat yang diterjemahkan. Isian dosen (deskripsi, materi, pustaka, rumusan) dibiarkan apa adanya karena ditulis dosen dalam bahasa Inggris. */
 
 import { KAMUS_TETAP, KAMUS_TETAP2, POLA_TETAP } from './inggris-tetap.js';
+import { KAMUS_TAMBAH, POLA_TAMBAH } from './inggris-tambah.js';
 
 const BULAN = { Januari: 'January', Februari: 'February', Maret: 'March', April: 'April', Mei: 'May', Juni: 'June', Juli: 'July', Agustus: 'August', September: 'September', Oktober: 'October', November: 'November', Desember: 'December' };
 const STATUS = { draf: 'draft', diajukan: 'submitted', disahkan: 'approved', disetujui: 'agreed' };
@@ -114,6 +115,8 @@ function baris(s) {
   if (KAMUS_TETAP2[lepas] != null) return s.replace(lepas, KAMUS_TETAP2[lepas]);
   for (const [re, f] of POLA_TETAP) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
   if (EXTRA[lepas] != null) return s.replace(lepas, EXTRA[lepas]);
+  if (KAMUS_TAMBAH[lepas] != null) return s.replace(lepas, KAMUS_TAMBAH[lepas]);
+  for (const [re, f] of POLA_TAMBAH) { const m = lepas.match(re); if (m) return s.replace(lepas, f(m)); }
   const nomor = lepas.match(/^(\d+\.\s+|–\s+)(.+)$/s);
   if (nomor) { const d = baris(nomor[2]); if (d !== nomor[2]) return s.replace(lepas, nomor[1] + d); }
   if (SAMPUL[lepas] != null) return s.replace(lepas, SAMPUL[lepas]);

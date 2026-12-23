@@ -25,7 +25,7 @@ export function dasborDosenView(el) {
   const barJalur = (u, nama, warnaNama) => {
     if (!u) return '';
     const tg = u.st === 'tanpa';
-    return `<div style="margin:8px 0"><div class="small" style="display:flex;justify-content:space-between"><b style="color:${warnaNama}">${nama}</b><span>${tg ? '-' : u.lengkap + '%'} · ${tg ? 'belum ada pengampu' : (STAT[u.st] || [u.st])[0]}</span></div>${bar(tg ? 0 : u.lengkap, pctColor(u.lengkap), '100%')}${u.kurang.length ? `<div class="small muted" style="margin-top:2px">Kurang: ${esc(u.kurang.join('; '))}</div>` : ''}</div>`;
+    return `<div style="margin:8px 0"><div class="small" style="display:flex;justify-content:space-between"><b style="color:${warnaNama}">${nama}</b><span>${tg || u.tanpaAngka ? '-' : u.lengkap + '%'} · ${tg ? 'belum ada pengampu' : u.tanpaAngka ? 'isi belum berbahasa Inggris' : (STAT[u.st] || [u.st])[0]}</span></div>${bar(tg || u.tanpaAngka ? 0 : u.lengkap, pctColor(u.lengkap), '100%')}${u.kurang.length ? `<div class="small muted" style="margin-top:2px">Kurang: ${esc(u.kurang.join('; '))}</div>` : ''}</div>`;
   };
   const kartuMk = mkIds.map(id => {
     const m = S.mk.find(x => x.id === id); if (!m) return '';
@@ -36,7 +36,7 @@ export function dasborDosenView(el) {
       ${barJalur(ur, 'RPS Reguler', '#0ea5e9')}${barJalur(ui && ui.dosenIds.length ? ui : null, 'RPS Internasional', '#8b5cf6')}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ur ? `<button class="btn sm" data-buka="${id}" data-j="reg">Buka RPS Reguler</button>` : ''}${ui && ui.dosenIds.length ? `<button class="btn sm" data-buka="${id}" data-j="int">Buka RPS Internasional</button>` : ''}</div></div>`;
   }).join('');
-  const prioritas = kurang.slice(0, 6).map(u => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)"><span class="tag" style="--c:${u.j === 'int' ? '#8b5cf6' : '#0ea5e9'}">${u.j === 'int' ? 'Internasional' : 'Reguler'}</span><div style="flex:1"><b class="small">${esc(u.r.m.nama)}</b><div class="small muted">${esc(u.r.kurang.join('; ') || 'RPS belum dibuat')}</div></div><b>${u.r.lengkap}%</b><button class="btn sm" data-buka="${u.r.m.id}" data-j="${u.j}">Buka</button></div>`).join('');
+  const prioritas = kurang.slice(0, 6).map(u => `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#e5e7eb)"><span class="tag" style="--c:${u.j === 'int' ? '#8b5cf6' : '#0ea5e9'}">${u.j === 'int' ? 'Internasional' : 'Reguler'}</span><div style="flex:1"><b class="small">${esc(u.r.m.nama)}</b><div class="small muted">${esc(u.r.kurang.join('; ') || 'RPS belum dibuat')}</div></div><b>${u.r.tanpaAngka ? '-' : u.r.lengkap + '%'}</b><button class="btn sm" data-buka="${u.r.m.id}" data-j="${u.j}">Buka</button></div>`).join('');
   el.innerHTML = `<div class="card">${head('Dasbor saya', `${esc(d.nama)} · TA ${esc(ta)}`, 'user', '#10b981')}
     <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;margin-top:10px">${cincin(rata, pctColor(rata))}<div><div class="small muted">Kelengkapan RPS saya</div><b style="font-size:20px">${unit.length ? rata + '%' : '-'}</b><div class="small muted">${reg.length} RPS Reguler · ${inter.filter(r => r.dosenIds.length).length} RPS Internasional</div></div>
       <div style="width:1px;height:56px;background:var(--line,#e5e7eb)"></div><div><div class="small muted">Mata kuliah saya</div><b style="font-size:20px">${mkIds.length}</b></div>

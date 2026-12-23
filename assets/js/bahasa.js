@@ -32,3 +32,20 @@ export function porsiInggris(r) {
     + p.filter(q => tampakIndonesia(q.materi)).length + p.filter(q => tampakIndonesia(q.metode)).length;
   return Math.max(0, 1 - salah / total);
 }
+
+/** Porsi SAP per pertemuan yang tidak berbahasa Indonesia, 0..1 (pertemuan ujian dilewati). */
+export function porsiSapInggris(r) {
+  const p = (r && r.pertemuan || []).filter(q => !q.ujian && q.sap && typeof q.sap === 'object');
+  if (!p.length) return 1;
+  const salah = p.filter(q => Object.values(q.sap).some(v => typeof v === 'string' && tampakIndonesia(v))).length;
+  return 1 - salah / p.length;
+}
+
+/** true bila seluruh isian yang dapat dinilai bahasanya (teks 4 kata atau lebih) masih berbahasa Indonesia: angka progres tidak ditampilkan. */
+export function semuaIndonesia(r) {
+  if (!r) return false;
+  const t = [r.deskripsi, r.bahan, r.penelitian, r.pkm];
+  (r.pertemuan || []).filter(q => !q.ujian).forEach(q => { t.push(q.materi, q.metode); });
+  const nilai = t.filter(x => kata(x).length >= 4);
+  return nilai.length > 0 && nilai.every(tampakIndonesia);
+}

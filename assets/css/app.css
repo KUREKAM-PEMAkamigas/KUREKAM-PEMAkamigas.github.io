@@ -519,7 +519,7 @@ body.side-open #sideBg { opacity: 1; pointer-events: auto; }
   .app.min .side { position: fixed; left: 0; top: 0; width: 76px; padding: 18px 10px; overflow: hidden; z-index: 60; transform-origin: left center;
     transition: width .45s cubic-bezier(.2, .8, .2, 1), box-shadow .35s, background .3s; background: rgba(255, 255, 255, .86); }
   .app.min .side.peek { width: 272px; padding: 18px 14px; overflow-y: auto; background: rgba(255, 255, 255, .97); box-shadow: 34px 0 70px -24px rgba(15, 23, 42, .45), 1px 0 0 var(--line); animation: peekIn .5s cubic-bezier(.2, .8, .2, 1); }
-  .app.min .side:not(.peek) .brand-logos, .app.min .side:not(.peek) .brand > div:last-child, .app.min .side:not(.peek) .nav a > span:last-child, .app.min .side:not(.peek) .side-foot { display: none; }
+  .app.min .side:not(.peek) .brand-logos, .app.min .side:not(.peek) .brand > div:last-child, .app.min .side:not(.peek) .nav a > span:not(.chip), .app.min .side:not(.peek) .side-foot { display: none; }
   .app.min .side:not(.peek) .brand { justify-content: center; padding: 4px 0 12px; }
   .app.min .side:not(.peek) .nav-sec { font-size: 0; height: 1px; padding: 0; margin: 8px 8px; background: var(--line); }
   .app.min .side:not(.peek) .nav a { justify-content: center; padding: 5px 0; }

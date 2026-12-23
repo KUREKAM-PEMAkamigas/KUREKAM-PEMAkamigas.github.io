@@ -1,4 +1,5 @@
 /* KUREKAM · Tambahan kalimat baku dokumen RPS, SAP, dan ACP untuk terjemahan Inggris (kalimat bentukan program, bukan isian dosen). Kunci harus sama persis dengan sumber. */
+const angka = (x) => String(x).replace(',', '.');
 export const KAMUS_TAMBAH = {
   '• Sistem pembelajaran daring kampus': '• The campus online learning system',
   '• Bahan tayang dan modul ajar': '• Presentation slides and teaching modules',
@@ -17,12 +18,28 @@ export const KAMUS_TAMBAH = {
   'Belum ada indikator kinerja (PI) yang dihubungkan ke CPMK mata kuliah ini.': 'No performance indicator (PI) has been linked to the CLOs of this course yet.',
   'Sesuaikan bobot penilaian pertemuan pada RPS sampai berjumlah 100%.': 'Adjust the session assessment weights in the RPS until they total 100%.',
   'Hubungkan PI pada menu Indikator Kinerja bila mata kuliah ini menjadi tempat pengukuran CPL.': 'Link the PIs in the Performance Indicators menu if this course is where the PLO is measured.',
+  '• Proyektor dan layar': '• Projector and screen', '• Alat tulis': '• Stationery', '• Lembar kerja praktik': '• Practical worksheet', '• Peralatan laboratorium atau bengkel sesuai topik': '• Laboratory or workshop equipment according to the topic',
+  '• Peralatan praktik dan lembar kerja': '• Practical equipment and worksheets', '• Lembar soal praktik': '• Practical exam sheet', '• Peralatan praktik sesuai soal': '• Practical equipment according to the task',
+  'Laporan praktik dan observasi': 'Practical report and observation', 'Ujian tertulis': 'Written examination', 'Ujian praktik': 'Practical examination', 'Kuis; Tugas': 'Quiz; Assignment', 'Tugas; Kuis': 'Assignment; Quiz',
+  'Diisi dosen pengampu (buku teks, standar API/ASME/ISA, modul praktik).': 'To be filled in by the teaching lecturer (textbooks, API/ASME/ISA standards, practical modules).',
+  'Evaluasi Tengah Semester (UTS)': 'Midterm Examination (UTS)', 'Evaluasi Akhir Semester (UAS)': 'Final Examination (UAS)',
+  'Karakter, Kebangsaan, dan Komunikasi': 'Character, Nationality, and Communication', 'Perancangan dan Proyek Rekayasa': 'Engineering Design and Projects', 'Manajemen dan Kewirausahaan': 'Management and Entrepreneurship', 'Matematika Terapan': 'Applied Mathematics', 'Sains Dasar': 'Basic Science',
   'Menyiapkan alat, bahan, dan data lengkap; memakai APD dan memeriksa kondisi alat sebelum bekerja tanpa diingatkan.': 'Prepares complete tools, materials, and data; wears personal protective equipment and checks the condition of the equipment before working without being reminded.'
 };
 const LEVEL = { Mengingat: 'Remembering', Memahami: 'Understanding', Menerapkan: 'Applying', Menganalisis: 'Analyzing', Mengevaluasi: 'Evaluating', Mencipta: 'Creating', Imitasi: 'Imitation', Manipulasi: 'Manipulation', Presisi: 'Precision', Artikulasi: 'Articulation', Naturalisasi: 'Naturalization', Menerima: 'Receiving', Menanggapi: 'Responding', Menilai: 'Valuing', Mengorganisasi: 'Organizing', Karakterisasi: 'Characterizing' };
-const angka = (x) => String(x).replace(',', '.');
 const RANAH = { Sikap: 'Attitude', Pengetahuan: 'Knowledge', 'Keterampilan umum': 'General skills', 'Keterampilan khusus': 'Specific skills' };
+export const PRODI_TAMBAH = { 'Teknik Pengolahan Minyak dan Gas': 'Oil and Gas Processing Engineering', 'Teknik Mesin Kilang': 'Refinery Mechanical Engineering', 'Teknik Produksi Minyak dan Gas': 'Oil and Gas Production Engineering', 'Teknik Instrumentasi Kilang': 'Refinery Instrumentation Engineering', 'Logistik Minyak dan Gas': 'Oil and Gas Logistics' };
+const KEL = { 'wajib kurikulum': 'compulsory curriculum', institusi: 'institutional', 'matematika dan sains dasar': 'basic mathematics and science', 'sains penciri': 'distinguishing science', 'basic engineering': 'basic engineering', K3: 'occupational safety and health (K3)', 'kompetensi penciri': 'distinguishing competence', pendukung: 'supporting', capstone: 'capstone', magang: 'internship' };
+const TEK = { 'Unjuk kerja': 'Practical performance', 'Partisipasi dan observasi': 'Participation and observation', Presentasi: 'Presentation', 'Tes lisan': 'Oral test', 'Tes tulis': 'Written test', 'Ujian tulis': 'Written examination', 'Ujian praktik': 'Practical examination', Laporan: 'Report' };
 export const POLA_TAMBAH = [
+  [/^• (Unjuk kerja|Partisipasi dan observasi|Presentasi|Tes lisan|Tes tulis) — Rubrik (K\d)$/, (m) => `• ${TEK[m[1]]} — Rubric ${m[2]}`],
+  [/^(MKU|MBS|MBE|MKK) - (.+)$/, (m) => KEL[m[2]] ? `${m[1]} - ${KEL[m[2]]}` : m[0]],
+  [/^Dokumen Kurikulum Program Studi (.+) PEM Akamigas (\d{4})$/, (m) => `Curriculum Document of the ${PRODI_TAMBAH[m[1]] || m[1]} Study Program, PEM Akamigas ${m[2]}`],
+  [/^(Teknik Pengolahan Minyak dan Gas|Teknik Mesin Kilang|Teknik Produksi Minyak dan Gas|Teknik Instrumentasi Kilang|Logistik Minyak dan Gas)$/, (m) => PRODI_TAMBAH[m[1]]],
+  [/^Bobot ([\d,.]+)%$/, (m) => `Weight ${angka(m[1])}%`],
+  [/^(\d+) × (\d+) Menit \+ (\d+) × (\d+) Menit \(Praktik\) \(Tatap Muka\), total (\d+) menit per pertemuan$/, (m) => `${m[1]} × ${m[2]} Minutes + ${m[3]} × ${m[4]} Minutes (Practice) (Face-to-face), total ${m[5]} minutes per session`],
+  [/^(\d+) × (\d+) Menit \(Tatap Muka\), total (\d+) menit per pertemuan$/, (m) => `${m[1]} × ${m[2]} Minutes (Face-to-face), total ${m[3]} minutes per session`],
+  [/^(.*)(\d+) SKS Praktik$/, (m) => `${m[1]}${m[2]} credits Practicum`],
   [/^(CPL\d+-[A-Z]+\d+ \((?:Sikap|Pengetahuan|Keterampilan umum|Keterampilan khusus)\))(?:\s+\|\s+CPL\d+-[A-Z]+\d+ \((?:Sikap|Pengetahuan|Keterampilan umum|Keterampilan khusus)\))*$/, (m) => m[0].replace(/\((Sikap|Pengetahuan|Keterampilan umum|Keterampilan khusus)\)/g, (x, k) => `(${RANAH[k]})`)],
   [/^(\d+)\. Mata kuliah (.+) memuat (\d+) CPL, (\d+) CPMK, dan (\d+) Sub-CPMK yang dijadwalkan pada (\d+) pertemuan pembelajaran serta (\d+) pertemuan evaluasi\.$/, (m) => `${m[1]}. The course ${m[2]} contains ${m[3]} PLOs, ${m[4]} CLOs, and ${m[5]} Sub-CLOs scheduled over ${m[6]} learning sessions and ${m[7]} evaluation sessions.`],
   [/^Jumlah bobot penilaian pada RPS adalah ([\d,]+)%, tidak sama dengan 100%\.$/, (m) => `The total assessment weight in the RPS is ${angka(m[1])}%, which is not equal to 100%.`],

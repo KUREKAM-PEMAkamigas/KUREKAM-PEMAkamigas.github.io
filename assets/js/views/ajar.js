@@ -8,7 +8,7 @@ import { tombolUnggahRps } from '../rpsimpor.js';
 import { kosongkanRps } from '../kosongkan.js';
 import { templatDokMk, templatDokKosong, imporDokMk, mkBolehDok } from '../dokmkexcel.js';
 import { badanRps, berkasDocxRps, namaBerkasRps } from '../rpsdok.js';
-import { adaTerjemah, terjemahRekaman } from '../terjemah.js';
+import { adaTerjemah, terjemahRekaman, terjemahDom } from '../terjemah.js';
 import { porsiInggris, porsiSapInggris, semuaIndonesia } from '../bahasa.js';
 import { labelInggris } from '../tampilinggris.js';
 import { buatTitikProdi } from '../pulih.js';
@@ -336,6 +336,12 @@ function cetakRps(m, r) {
   openDrawer(`<div class="no-print filters"><button class="btn pri" id="rep-doc">${icon('download')} Unduh Word (format templat)</button><button class="btn ghost" data-close>Tutup</button></div>
   <div class="report rps-doc" id="rep">${badanRps(m, r, true)}</div>`, (dr) => {
     dr.querySelector('#rep-doc').onclick = async () => { try { unduh(await berkasDocxRps(m, r), namaBerkasRps(m, r)); } catch (e) { console.error(e); toast('Berkas Word gagal dibuat. ' + e.message); } };
+    if (r && r.bahasa === 'en' && adaTerjemah()) {
+      const rep = dr.querySelector('#rep'), info = document.createElement('div');
+      info.className = 'small muted no-print'; info.style.margin = '6px 0'; info.textContent = 'Menerjemahkan sisa teks berbahasa Indonesia ke bahasa Inggris...';
+      rep.parentNode.insertBefore(info, rep);
+      terjemahDom(rep).then(n => { info.textContent = n ? 'Sisa teks berbahasa Indonesia telah diterjemahkan otomatis (' + n + ' bagian). Periksa kembali sebelum disahkan.' : ''; }).catch(() => { info.textContent = 'Terjemahan otomatis gagal. Isi tetap berbahasa Indonesia.'; });
+    }
   }, true);
   void closeDrawer;
 }

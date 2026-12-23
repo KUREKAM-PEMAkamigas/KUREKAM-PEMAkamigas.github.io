@@ -62,3 +62,24 @@ export async function terjemahBlok(blocks, progres = () => {}) {
   if (daftar.length) { try { localStorage.setItem(KUNCI, JSON.stringify(cache)); } catch (e) { /* penyimpanan penuh: abaikan */ } }
   return semuaString(blocks, (t) => t.split('\n').map(l => { const m = inti(l), k = kandidat(l); return k && cache[k] ? m[1] + cache[k] + m[3] : l; }).join('\n'));
 }
+
+/** Pratinjau di layar: teks Indonesia pada simpul teks diterjemahkan dengan cache yang sama seperti dokumen Word. */
+export async function terjemahDom(akar, progres = () => {}) {
+  if (!adaTerjemah()) return 0;
+  const cache = baca(), simpul = [], butuh = new Set();
+  const w = document.createTreeWalker(akar, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    const t = n.nodeValue.trim();
+    if (t.length > 3 && tampakIndonesia(t)) { simpul.push(n); if (cache[t] == null) butuh.add(t); }
+  }
+  const daftar = Array.from(butuh);
+  for (let i = 0; i < daftar.length; i += 20) {
+    const bagian = daftar.slice(i, i + 20), out = await kirim(bagian);
+    bagian.forEach((t, j) => { cache[t] = out[j]; });
+    progres(Math.min(daftar.length, i + 20), daftar.length);
+  }
+  if (daftar.length) { try { localStorage.setItem(KUNCI, JSON.stringify(cache)); } catch (e) { /* abaikan */ } }
+  let ubah = 0;
+  simpul.forEach(n => { const t = n.nodeValue.trim(), x = cache[t]; if (x) { n.nodeValue = n.nodeValue.replace(t, x); ubah++; } });
+  return ubah;
+}

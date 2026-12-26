@@ -3,6 +3,7 @@
    Keluar tidak memuat ulang halaman, hanya kembali ke formulir masuk.
    Di situs resmi tidak ada mode demo: tanpa sambungan Firebase aplikasi tidak dibuka. Data contoh hanya lewat
    Simulasi (khusus developer, setelah masuk), atau saat dijalankan dari komputer pengembang dan pratinjau berbingkai. */
+import { lihatSaja } from './lihatsaja.js';
 import { terimaTautanFirebase, DB } from './db.js';
 import { loginForm } from './auth-ui.js';
 
@@ -18,6 +19,7 @@ const teks = (t) => String(t == null ? '' : t).replace(/[<>&"]/g, '');
 
 async function jalan() {
   if (!DB.akunSimulasi && DB.needLogin) await loginForm();
+  if (DB.akunSimulasi) lihatSaja();
   tunggu('Memuat data kurikulum…');
   const [m] = await Promise.all([modul, grafik]);
   await m.start();
